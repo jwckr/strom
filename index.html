@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strom Urban Cycling</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="The urban cycling app for your indoor trainer. Four 3D rides through Düsseldorf and Berlin, for Macs with Apple silicon.">
+<meta name="claude:search" content="Product page for Strom, an urban cycling app for the Mac. Shows four 3D rides in Düsseldorf and Berlin as films, the cockpit, training, the kit room and live statistics, with download and installation steps. In English and German. Dark page with green lanes.">
+<meta name="theme-color" content="#0b100f">
+<meta property="og:title" content="Strom Urban Cycling App">
+<meta property="og:description" content="Ride through Düsseldorf and Berlin in 3D on your indoor trainer. For Macs with Apple silicon.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jwckr.github.io/strom/">
+<meta property="og:image" content="https://jwckr.github.io/strom/medien/sonne.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="medien/strom-klein.svg">
+<style>
+@font-face{font-family:Barlow SC;font-weight:800;font-style:italic;font-display:swap;src:url(medien/barlow-800i.woff2) format("woff2")}
+@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(medien/geist.woff2) format("woff2")}
+:root{color-scheme:dark;--bg:#0b100f;--ink:#f4f8f5;--soft:#c6d1cb;--lime:#c0fb5e;--green:#5fd070;--teal:#1a857f}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+html[lang=en] span[lang=de],html[lang=de] span[lang=en]{display:none}
+#sprache{font:inherit;font-weight:600;color:var(--ink);background:none;border:0;padding:10px 0;min-width:30px;cursor:pointer}#sprache:hover{color:var(--lime)}#sprache:focus-visible{outline:3px solid #fff;outline-offset:4px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+img,video{display:block;max-width:100%}img{height:auto}
+a{color:inherit}
+p{margin:0;max-width:34em;color:var(--soft);text-wrap:pretty}
+h1,h2,h3,.go{font-family:"Barlow SC","Barlow Semi Condensed","Arial Narrow",sans-serif;font-weight:800;font-style:italic;text-transform:uppercase;line-height:.95;margin:0;text-wrap:balance}
+h1{font-size:clamp(44px,8.2vw,118px)}
+h2{font-size:clamp(38px,5.6vw,80px)}
+h3{font-size:clamp(28px,3.2vw,44px)}
+.pad{padding-inline:max(5vw,18px)}
+.go{display:inline-block;position:relative;margin:0 38px 0 8px;padding:17px 30px 16px;font-size:clamp(23px,2.2vw,30px);line-height:1;color:#0b100f;text-decoration:none;isolation:isolate}
+.go::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-14deg);background:var(--lime);box-shadow:14px 0 0 -0px var(--bg),18px 0 0 var(--green),28px 0 0 var(--bg),32px 0 0 var(--teal)}
+.go:hover::before{background:#d8ff97}
+a:focus-visible,.go:focus-visible{outline:3px solid #fff;outline-offset:5px}
+/* Fahrt: Die Bühne bleibt stehen, beim Scrollen schiebt sich die nächste Stadt schräg darüber. */
+.ride{height:340svh}
+.stage{position:sticky;top:0;height:100svh;min-height:560px;overflow:hidden;background:var(--bg)}
+.stage header{position:absolute;z-index:3;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:26px}
+.stage header img{width:58px}
+.stage nav{display:flex;gap:26px}
+.stage nav a{padding:10px 0;text-decoration:none;font-weight:500}
+.stage nav a:hover{color:var(--lime)}
+.scene{position:absolute;inset:0;display:grid;align-items:end;padding-block:110px clamp(34px,6vh,72px);isolation:isolate}
+.scene+.scene{visibility:hidden}
+.scene>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:72% 50%;z-index:-2}
+.scene::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(78deg,#0b100ff2 8%,#0b100f99 42%,#0b100f00 68%),linear-gradient(0deg,#0b100f 0,#0b100f00 34%),linear-gradient(180deg,#0b100fd9,#0b100f00 190px)}
+.edge{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.edge path:nth-child(1){fill:var(--lime)}.edge path:nth-child(2){fill:var(--green)}.edge path:nth-child(3){fill:var(--teal)}
+.lead{display:grid;gap:22px;max-width:800px}
+.lead>p{font-size:clamp(18px,1.6vw,22px);color:var(--ink);max-width:27em}
+.lead small{color:var(--soft);font-size:15px}
+.place{display:flex;align-items:end;gap:clamp(18px,3vw,48px)}
+.place svg{flex:none;height:clamp(110px,24vh,260px);width:auto;overflow:visible;fill:none;stroke:var(--lime);stroke-width:4;stroke-linejoin:round}
+.place strong{display:block;font:italic 800 clamp(40px,8.6vw,136px)/.88 "Barlow SC","Arial Narrow",sans-serif;text-transform:uppercase}
+.place p{font-size:clamp(18px,1.6vw,22px);color:var(--ink);margin-top:14px}
+/* Strecken */
+.lanes{display:block;width:100%;height:auto;margin-block:-1px}
+.routes{display:grid;gap:4px}
+.route{position:relative;display:grid;align-items:end;min-height:clamp(340px,44vw,620px);overflow:hidden;padding-block:34px}
+.route video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.route::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0b100fee,#0b100f33 58%,#0b100f00)}
+.route>div{display:flex;align-items:end;gap:clamp(18px,3vw,44px)}
+.route svg{flex:none;height:clamp(110px,15vw,210px);width:auto;overflow:visible;fill:none;stroke:var(--lime);stroke-width:4;stroke-linejoin:round}
+.route p{margin-top:8px;color:var(--ink)}
+.route b{white-space:nowrap;font-weight:600;color:var(--lime);font-variant-numeric:tabular-nums}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+/* App */
+.intro{display:grid;gap:18px;padding-block:clamp(64px,9vw,140px) clamp(30px,4vw,56px)}
+.shot{padding-inline:max(3vw,0px)}
+.shot img{width:100%;border-radius:clamp(8px,1.2vw,18px)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px clamp(24px,4vw,64px);padding-block:clamp(30px,4vw,56px)}
+.facts h3,.split h3{font-size:clamp(25px,2.3vw,34px);margin-bottom:10px}
+.split{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);align-items:center;gap:clamp(24px,4vw,64px);padding-block:clamp(20px,3vw,44px);padding-right:max(5vw,18px)}
+.split img{width:100%;border-radius:0 clamp(8px,1.2vw,18px) clamp(8px,1.2vw,18px) 0}
+.split.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.75fr);padding:clamp(20px,3vw,44px) 0 clamp(20px,3vw,44px) max(5vw,18px)}
+.split.flip img{border-radius:clamp(8px,1.2vw,18px) 0 0 clamp(8px,1.2vw,18px)}
+.wide{width:100%;margin-top:clamp(40px,6vw,90px);max-height:92svh;object-fit:cover;object-position:62% 60%}
+/* Laden */
+.load{background:var(--lime);color:#0b100f;padding-block:clamp(54px,7vw,110px)}
+.load p,.load li{color:#1c2a18}
+.load .go{color:var(--ink);margin-top:26px}
+.load .go::before{background:#0b100f;box-shadow:14px 0 0 var(--lime),18px 0 0 #1d5a3c,28px 0 0 var(--lime),32px 0 0 var(--teal)}
+.load .go:hover::before{background:#1d2b27}
+.load a:focus-visible{outline-color:#0b100f}
+.load .cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px clamp(30px,6vw,100px)}
+ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:22px;align-content:start}
+ol li{counter-increment:n;display:grid;grid-template-columns:52px minmax(0,1fr)}
+ol li::before{content:counter(n);font:italic 800 46px/.9 "Barlow SC","Arial Narrow",sans-serif;color:#0b100f}
+ol b{color:#0b100f;font-weight:650}
+.early .intro{padding-bottom:0}
+footer{padding-block:24px 40px;color:var(--soft);font-size:15px;border-top:1px solid #ffffff1f}
+footer p{max-width:60em}footer p+p{margin-top:12px}
+@media(max-width:760px){
+.stage nav{gap:18px}.pair,.facts,.load .cols{grid-template-columns:minmax(0,1fr)}
+.scene>video{object-position:78% 50%;height:72%}
+.scene{background:var(--bg)}
+.place svg{height:92px}.place strong{font-size:clamp(34px,10.4vw,72px)}
+.scene::after{background:linear-gradient(0deg,#0b100f 30%,#0b100fb0 48%,#0b100f00 76%),linear-gradient(180deg,#0b100fd9,#0b100f00 150px)}
+.split,.split.flip{grid-template-columns:minmax(0,1fr);padding-inline:0}
+.split div{padding-inline:18px}.split.flip div{order:2}
+.split img,.split.flip img{border-radius:0}.shot{padding:0}.shot img{border-radius:0}
+.route{min-height:400px}.wide{height:440px;object-position:68% 50%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<section class="ride" id="fahrt">
+  <div class="stage">
+    <header class="pad">
+      <a href="#fahrt" aria-label="Back to the start" data-de='{"aria-label":"Zum Anfang"}'><img src="medien/strom-marke.svg" alt="Strom" width="58" height="62"></a>
+      <nav aria-label="Page" data-de='{"aria-label":"Seite"}'><a href="#strecken"><span lang="en">Rides</span><span lang="de">Strecken</span></a><a href="#app">App</a><a href="#laden"><span lang="en">Download</span><span lang="de">Laden</span></a><button type="button" id="sprache" aria-label="Auf Deutsch lesen" data-de='{"aria-label":"Read in English"}'><span lang="en">DE</span><span lang="de">EN</span></button></nav>
+    </header>
+    <div class="scene pad">
+      <video poster="medien/rheinufer.jpg" muted loop playsinline autoplay aria-label="Riding along the Rhine in Düsseldorf with the Rheinturm ahead" data-de='{"aria-label":"Fahrt am Düsseldorfer Rheinufer mit Rheinturm"}'><source media="(max-width:760px)" src="medien/rheinufer-klein.mp4" type="video/mp4"><source src="medien/rheinufer-gross.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="medien/rheinufer.mp4" type="video/mp4"></video>
+      <div class="lead">
+        <h1>Strom<br>Urban Cycling App</h1>
+        <div><a class="go" href="#laden"><span lang="en">Download for Mac</span><span lang="de">Für Mac laden</span></a></div>
+        <small><span lang="en">Very early version 0.1, for Macs with Apple silicon.</span><span lang="de">Sehr frühe Version 0.1, für Macs mit Apple-Chip.</span></small>
+      </div>
+    </div>
+    <div class="scene pad"><video poster="medien/fahrt-havel.jpg" muted loop playsinline preload="metadata" aria-hidden="true"><source media="(max-width:760px)" src="medien/fahrt-havel-klein.mp4" type="video/mp4"><source src="medien/fahrt-havel-gross.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="medien/fahrt-havel.mp4" type="video/mp4"></video><div class="place"><svg viewBox="0 0 140 200" aria-hidden="true"><path d="M119.8 68.0L118.3 70.0L116.7 72.0L115.2 74.0L113.6 75.9L112.0 77.9L110.5 79.9L108.9 81.9L107.4 83.9L105.9 85.9L104.4 87.9L103.0 90.0L101.6 92.0L100.1 94.1L98.7 96.2L97.3 98.3L95.9 100.3L94.5 102.4L93.0 104.5L91.5 106.5L89.9 108.4L88.4 110.4L86.8 112.4L85.3 114.4L83.8 116.4L82.2 118.4L80.7 120.4L79.2 122.4L77.6 124.4L76.1 126.3L74.5 128.3L73.0 130.3L71.4 132.3L69.9 134.3L68.3 136.3L66.8 138.2L65.2 140.2L63.7 142.2L62.1 144.2L60.6 146.2L59.1 148.2L57.6 150.2L56.1 152.2L54.5 154.2L53.0 156.2L51.5 158.2L50.0 160.2L48.4 162.2L46.9 164.2L45.4 166.2L43.9 168.2L42.4 170.2L40.9 172.3L39.3 174.2L37.8 176.2L36.2 178.2L34.7 180.2L33.1 182.2L31.6 184.2L30.1 186.2L28.6 188.2L27.0 190.2L25.5 192.1L24.0 194.1L22.4 196.1L20.9 198.1L19.2 200.0L17.9 198.2L17.1 195.9L16.3 193.5L15.5 191.1L14.6 188.7L13.8 186.3L13.0 184.0L12.2 181.6L11.2 179.3L9.7 177.3L8.1 175.3L6.6 173.3L5.5 171.0L4.5 168.7L3.6 166.4L2.5 164.1L0.5 162.6L0.0 160.2L0.4 157.7L0.8 155.3L1.6 152.9L2.2 150.5L2.6 148.0L3.0 145.5L3.4 143.0L4.2 140.6L5.8 138.7L7.8 137.2L9.8 135.7L11.6 133.9L12.5 131.6L12.5 129.1L12.5 126.6L13.3 124.2L15.5 123.2L17.9 122.7L18.8 120.6L18.4 118.1L18.0 115.6L17.6 113.1L17.2 110.6L16.8 108.2L16.4 105.7L16.0 103.2L15.6 100.7L15.1 98.3L14.5 95.8L14.0 93.4L13.8 90.9L13.5 88.4L13.2 85.9L13.0 83.4L12.9 80.8L13.6 78.6L15.9 77.8L18.4 77.3L20.3 75.7L21.8 73.7L23.4 71.7L24.9 69.7L26.4 67.7L26.4 65.3L25.8 62.8L25.2 60.4L24.3 58.1L22.5 56.4L20.6 54.7L19.0 52.8L18.1 50.5L19.5 48.4L21.5 46.9L23.5 45.4L25.4 43.8L27.1 41.9L28.7 40.0L30.5 38.2L32.5 36.7L34.4 35.1L36.2 33.4L38.0 31.5L38.6 29.1L38.4 26.6L38.3 24.1L38.6 21.6L39.9 19.5L41.0 17.3L41.6 14.8L42.9 12.7L44.7 11.0L46.3 9.0L46.9 6.6L47.9 4.3L49.2 2.2L50.5 0.0L51.8 1.0L52.1 3.5L54.0 5.1L55.7 7.0L57.5 8.8L59.3 10.5L61.2 12.1L63.2 13.7L65.3 15.1L66.4 17.1L67.1 19.3L69.5 18.6L72.0 18.4L74.5 18.1L77.0 17.9L79.5 17.8L82.0 17.5L84.5 17.3L87.0 17.0L89.5 16.7L92.0 16.5L94.5 16.2L97.0 16.0L99.5 15.7L102.0 15.5L104.5 15.2L107.0 15.0L109.5 14.7L112.0 14.4L114.5 14.1L117.0 13.9L119.5 13.7L121.8 14.1L123.0 16.3L125.0 17.8L126.6 19.7L127.8 21.9L128.5 24.4L129.1 26.8L129.7 29.2L130.6 31.6L131.5 33.9L132.8 36.1L134.5 37.9L136.7 39.1L139.0 40.2L139.6 42.0L138.0 44.0L136.6 46.0L135.1 48.0L133.6 50.0L132.0 52.0L130.5 54.0L128.9 56.0L127.4 58.0L125.9 60.0L124.4 62.0L122.9 64.0L121.4 66.0Z"/></svg><div><strong>Berlin</strong><p><span lang="en">Through the Grunewald, along the Havel</span><span lang="de">Durch den Grunewald, an der Havel entlang</span></p></div></div></div>
+<div class="scene pad"><video poster="medien/fahrt-abend.jpg" muted loop playsinline preload="metadata" aria-hidden="true"><source media="(max-width:760px)" src="medien/fahrt-abend-klein.mp4" type="video/mp4"><source src="medien/fahrt-abend-gross.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="medien/fahrt-abend.mp4" type="video/mp4"></video><div class="place"><svg viewBox="0 0 74 200" aria-hidden="true"><path d="M72.2 133.6L71.9 135.9L71.6 138.3L71.1 140.6L70.5 142.9L69.8 145.2L69.0 147.5L68.2 149.7L67.4 152.0L66.6 154.2L65.7 156.4L64.8 158.7L64.0 160.9L63.1 163.1L62.1 165.3L61.2 167.5L60.2 169.7L59.0 171.7L57.6 173.7L56.1 175.5L54.6 177.3L53.0 179.2L51.4 181.0L49.7 182.6L47.7 183.8L45.5 184.9L43.4 185.9L41.2 186.8L38.9 187.7L36.7 188.5L34.4 189.1L32.1 189.8L29.8 190.5L27.6 191.4L25.4 192.3L23.2 193.3L21.4 194.8L20.7 197.1L21.7 199.2L23.9 200.0L26.2 199.3L28.3 198.3L30.5 197.3L32.7 196.5L35.1 196.1L37.4 196.2L39.7 195.7L41.7 194.4L44.0 193.6L46.1 192.6L48.3 191.6L50.4 190.4L52.2 188.9L53.8 187.1L55.7 185.7L58.1 185.7L60.4 185.8L62.5 186.9L62.6 189.2L60.6 190.2L58.5 189.1L56.6 187.6L54.9 186.0L53.3 184.2L51.8 182.4L50.4 180.5L48.9 178.5L47.5 176.6L46.1 174.7L44.6 172.8L43.2 170.9L41.8 169.0L40.3 167.1L38.9 165.2L37.5 163.3L36.0 161.4L34.6 159.4L33.2 157.5L31.8 155.6L30.7 153.5L29.8 151.3L29.1 149.0L28.8 146.6L28.7 144.2L28.8 141.9L30.1 139.9L31.8 138.2L33.2 136.2L34.6 134.3L36.0 132.4L37.0 130.3L38.2 128.2L39.8 126.5L41.5 124.8L42.4 122.6L43.0 120.3L43.7 118.0L44.6 115.8L45.4 113.5L45.9 111.2L46.0 108.8L45.9 106.4L45.9 104.0L45.9 101.7L45.3 99.3L44.0 97.3L42.3 95.7L40.8 93.8L39.2 92.0L38.2 89.9L37.4 87.6L36.6 85.4L35.7 83.2L34.8 81.0L33.8 78.8L32.7 76.7L31.6 74.6L30.4 72.5L29.0 70.5L27.6 68.6L26.2 66.7L24.6 64.9L23.0 63.1L21.4 61.4L19.8 59.6L18.2 57.9L16.5 56.1L14.9 54.4L13.3 52.6L11.6 50.9L10.0 49.2L8.3 47.4L6.7 45.7L5.1 44.0L3.4 42.2L1.9 40.4L0.6 38.4L0.0 36.1L0.6 33.8L2.1 32.0L3.8 30.4L5.6 28.8L7.3 27.1L9.1 25.5L10.9 23.9L12.6 22.3L14.4 20.7L16.2 19.1L17.9 17.5L19.7 15.9L21.5 14.3L23.2 12.7L25.0 11.1L26.7 9.4L28.5 7.8L30.3 6.2L32.0 4.6L33.8 3.0L35.5 1.3L37.5 0.0L39.8 0.1L41.1 2.0L40.5 4.3L39.3 6.4L39.3 8.7L40.3 10.8L41.9 12.7L43.4 14.5L45.0 16.3L46.5 18.1L48.0 20.0L49.4 21.9L50.8 23.8L52.2 25.8L53.6 27.7L54.9 29.7L56.1 31.8L57.3 33.9L58.5 35.9L59.5 38.1L60.6 40.2L61.7 42.4L62.7 44.5L63.6 46.7L64.5 48.9L65.4 51.1L66.3 53.4L66.9 55.7L66.7 58.0L66.4 60.4L66.9 62.7L67.6 65.0L68.3 67.3L68.9 69.6L69.5 71.9L70.0 74.2L70.6 76.5L71.1 78.9L71.5 81.2L71.9 83.6L72.3 85.9L72.6 88.3L72.9 90.7L73.1 93.0L73.2 95.4L73.4 97.8L73.5 100.2L73.5 102.6L73.7 105.0L73.8 107.4L73.8 109.7L73.7 112.1L73.5 114.5L73.3 116.9L73.2 119.3L73.0 121.7L72.9 124.0L72.7 126.4L72.6 128.8L72.5 131.2Z"/></svg><div><strong>Düsseldorf</strong><p><span lang="en">Back by the bridges at nightfall</span><span lang="de">Bei Einbruch der Nacht zurück an den Brücken</span></p></div></div></div>
+    <svg class="edge" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path/><path/><path/></svg>
+  </div>
+</section>
+
+<section id="strecken">
+  <div class="intro pad">
+    <h2><span lang="en">Two cities, four loops</span><span lang="de">Zwei Städte, vier Runden</span></h2>
+    <p><span lang="en">The routes follow real paths. Roads, elevation and buildings come from open map and survey data, rebuilt for the game.</span><span lang="de">Die Strecken folgen echten Wegen. Straßen, Höhen und Gebäude stammen aus offenen Karten- und Vermessungsdaten und sind für das Spiel nachgebaut.</span></p>
+  </div>
+  <div class="routes"><article class="route pad"><video poster="medien/rheinrunde.jpg" muted loop playsinline preload="none" aria-label="Evening sun in the Medienhafen with the Gehry buildings" data-de='{"aria-label":"Abendsonne im Medienhafen mit den Gehry-Bauten"}'><source media="(max-width:760px)" src="medien/rheinrunde-klein.mp4" type="video/mp4"><source src="medien/rheinrunde-gross.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="medien/rheinrunde.mp4" type="video/mp4"></video><div><svg viewBox="0 0 74 200" aria-hidden="true"><path d="M72.2 133.6L71.9 135.9L71.6 138.3L71.1 140.6L70.5 142.9L69.8 145.2L69.0 147.5L68.2 149.7L67.4 152.0L66.6 154.2L65.7 156.4L64.8 158.7L64.0 160.9L63.1 163.1L62.1 165.3L61.2 167.5L60.2 169.7L59.0 171.7L57.6 173.7L56.1 175.5L54.6 177.3L53.0 179.2L51.4 181.0L49.7 182.6L47.7 183.8L45.5 184.9L43.4 185.9L41.2 186.8L38.9 187.7L36.7 188.5L34.4 189.1L32.1 189.8L29.8 190.5L27.6 191.4L25.4 192.3L23.2 193.3L21.4 194.8L20.7 197.1L21.7 199.2L23.9 200.0L26.2 199.3L28.3 198.3L30.5 197.3L32.7 196.5L35.1 196.1L37.4 196.2L39.7 195.7L41.7 194.4L44.0 193.6L46.1 192.6L48.3 191.6L50.4 190.4L52.2 188.9L53.8 187.1L55.7 185.7L58.1 185.7L60.4 185.8L62.5 186.9L62.6 189.2L60.6 190.2L58.5 189.1L56.6 187.6L54.9 186.0L53.3 184.2L51.8 182.4L50.4 180.5L48.9 178.5L47.5 176.6L46.1 174.7L44.6 172.8L43.2 170.9L41.8 169.0L40.3 167.1L38.9 165.2L37.5 163.3L36.0 161.4L34.6 159.4L33.2 157.5L31.8 155.6L30.7 153.5L29.8 151.3L29.1 149.0L28.8 146.6L28.7 144.2L28.8 141.9L30.1 139.9L31.8 138.2L33.2 136.2L34.6 134.3L36.0 132.4L37.0 130.3L38.2 128.2L39.8 126.5L41.5 124.8L42.4 122.6L43.0 120.3L43.7 118.0L44.6 115.8L45.4 113.5L45.9 111.2L46.0 108.8L45.9 106.4L45.9 104.0L45.9 101.7L45.3 99.3L44.0 97.3L42.3 95.7L40.8 93.8L39.2 92.0L38.2 89.9L37.4 87.6L36.6 85.4L35.7 83.2L34.8 81.0L33.8 78.8L32.7 76.7L31.6 74.6L30.4 72.5L29.0 70.5L27.6 68.6L26.2 66.7L24.6 64.9L23.0 63.1L21.4 61.4L19.8 59.6L18.2 57.9L16.5 56.1L14.9 54.4L13.3 52.6L11.6 50.9L10.0 49.2L8.3 47.4L6.7 45.7L5.1 44.0L3.4 42.2L1.9 40.4L0.6 38.4L0.0 36.1L0.6 33.8L2.1 32.0L3.8 30.4L5.6 28.8L7.3 27.1L9.1 25.5L10.9 23.9L12.6 22.3L14.4 20.7L16.2 19.1L17.9 17.5L19.7 15.9L21.5 14.3L23.2 12.7L25.0 11.1L26.7 9.4L28.5 7.8L30.3 6.2L32.0 4.6L33.8 3.0L35.5 1.3L37.5 0.0L39.8 0.1L41.1 2.0L40.5 4.3L39.3 6.4L39.3 8.7L40.3 10.8L41.9 12.7L43.4 14.5L45.0 16.3L46.5 18.1L48.0 20.0L49.4 21.9L50.8 23.8L52.2 25.8L53.6 27.7L54.9 29.7L56.1 31.8L57.3 33.9L58.5 35.9L59.5 38.1L60.6 40.2L61.7 42.4L62.7 44.5L63.6 46.7L64.5 48.9L65.4 51.1L66.3 53.4L66.9 55.7L66.7 58.0L66.4 60.4L66.9 62.7L67.6 65.0L68.3 67.3L68.9 69.6L69.5 71.9L70.0 74.2L70.6 76.5L71.1 78.9L71.5 81.2L71.9 83.6L72.3 85.9L72.6 88.3L72.9 90.7L73.1 93.0L73.2 95.4L73.4 97.8L73.5 100.2L73.5 102.6L73.7 105.0L73.8 107.4L73.8 109.7L73.7 112.1L73.5 114.5L73.3 116.9L73.2 119.3L73.0 121.7L72.9 124.0L72.7 126.4L72.6 128.8L72.5 131.2Z"/></svg><div><h3>Rheinrunde</h3><p>Düsseldorf · <b><span lang="en">9.1</span><span lang="de">9,1</span> km</b> · <b>32 m ↑</b><br><span lang="en">Burgplatz, Medienhafen and back across the Rhine.</span><span lang="de">Burgplatz, Medienhafen und zurück über den Rhein.</span></p></div></div></article><div class="pair"><article class="route pad"><video poster="medien/rheinschleife.jpg" muted loop playsinline preload="none" aria-label="Sunset by the castle ruins on the Rhine" data-de='{"aria-label":"Sonnenuntergang an der Burgruine am Rhein"}'><source media="(max-width:760px)" src="medien/rheinschleife-klein.mp4" type="video/mp4"><source src="medien/rheinschleife-gross.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="medien/rheinschleife.mp4" type="video/mp4"></video><div><svg viewBox="0 0 127 200" aria-hidden="true"><path d="M121.6 197.0L119.0 195.9L116.4 194.8L113.8 193.7L111.2 192.6L108.6 191.4L106.2 189.9L103.7 188.7L101.1 187.5L98.5 186.3L95.9 185.1L93.4 184.0L90.8 182.8L88.2 181.7L85.6 180.5L83.1 179.3L80.5 178.0L78.0 176.7L75.5 175.4L73.2 173.8L71.2 171.8L69.6 169.4L68.5 166.8L68.0 164.0L68.1 161.2L68.5 158.4L69.3 155.7L70.2 153.0L71.5 150.5L74.0 151.3L72.2 152.0L69.7 150.6L67.2 149.3L64.7 147.9L62.3 146.5L59.8 145.2L57.3 143.8L54.8 142.4L52.7 140.7L54.3 138.8L57.1 139.5L59.6 138.6L61.0 136.1L62.0 133.5L63.1 130.8L64.3 128.3L66.6 126.7L68.1 124.5L69.6 122.1L70.6 119.4L71.8 116.9L73.6 114.7L75.2 112.4L76.6 109.9L78.1 107.5L79.6 105.1L80.7 102.5L81.2 99.7L80.9 97.0L80.3 94.4L80.6 91.6L81.0 88.8L82.4 86.4L84.9 85.2L85.8 82.6L86.3 79.8L86.3 76.9L85.7 74.2L84.6 71.6L83.0 69.3L81.0 67.3L78.9 65.3L76.9 63.3L74.8 61.4L72.6 59.6L70.4 57.8L68.6 55.7L66.7 53.5L64.9 51.4L62.9 49.4L60.6 47.7L58.2 46.2L55.7 45.0L53.2 43.6L50.7 42.2L48.2 40.9L45.7 39.5L43.2 38.1L41.0 36.4L39.0 34.4L36.9 32.5L34.8 30.5L32.8 28.6L30.6 26.7L28.0 25.6L25.4 24.6L22.8 23.6L20.1 22.6L17.4 21.7L14.8 20.7L12.1 21.6L9.9 23.5L7.7 25.1L5.5 23.5L3.7 21.3L1.6 19.6L0.0 17.3L2.3 15.9L4.5 14.2L6.6 12.2L8.6 10.2L10.7 8.3L12.7 6.3L14.8 4.4L17.1 2.8L19.7 1.6L22.3 0.4L24.9 0.0L25.9 2.6L28.5 3.2L31.3 3.6L31.9 6.1L31.0 8.8L31.6 11.2L34.0 12.7L34.8 15.3L37.1 16.9L39.4 18.5L41.8 20.1L44.2 21.7L46.5 23.3L48.9 24.8L51.1 26.5L53.6 27.8L56.2 28.9L58.9 29.9L61.4 31.1L64.0 32.4L66.5 33.6L69.0 34.9L71.6 36.2L72.6 38.6L74.6 40.5L76.9 42.2L79.2 43.8L81.5 45.4L83.7 47.2L85.8 49.1L87.7 51.2L89.6 53.4L91.4 55.5L93.1 57.8L94.9 60.0L96.4 62.3L97.0 65.0L97.9 67.7L98.5 70.5L98.9 73.3L99.0 76.1L99.2 78.9L99.5 81.7L99.3 84.6L99.0 87.4L98.3 90.1L97.5 92.8L96.6 95.5L96.0 98.3L95.0 100.9L93.6 103.4L92.4 105.9L91.5 108.6L90.8 111.0L91.1 113.1L89.5 115.4L88.3 118.0L87.2 120.6L86.6 123.4L85.9 126.1L84.7 128.7L83.4 131.2L82.0 133.7L80.7 136.2L79.2 138.6L77.5 140.9L75.8 143.1L74.2 145.4L72.5 147.7L71.3 150.2L70.3 152.8L69.3 155.5L68.5 158.2L68.1 161.0L68.0 163.8L68.4 166.6L69.4 169.3L71.0 171.7L73.0 173.7L75.3 175.3L77.7 176.7L80.3 177.9L82.8 179.2L85.4 180.5L87.9 181.6L90.5 182.8L93.1 184.0L95.7 185.1L98.3 186.3L100.9 187.4L103.5 188.6L106.0 189.8L108.3 191.4L110.9 192.5L113.5 193.6L116.1 194.8L118.8 195.8L121.4 197.0L123.9 198.2L126.1 200.0L126.9 198.8L124.3 197.8Z"/></svg><div><h3>Große Rheinschleife</h3><p><span lang="en">Düsseldorf to Krefeld</span><span lang="de">Düsseldorf bis Krefeld</span> · <b><span lang="en">36.9</span><span lang="de">36,9</span> km</b> · <b>65 m ↑</b><br><span lang="en">Castle ruins, wide meadows and long dykes.</span><span lang="de">Burgruine, weite Wiesen und lange Deiche.</span></p></div></div></article><article class="route pad"><video poster="medien/loericker.jpg" muted loop playsinline preload="none" aria-label="Daytime on a Rhine bridge" data-de='{"aria-label":"Tag auf einer Rheinbrücke"}'><source media="(max-width:760px)" src="medien/loericker-klein.mp4" type="video/mp4"><source src="medien/loericker-gross.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="medien/loericker.mp4" type="video/mp4"></video><div><svg viewBox="0 0 138 200" aria-hidden="true"><path d="M136.7 142.5L136.3 145.5L135.8 148.4L135.0 151.3L134.1 154.1L133.1 156.9L132.0 159.7L131.0 162.5L129.9 165.3L128.8 168.1L127.6 170.8L126.4 173.6L124.9 176.1L123.0 178.5L121.1 180.8L119.2 183.0L117.0 185.1L114.4 186.5L111.7 187.8L108.9 189.0L106.1 190.0L103.3 190.8L100.4 191.6L97.6 192.7L94.9 193.9L92.6 195.7L92.5 198.6L94.9 200.0L97.7 199.0L100.4 197.7L103.2 196.7L106.2 196.7L109.0 196.0L111.7 194.7L114.4 193.5L117.1 192.1L119.4 190.3L121.5 188.1L124.3 187.6L127.3 187.9L128.5 190.3L126.1 191.4L123.7 189.7L121.5 187.7L119.5 185.4L117.7 183.0L115.9 180.6L114.2 178.2L112.4 175.8L110.6 173.5L108.8 171.1L107.0 168.7L105.2 166.3L103.4 163.9L101.7 161.4L100.3 158.8L99.4 155.9L99.1 153.0L99.1 150.0L100.7 147.6L102.6 145.3L104.4 142.9L105.9 140.4L107.3 137.7L109.5 135.7L110.8 133.1L111.7 130.2L112.7 127.4L113.7 124.6L114.0 121.6L113.9 118.6L113.9 115.6L113.3 112.7L111.5 110.4L109.7 108.1L109.4 105.1L109.4 102.1L109.2 99.1L108.5 96.2L108.0 93.3L107.5 90.3L107.0 87.4L106.3 84.5L105.5 81.6L104.7 78.7L103.8 75.9L102.8 73.1L101.7 70.3L100.4 67.6L99.0 65.0L97.6 62.4L95.8 60.0L94.0 57.6L92.2 55.2L90.2 53.0L88.1 50.8L86.1 48.6L83.9 46.6L81.7 44.6L79.4 42.7L77.0 40.8L74.7 39.0L72.3 37.2L69.8 35.6L67.3 33.9L64.8 32.3L62.2 30.8L59.7 29.2L57.1 27.7L54.5 26.2L51.9 24.7L49.3 23.2L46.8 21.7L44.2 20.1L41.7 18.5L39.1 17.0L36.3 16.1L33.4 15.3L30.6 14.2L27.9 13.0L25.1 11.9L22.3 10.9L19.7 9.5L17.1 8.1L14.5 6.5L12.1 4.8L9.7 3.0L7.2 1.4L4.5 0.1L1.5 0.0L0.0 2.4L1.0 5.1L1.1 8.1L2.0 10.8L4.5 12.4L7.1 13.9L9.9 15.0L12.6 16.2L15.3 17.6L18.0 18.9L20.5 20.5L22.5 22.6L25.1 24.1L27.9 25.3L30.6 26.4L33.4 27.6L36.1 28.8L38.8 30.1L41.5 31.4L44.2 32.7L46.7 34.3L49.2 36.0L51.5 37.8L53.8 39.7L56.2 41.6L58.5 43.5L60.7 45.5L62.8 47.6L64.9 49.7L66.8 52.0L68.6 54.4L69.3 57.3L71.7 58.5L73.9 56.6L76.1 54.5L78.3 52.5L80.5 50.5L82.7 48.5L84.9 46.4L87.1 44.4L89.3 42.4L91.5 40.4L93.7 38.4L95.9 36.4L98.1 34.4L100.3 32.3L102.5 30.3L104.7 28.3L107.2 26.8L109.6 28.1L109.0 30.9L108.1 33.7L109.2 36.4L111.1 38.7L113.1 40.9L115.0 43.3L116.8 45.6L118.5 48.0L120.3 50.5L121.9 53.0L123.4 55.6L124.9 58.2L126.2 60.8L127.5 63.5L128.8 66.2L129.9 69.0L131.1 71.7L132.0 74.6L131.9 77.5L131.9 80.5L132.8 83.3L133.6 86.2L134.3 89.1L135.0 92.0L135.7 94.9L136.2 97.8L136.7 100.8L137.1 103.7L137.4 106.7L137.6 109.7L137.7 112.7L137.8 115.7L138.0 118.7L138.1 121.6L137.9 124.6L137.7 127.6L137.5 130.6L137.3 133.6L137.1 136.5L137.0 139.5Z"/></svg><div><h3>Löricker Runde</h3><p>Düsseldorf · <b><span lang="en">13.2</span><span lang="de">13,2</span> km</b> · <b>35 m ↑</b><br><span lang="en">Over two bridges and through the Rhine meadows.</span><span lang="de">Über zwei Brücken und durch die Rheinwiesen.</span></p></div></div></article></div><article class="route pad"><video poster="medien/havelrunde.jpg" muted loop playsinline preload="none" aria-label="Forest on Havelchaussee" data-de='{"aria-label":"Wald an der Havelchaussee"}'><source media="(max-width:760px)" src="medien/havelrunde-klein.mp4" type="video/mp4"><source src="medien/havelrunde-gross.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="medien/havelrunde.mp4" type="video/mp4"></video><div><svg viewBox="0 0 140 200" aria-hidden="true"><path d="M119.8 68.0L118.3 70.0L116.7 72.0L115.2 74.0L113.6 75.9L112.0 77.9L110.5 79.9L108.9 81.9L107.4 83.9L105.9 85.9L104.4 87.9L103.0 90.0L101.6 92.0L100.1 94.1L98.7 96.2L97.3 98.3L95.9 100.3L94.5 102.4L93.0 104.5L91.5 106.5L89.9 108.4L88.4 110.4L86.8 112.4L85.3 114.4L83.8 116.4L82.2 118.4L80.7 120.4L79.2 122.4L77.6 124.4L76.1 126.3L74.5 128.3L73.0 130.3L71.4 132.3L69.9 134.3L68.3 136.3L66.8 138.2L65.2 140.2L63.7 142.2L62.1 144.2L60.6 146.2L59.1 148.2L57.6 150.2L56.1 152.2L54.5 154.2L53.0 156.2L51.5 158.2L50.0 160.2L48.4 162.2L46.9 164.2L45.4 166.2L43.9 168.2L42.4 170.2L40.9 172.3L39.3 174.2L37.8 176.2L36.2 178.2L34.7 180.2L33.1 182.2L31.6 184.2L30.1 186.2L28.6 188.2L27.0 190.2L25.5 192.1L24.0 194.1L22.4 196.1L20.9 198.1L19.2 200.0L17.9 198.2L17.1 195.9L16.3 193.5L15.5 191.1L14.6 188.7L13.8 186.3L13.0 184.0L12.2 181.6L11.2 179.3L9.7 177.3L8.1 175.3L6.6 173.3L5.5 171.0L4.5 168.7L3.6 166.4L2.5 164.1L0.5 162.6L0.0 160.2L0.4 157.7L0.8 155.3L1.6 152.9L2.2 150.5L2.6 148.0L3.0 145.5L3.4 143.0L4.2 140.6L5.8 138.7L7.8 137.2L9.8 135.7L11.6 133.9L12.5 131.6L12.5 129.1L12.5 126.6L13.3 124.2L15.5 123.2L17.9 122.7L18.8 120.6L18.4 118.1L18.0 115.6L17.6 113.1L17.2 110.6L16.8 108.2L16.4 105.7L16.0 103.2L15.6 100.7L15.1 98.3L14.5 95.8L14.0 93.4L13.8 90.9L13.5 88.4L13.2 85.9L13.0 83.4L12.9 80.8L13.6 78.6L15.9 77.8L18.4 77.3L20.3 75.7L21.8 73.7L23.4 71.7L24.9 69.7L26.4 67.7L26.4 65.3L25.8 62.8L25.2 60.4L24.3 58.1L22.5 56.4L20.6 54.7L19.0 52.8L18.1 50.5L19.5 48.4L21.5 46.9L23.5 45.4L25.4 43.8L27.1 41.9L28.7 40.0L30.5 38.2L32.5 36.7L34.4 35.1L36.2 33.4L38.0 31.5L38.6 29.1L38.4 26.6L38.3 24.1L38.6 21.6L39.9 19.5L41.0 17.3L41.6 14.8L42.9 12.7L44.7 11.0L46.3 9.0L46.9 6.6L47.9 4.3L49.2 2.2L50.5 0.0L51.8 1.0L52.1 3.5L54.0 5.1L55.7 7.0L57.5 8.8L59.3 10.5L61.2 12.1L63.2 13.7L65.3 15.1L66.4 17.1L67.1 19.3L69.5 18.6L72.0 18.4L74.5 18.1L77.0 17.9L79.5 17.8L82.0 17.5L84.5 17.3L87.0 17.0L89.5 16.7L92.0 16.5L94.5 16.2L97.0 16.0L99.5 15.7L102.0 15.5L104.5 15.2L107.0 15.0L109.5 14.7L112.0 14.4L114.5 14.1L117.0 13.9L119.5 13.7L121.8 14.1L123.0 16.3L125.0 17.8L126.6 19.7L127.8 21.9L128.5 24.4L129.1 26.8L129.7 29.2L130.6 31.6L131.5 33.9L132.8 36.1L134.5 37.9L136.7 39.1L139.0 40.2L139.6 42.0L138.0 44.0L136.6 46.0L135.1 48.0L133.6 50.0L132.0 52.0L130.5 54.0L128.9 56.0L127.4 58.0L125.9 60.0L124.4 62.0L122.9 64.0L121.4 66.0Z"/></svg><div><h3>Havelrunde</h3><p>Berlin · <b><span lang="en">22.1</span><span lang="de">22,1</span> km</b> · <b>153 m ↑</b><br><span lang="en">Grunewald forest, Havelchaussee and the climb to the tower.</span><span lang="de">Grunewald, Havelchaussee und der Anstieg zum Turm.</span></p></div></div></article></div>
+</section>
+
+<svg class="lanes" viewBox="0 0 1440 240" fill="none" aria-hidden="true">
+  <g stroke-width="26"><path stroke="#c0fb5e" d="M0 60H980C1120 60 1130 180 1270 180H1440"/><path stroke="#5fd070" d="M0 92H966C1106 92 1116 212 1256 212H1440" /><path stroke="#1a857f" d="M0 28H994C1134 28 1144 148 1284 148H1440"/></g>
+</svg>
+
+<section id="app">
+  <div class="intro pad">
+    <h2><span lang="en">Watts, heart rate and road in view</span><span lang="de">Watt, Puls, Strecke im Blick</span></h2>
+    <p><span lang="en">Strom reads power and heart rate over Bluetooth. Your power sets the pace, and climbs slow you down as they would outside.</span><span lang="de">Strom liest Leistung und Puls per Bluetooth. Die Leistung bestimmt dein Tempo, die Steigung bremst dich wie draußen.</span></p>
+  </div>
+  <div class="shot"><img src="medien/cockpit-en.webp" width="2400" height="1500" loading="lazy" alt="Cockpit during a demo ride at Burgplatz, showing power, speed, time and map" data-de='{"src":"medien/cockpit-de.webp","alt":"Cockpit während einer Probefahrt am Burgplatz mit Leistung, Tempo, Fahrzeit und Karte"}'></div>
+  <div class="facts pad">
+    <div><h3><span lang="en">Ride it your way</span><span lang="de">Fahren, wie es passt</span></h3><p><span lang="en">Ride freely, hold a power target or stay in your heart rate range. Add a warm-up and cooldown if you like.</span><span lang="de">Frei, mit Wattziel oder in deinem Pulsbereich. Warm-up und Cooldown kannst du dazunehmen.</span></p></div>
+    <div><h3><span lang="en">A finish to ride for</span><span lang="de">Ein Ziel vor Augen</span></h3><p><span lang="en">Set minutes or kilometres. Strom suggests a route and puts up a finish line, with a crowd where there is room.</span><span lang="de">Gib Minuten oder Kilometer vor. Strom schlägt eine Strecke vor und baut dir eine Ziellinie auf, mit Publikum, wo Platz ist.</span></p></div>
+    <div><h3><span lang="en">Your data stays here</span><span lang="de">Deine Daten bleiben hier</span></h3><p><span lang="en">Ride log, profile and readings live only in the browser on your Mac. You can export your rides.</span><span lang="de">Fahrtenbuch, Profil und Messwerte liegen nur im Browser auf deinem Mac. Deine Fahrten kannst du exportieren.</span></p></div>
+  </div>
+  <div class="split">
+    <img src="medien/umkleide-en.webp" width="2400" height="1500" loading="lazy" alt="Kit room with seven jerseys, colours and a rider you can turn" data-de='{"src":"medien/umkleide-de.webp","alt":"Umkleide mit sieben Trikots, Farben und einem drehbaren Fahrer"}'>
+    <div><h3><span lang="en">Wear what you like</span><span lang="de">Zieh an, was du willst</span></h3><p><span lang="en">Seven jerseys, your own colours, a name and number on your back. Helmet, rider and bike are yours to set up too.</span><span lang="de">Sieben Trikots, eigene Farben, Name und Nummer auf dem Rücken. Dazu Helm, Figur und Rad.</span></p></div>
+  </div>
+  <div class="split flip">
+    <div><h3><span lang="en">Look back at every second</span><span lang="de">Jede Sekunde nachlesen</span></h3><p><span lang="en">Open live statistics mid-ride. Afterwards you get charts, splits and climbs, and you can replay the whole ride in 3D.</span><span lang="de">Die Live-Statistik öffnest du mitten in der Fahrt. Danach siehst du Kurven, Zwischenzeiten und Anstiege und kannst die Fahrt in 3D noch einmal ansehen.</span></p></div>
+    <img src="medien/live-en.webp" width="2400" height="1500" loading="lazy" alt="Live statistics with power and speed during the ride" data-de='{"src":"medien/live-de.webp","alt":"Live-Statistik mit Leistung und Tempo während der Fahrt"}'>
+  </div>
+</section>
+
+<video class="wide" poster="medien/sonne.jpg" muted loop playsinline preload="none" aria-label="Riding into the evening sun on the Rhine promenade in Düsseldorf" data-de='{"aria-label":"Fahrt in die Abendsonne an der Düsseldorfer Rheinpromenade"}'><source media="(max-width:760px)" src="medien/sonne-klein.mp4" type="video/mp4"><source src="medien/sonne-gross.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="medien/sonne.mp4" type="video/mp4"></video>
+
+<section class="load pad" id="laden">
+  <div class="cols">
+    <div>
+      <h2><span lang="en">Strom for your Mac</span><span lang="de">Strom für deinen Mac</span></h2>
+      <p style="margin-top:18px"><span lang="en">You need a Mac with Apple silicon, macOS 13 or later and Google Chrome. To train, add a Bluetooth trainer (FTMS). To look around, the demo ride is enough.</span><span lang="de">Mac mit Apple-Chip ab macOS 13 und Google Chrome. Für ein Training brauchst du eine Rolle mit Bluetooth (FTMS). Zum Ausprobieren reicht die Probefahrt.</span></p>
+      <a class="go" id="download" href="https://github.com/jwckr/strom/releases/download/v0.1.1/Strom-0.1.1.dmg"><span lang="en">Download Strom 0.1</span><span lang="de">Strom 0.1 laden</span></a>
+      <p style="margin-top:20px;font-size:15px"><span lang="en">Strom is open source. The code and a guide to building it yourself are on <a href="https://github.com/jwckr/strom">GitHub</a>.</span><span lang="de">Strom ist Open Source. Den Code und eine Anleitung zum Selberbauen findest du auf <a href="https://github.com/jwckr/strom">GitHub</a>.</span></p>
+    </div>
+    <ol>
+      <li><span><span lang="en"><b>Drag it to Applications.</b> Open the downloaded image and drag Strom onto the folder next to it.</span><span lang="de"><b>In „Programme“ ziehen.</b> Öffne das geladene Image und ziehe Strom in den Ordner daneben.</span></span></li>
+      <li><span><span lang="en"><b>Open it once.</b> macOS says it cannot verify the app. Click Done.</span><span lang="de"><b>Einmal öffnen.</b> macOS meldet, dass es die App nicht überprüfen kann. Klicke auf „Fertig“.</span></span></li>
+      <li><span><span lang="en"><b>Allow it.</b> In System Settings, Privacy &amp; Security, choose Open Anyway next to Strom. You do this once, because Strom is not notarised by Apple yet.</span><span lang="de"><b>Freigeben.</b> Unter Systemeinstellungen, Datenschutz &amp; Sicherheit wählst du bei Strom „Dennoch öffnen“. Das ist nur beim ersten Mal nötig, weil Strom noch nicht von Apple beglaubigt ist.</span></span></li>
+    </ol>
+  </div>
+</section>
+
+<section class="early pad">
+  <div class="intro"><h2><span lang="en">This is a very early version</span><span lang="de">Das ist eine sehr frühe Version</span></h2>
+  <p><span lang="en">Strom 0.1 is a first look. Expect rough edges, and <a href="https://github.com/jwckr/strom/issues">tell us what breaks</a>.</span><span lang="de">Strom 0.1 ist ein erster Eindruck. Rechne mit Ecken und Kanten und <a href="https://github.com/jwckr/strom/issues">sag uns, was nicht klappt</a>.</span></p></div>
+  <div class="facts">
+    <div><h3><span lang="en">One trainer so far</span><span lang="de">Bisher eine Rolle</span></h3><p><span lang="en">We have tested a single indoor trainer, reading power and speed only. Resistance control has only run in simulation.</span><span lang="de">Getestet ist eine einzige Rolle, nur mit Leistung und Tempo. Die Widerstandssteuerung lief bisher nur in der Simulation.</span></p></div>
+    <div><h3><span lang="en">WHOOP works</span><span lang="de">WHOOP läuft</span></h3><p><span lang="en">Heart rate from a WHOOP band works. Watches, sensors and trainers from Garmin, Apple and other brands are still untested.</span><span lang="de">Der Puls vom WHOOP-Band funktioniert. Uhren, Sensoren und Rollen von Garmin, Apple und anderen Marken sind noch ungetestet.</span></p></div>
+    <div><h3><span lang="en">Not online yet</span><span lang="de">Noch nicht online</span></h3><p><span lang="en">Two people can ride together only on the same local network. Riding with friends in other places is planned.</span><span lang="de">Zu zweit fahrt ihr nur im selben Netzwerk. Gemeinsame Fahrten von verschiedenen Orten aus sind geplant.</span></p></div>
+    <div><h3><span lang="en">Mac and Chrome only</span><span lang="de">Nur Mac und Chrome</span></h3><p><span lang="en">Strom needs a Mac with Apple silicon and Google Chrome. Windows, iPad and other browsers are not supported.</span><span lang="de">Strom braucht einen Mac mit Apple-Chip und Google Chrome. Windows, iPad und andere Browser sind nicht unterstützt.</span></p></div>
+    <div><h3><span lang="en">Not always smooth</span><span lang="de">Nicht immer flüssig</span></h3><p><span lang="en">On smaller Macs the picture can stutter in large windows. Closing other browser tabs helps.</span><span lang="de">Auf kleineren Macs kann das Bild in großen Fenstern stocken. Es hilft, andere Browser-Tabs zu schließen.</span></p></div>
+    <div><h3><span lang="en">A game, not a map</span><span lang="de">Ein Spiel, keine Karte</span></h3><p><span lang="en">Do not use the loops to navigate outside. Licences and map data are under the bicycle in the menu bar.</span><span lang="de">Die Runden eignen sich nicht zur Navigation draußen. Lizenzen und Kartendaten findest du über das Fahrrad in der Menüleiste.</span></p></div>
+  </div>
+</section>
+<footer class="pad"><p><span lang="en">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Terrain and buildings: Geobasis NRW, City of Düsseldorf, Geoportal Berlin. All pictures come from the app. Code under the <a href="https://github.com/jwckr/strom/blob/main/LICENSE">AGPL 3.0</a>, name and logo excluded.</span><span lang="de">Kartendaten © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> (ODbL). Gelände und Gebäude: Geobasis NRW, Landeshauptstadt Düsseldorf, Geoportal Berlin. Alle Bilder stammen aus der App. Code unter der <a href="https://github.com/jwckr/strom/blob/main/LICENSE">AGPL 3.0</a>, Name und Logo ausgenommen.</span></p>
+<p id="datenschutz"><span lang="en"><b>Privacy.</b> This page is hosted on GitHub Pages. GitHub processes your IP address to deliver it, see the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>. There are no cookies and no tracking. Your language choice stays in your browser.</span><span lang="de"><b>Datenschutz.</b> Diese Seite liegt bei GitHub Pages. GitHub verarbeitet deine IP-Adresse, um sie auszuliefern, siehe <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>. Es gibt keine Cookies und kein Tracking. Deine Sprachwahl bleibt in deinem Browser.</span></p></footer>
+
+<script>
+{
+const wurzel=document.documentElement;
+const stelle=l=>{wurzel.lang=l;for(const e of document.querySelectorAll('[data-de]'))for(const[a,t]of Object.entries(JSON.parse(e.dataset.de))){if(!e.dataset.en)e.dataset.en='{}';const en=JSON.parse(e.dataset.en);if(!(a in en)){en[a]=e.getAttribute(a);e.dataset.en=JSON.stringify(en)}e.setAttribute(a,l==='de'?t:en[a])}};
+let sprache='en';try{sprache=localStorage.getItem('strom-sprache')||'en'}catch{}
+if(new URLSearchParams(location.search).has('de'))sprache='de';
+if(sprache==='de')stelle('de');
+document.getElementById('sprache').onclick=()=>{const l=wurzel.lang==='de'?'en':'de';stelle(l);try{localStorage.setItem('strom-sprache',l)}catch{}};
+const ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const fahrt=document.getElementById('fahrt'),buehne=fahrt.querySelector('.stage');
+const szenen=[...fahrt.querySelectorAll('.scene')],kanten=[...fahrt.querySelectorAll('.edge path')];
+// Pausierte Filme halten ihre Verbindung offen, und der Browser erlaubt nur wenige. Wer weit weg ist,
+// gibt sie frei und zeigt wieder das Standbild.
+const ruhen=v=>{v.pause();if(v.networkState===2||v.readyState){v.preload='none';v.load()}};
+let sichtbar=true,geplant=false;
+// Je Stadt etwas Ruhe, danach fährt die Kante einmal von rechts nach links durchs Bild.
+const schieben=()=>{
+  geplant=false;
+  const h=buehne.clientHeight,neigung=h*.25/buehne.clientWidth*100;
+  const anteil=Math.min(1,Math.max(0,-fahrt.getBoundingClientRect().top/(fahrt.offsetHeight-h)));
+  const lage=anteil*(szenen.length-1+.35);
+  let offen=null;const zu=[1];
+  szenen.forEach((s,i)=>{
+    if(!i)return;
+    const t=Math.min(1,Math.max(0,(lage-i+.7)/.7)),x=(108+neigung)*(1-t*t*(3-2*t))-neigung-8;
+    zu[i]=t;
+    s.style.visibility=t>0?'visible':'hidden';
+    s.style.clipPath=t>0&&t<1?`polygon(${x+neigung}% 0,110% 0,110% 100%,${x}% 100%)`:'none';
+    if(t>0&&t<1)offen=x;
+  });
+  kanten.forEach((k,i)=>{const l=offen+i*2;k.setAttribute('d',offen===null?'':`M${l+neigung} 0h1.4L${l+1.4} 100h-1.4Z`)});
+  szenen.forEach((s,i)=>{
+    const v=s.firstElementChild,an=!ruhig&&sichtbar&&zu[i]>0&&!(zu[i+1]>=1);
+    if(an&&v.paused)v.play().catch(()=>{});else if(!an&&!v.paused)v.pause();
+    if(!sichtbar)ruhen(v);
+  });
+};
+const plane=()=>{if(!geplant){geplant=true;requestAnimationFrame(schieben)}};
+new IntersectionObserver(([e])=>{sichtbar=e.isIntersecting;plane()}).observe(fahrt);
+addEventListener('scroll',plane,{passive:true});addEventListener('resize',plane);
+schieben();
+const filme=document.querySelectorAll('.route video,.wide');
+if(ruhig)document.querySelectorAll('video').forEach(v=>{v.autoplay=false;v.pause()});
+else{const seher=new IntersectionObserver(l=>l.forEach(e=>e.isIntersecting?e.target.play().catch(()=>{}):ruhen(e.target)),{rootMargin:'50% 0px'});filme.forEach(v=>seher.observe(v))}
+}
+</script>
+</body>
+</html>
