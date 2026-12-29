@@ -56,18 +56,18 @@ Der Grafiktest prüft zusätzlich den Arbeitsspeicher unter Linux. Er startet er
 
 | Umgebungsvariable            | Bedeutung                                                                                                                      |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `COURSES`                    | Leerzeichengetrennte Liste aus `city north long havel haxterberg`                                                                   |
+| `COURSES`                    | Leerzeichengetrennte Liste aus `city north long havel haxterberg`                                                              |
 | `FROM`, `UNTIL`              | In Metern ab Kursanfang. Ende 0 fährt bis kurz nach dem Rundenschluss.                                                         |
 | `STEP`                       | Sekundenschritt pro Frame bis 0,25. Bei 0 folgt die Physik dem Bildtakt mit einer Obergrenze von 0,5 s für einzelne Aussetzer. |
 | `WATTS`                      | Mittlere Leistung in Watt, standardmäßig 177 mit sinusförmiger Variation von ±13 W                                             |
 | `CAMERA`, `LIGHT`, `QUALITY` | `chase/side/cockpit/wide`, `day/sunset/dusk`, `auto/eco/high`                                                                  |
 | `ATHLETE`, `KIT`             | Standardmäßig `woman` und `rhein`                                                                                              |
 | `WIDTH`, `HEIGHT`, `DPR`     | Fenster in CSS-Pixeln und Pixeldichte, standardmäßig 1440 × 820 und 2. Die echte Ausgabegröße regelt der Renderer.             |
-| `MARKS`                      | Zusätzliche Meterpositionen für JPEGs in einer laufenden Fahrt, etwa `MARKS="1046 1070 1125"`. Jeweils erstes Bild ab der Position. |
+| `MARKS`                      | Zusätzliche JPEGs während der Fahrt, etwa `MARKS="1046 1070 1125"`. Jeweils das erste Bild ab der Meterposition.               |
 | `REVIEW_HZ`                  | Begrenzt die Bilder pro Sekunde für lange Sichtprüfungen mit fester Qualität und `STEP > 0` auf der geteilten GPU. Standard 0. |
 | `SHOTS`                      | Mindestabstand der JPEGs an 20-m-Prüfpunkten. Bei 0 nur Messungen ohne Bilddateien.                                            |
-| `READBACK`                   | 0 deaktiviert die Farbproben und die JPEGs. Die optionale Tiefenprobe bleibt unabhängig davon.                                |
-| `SIGHT`                      | 1 prüft die Sicht aufs Rad in jedem bewegten Bild einer Außenkamera mit der Qualität `auto` oder `high` und HDR.              |
+| `READBACK`                   | 0 deaktiviert die Farbproben und die JPEGs. Die optionale Tiefenprobe bleibt unabhängig davon.                                 |
+| `SIGHT`                      | 1 prüft die Sicht aufs Rad in jedem bewegten Bild einer Außenkamera mit der Qualität `auto` oder `high` und HDR.               |
 | `STROM_PROFILE`              | 1 legt bei bewegten Fahrten ein zusätzliches CPU-Profil an. Nur für gezielte Nachmessungen.                                    |
 | `STROM_REPORT`               | Zielordner außerhalb von Git, standardmäßig unter `~/.cache/strom-review`                                                      |
 
@@ -130,13 +130,15 @@ COURSES="city north" UNTIL=160 DROP=1 npm run test:app-rides
 BOOT_PAIR=1 COURSES=city UNTIL=160 DROP=1 npm run test:app-rides
 # Unabhängiges Pulsband und Rolle nacheinander trennen und erneut verbinden
 PULSE=band COURSES=city UNTIL=300 DROP=1 BAND_DROP=1 npm run test:app-rides
+# Paderborn am Markt, beide Sensoren getrennt unterbrechen und bei Meter 770 durchs Ziel fahren
+PULSE=band COURSES=haxterberg START_M=420 TARGET_M=350 UNTIL=420 DROP=1 BAND_DROP=1 npm run test:app-rides
 # Ab Meter 290 bis 60 Meter hinter die Ziellinie bei Meter 540
 COURSES=city START_M=290 TARGET_M=250 UNTIL=310 PULSE=band npm run test:app-rides
 # Ohne Ziellinie und Publikum dieselbe Fahrt vergleichen
 COURSES=city START_M=290 TARGET_M=250 UNTIL=310 PULSE=band SHOW_FINISH=0 npm run test:app-rides
 # Den zeitgesteuerten Zieleinlauf prüfen
 COURSES=north START_M=470 TARGET_MINUTES=1 UNTIL=630 PULSE=band npm run test:app-rides
-# Vier vollständige Fahrten ohne geplante Unterbrechungen
+# Alle fünf Runden vollständig und ohne geplante Unterbrechungen
 STROM_REPORT="$PWD/.cache/app-laps" npm run test:app-rides
 # Nur Berlin in der Dämmerung, mit einer Unterbrechung
 COURSES=havel LIGHT=dusk DROP=1 STROM_REPORT="$PWD/.cache/berlin-dusk" npm run test:app-rides
