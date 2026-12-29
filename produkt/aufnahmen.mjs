@@ -17,10 +17,12 @@ const szene = (route, light, from, clock, watts) => ({ route, light, from, clock
 export const szenen = {
   rheinufer: szene('city', 'day', 48, 146, 169),
   'fahrt-havel': szene('havel', 'day', 8720, 227, 182),
+  'fahrt-paderborn': szene('haxterberg', 'sunset', 8636, 142, 184), // Schloß Hamborn
   'fahrt-abend': szene('city', 'dusk', 8530, 298, 173),
   rheinschleife: szene('long', 'sunset', 28252, 218, 189),
   loericker: szene('north', 'day', 2830, 170, 187),
   havelrunde: szene('havel', 'sunset', 13426, 183, 181),
+  haxterberg: szene('haxterberg', 'day', 582, 156, 188), // Markt und Gaukirche
 }
 
 const [ordner, ...namen] = process.argv.slice(2)

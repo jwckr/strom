@@ -22,7 +22,7 @@ Most READMEs and notes are in German. New ones may be in English. Read the READM
 
 ```sh
 npm ci
-npm run assets:sync   # optional published pack, about 344 MB
+npm run assets:sync   # optional published pack, about 393 MB
 npm run assets:check  # add -- --current to require the full development pack
 npm run dev           # development server on port 5187
 npm run build         # type check and production build

@@ -99,14 +99,18 @@ async function installation(directory, requireCurrent) {
   const index = async (name) => parseIndex(await readFile(new URL(name, import.meta.url), 'utf8'))
   const current = await index('assets.sha256')
   const missing = await inspect(directory, current)
+  const published = await index('assets-release.sha256')
+  const expected = new Map(current.map(({ name, sha256 }) => [name, sha256]))
+  const changed = published.filter(({ name, sha256 }) => expected.get(name) !== sha256)
+  // On a release the verified download is also a valid source for --current.
+  if (!changed.length && published.length === current.length)
+    return { current: false, list: published, missing }
+
   const development = { current: true, list: current, missing }
   if (requireCurrent || !missing.length) return development
 
   // Keep newer files even if the development pack is incomplete. Only files
   // with a different digest need a second check against the published pack.
-  const published = await index('assets-release.sha256')
-  const expected = new Map(current.map(({ name, sha256 }) => [name, sha256]))
-  const changed = published.filter(({ name, sha256 }) => expected.get(name) !== sha256)
   const absent = new Set(missing.map(({ name }) => name))
   if (changed.some(({ name }) => expected.has(name) && !absent.has(name))) return development
   const sharedMissing = published.filter(
@@ -140,7 +144,8 @@ async function main() {
       console.log('Lade das Datenpaket, rund ' + pack.megabytes + ' MB – ' + pack.url)
       count = await withPack(pack, (files) => restore(target, missing, files))
     }
-    console.log(label + ' · ' + count + ' Dateien übernommen. Alle ' + list.length + ' Dateien geprüft.')
+    const copied = count === 1 ? '1 Datei' : count + ' Dateien'
+    console.log(label + ' · ' + copied + ' übernommen. Alle ' + list.length + ' Dateien geprüft.')
     return
   }
   if (missing.length) {

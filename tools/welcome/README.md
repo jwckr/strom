@@ -26,7 +26,11 @@ Der Befehl legt ein neues Verzeichnis an und gibt dessen Pfad aus. Mit `STROM_FI
 
 ### Paderborn
 
-Im öffentlichen Datenpaket fehlen die drei Filme und die Bilder von Haxterberg und Almetal. Ohne sie zeigt Strom das Höhenprofil. [Davids optionales Vorschaupaket](https://github.com/DavidIsermann/strom/releases/tag/paderborn-previews-v1) enthält die frühere Fassung der Strecke. Die [neun Prüfsummen](paderborn.sha256) gehören nur zu diesem Paket. Die neueren Aufnahmen der ausgebauten Stadt stehen in der [Entwicklungsprüfliste](../../scripts/assets.sha256).
+Das [öffentliche Datenpaket 0.1.2](../../scripts/assets-release.sha256) enthält drei Filme und sechs Bilder der ausgebauten Strecke Haxterberg und Almetal. `npm run assets:sync` holt sie zusammen mit dem detaillierten Stadtmodell. Ohne die Aufnahmen zeigt Strom das Höhenprofil.
+
+#### Historische Vorschauen
+
+[Davids optionales Vorschaupaket](https://github.com/DavidIsermann/strom/releases/tag/paderborn-previews-v1) enthält die frühere Fassung der Strecke. Die [neun Prüfsummen](paderborn.sha256) gehören nur zu diesem Paket. Die neueren Aufnahmen der ausgebauten Stadt stehen in der [Entwicklungsprüfliste](../../scripts/assets.sha256).
 
 Zum Einspielen der frühen Vorschauen zuerst das Archiv von der verlinkten Seite herunterladen. Im Projektstamm `ARCHIV` auf die heruntergeladene Datei setzen. Die folgenden Befehle prüfen das Archiv und alle neun Dateien und lassen bereits vorhandene Aufnahmen unangetastet.
 
@@ -46,7 +50,7 @@ Danach neu bauen oder den Entwicklungsserver neu starten.
 
 #### Neue Aufnahmen
 
-Die drei Ausschnitte der Runde Haxterberg und Almetal zeigen den Markt, Schloß Hamborn und die Michaelstraße. Das Entwicklungspaket enthält je einen Film, ein Startbild und ein WebP für die Ansichten nach der Fahrt. Für neue Aufnahmen braucht man zusätzlich `cwebp`. Der erste Befehl gibt den neuen Ordner aus.
+Die drei Ausschnitte der Runde Haxterberg und Almetal zeigen den Markt, Schloß Hamborn und die Michaelstraße. Das Datenpaket enthält je einen Film, ein Startbild und ein WebP für die Ansichten nach der Fahrt. Für neue Aufnahmen braucht man zusätzlich `cwebp`. Der erste Befehl gibt den neuen Ordner aus.
 
 ```sh
 node tools/welcome/previews.mjs haxterberg-day haxterberg-sunset haxterberg-dusk

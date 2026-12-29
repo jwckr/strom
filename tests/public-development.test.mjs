@@ -68,7 +68,7 @@ describe('public and development data', () => {
     expect(() => run(['check', '--current'])).toThrow(/fehlen oder weichen ab/)
   })
 
-  it('installs the published archive on a clean checkout before upgrading it', async () => {
+  async function publishFixture() {
     const archive = join(project, 'published.tar.gz')
     execFileSync('tar', ['-czf', archive, film, day], {
       cwd: installed,
@@ -80,12 +80,26 @@ describe('public and development data', () => {
       join(project, 'scripts', 'assets.json'),
       JSON.stringify({ url, sha256: hash(bytes), megabytes: 1 }),
     )
+  }
+
+  it('installs the published archive on a clean checkout before upgrading it', async () => {
+    await publishFixture()
     await rm(installed, { recursive: true })
     expect(run(['sync'])).toContain('2 Dateien übernommen')
     expect(run(['check'])).toContain('Veröffentlichtes Paket')
     expect(await readFile(join(installed, film), 'utf8')).toBe('old')
     expect(run(['sync'], source)).toContain('2 Dateien übernommen')
     expect(run(['check', '--current'])).toContain('3 Dateien')
+  })
+
+  it('repairs a partial pack from the release when both manifests agree, even with --current', async () => {
+    await publishFixture()
+    const scripts = join(project, 'scripts')
+    await copyFile(join(scripts, 'assets-release.sha256'), join(scripts, 'assets.sha256'))
+    await rm(join(installed, day))
+    expect(run(['sync', '--current'])).toContain('1 Datei übernommen')
+    expect(run(['check', '--current'])).toContain('Veröffentlichtes Paket')
+    expect(await readFile(join(installed, day), 'utf8')).toBe('same')
   })
 
   it('imports all development files from an explicit source and keeps them on later syncs', async () => {
@@ -112,7 +126,7 @@ describe('public and development data', () => {
   })
 })
 
-it('only downloads a released pack and keeps the optional Paderborn previews separate', async () => {
+it('ships the city model and all nine Paderborn previews with the current release', async () => {
   const available = JSON.parse(await read('scripts/assets.json'))
   const released = parseIndex(await read('scripts/assets-release.sha256'))
   const current = parseIndex(await read('scripts/assets.sha256'))
@@ -123,6 +137,9 @@ it('only downloads a released pack and keeps the optional Paderborn previews sep
   expect(available.sha256).toMatch(/^[a-f0-9]{64}$/)
   const files = new Set(current.map(({ name }) => name))
   expect(released.every(({ name }) => files.has(name))).toBe(true)
+  const published = new Set(released.map(({ name }) => name))
+  expect(published.has('paderborn/stadt.bin')).toBe(true)
+  expect(previews.every(({ name }) => published.has(name))).toBe(true)
   expect(previews).toHaveLength(9)
   expect(previews.every(({ name }) => name.startsWith('scenes/haxterberg-') && files.has(name))).toBe(
     true,
@@ -150,7 +167,34 @@ it('builds the bilingual product page from this checkout and advertises the same
     expect(html).toContain('href="' + links[0][0] + '"')
     expect(html).toContain('Haxterberg und Almetal')
     expect(html).toContain('Paderborn')
-    expect(html).not.toContain('medien/haxterberg')
+    const installer = JSON.parse(await read('produkt/download.json'))
+    const pack = JSON.parse(await read('scripts/assets.json'))
+    const notes = await read('docs/releases/' + installer.version + '.md')
+    expect(links[0][1]).toBe(installer.version)
+    expect(await readFile(join(output, '.nojekyll'), 'utf8')).toBe('')
+    expect(readme).toContain('docs/releases/' + installer.version + '.md')
+    expect(readme).toContain(pack.url)
+    for (const text of [readme, html, notes]) {
+      expect(text).toContain(links[0][0] + '.sha256')
+      expect(text).toContain('https://github.com/jwckr/strom/pull/1')
+    }
+    expect(html).toContain('/releases/tag/v' + installer.version)
+    expect(html).not.toMatch(/<video[^>]*\bautoplay\b/)
+    for (const [, file] of readme.matchAll(/https:\/\/jwckr\.github\.io\/strom\/(medien\/[\w.-]+)/g))
+      expect(html).toContain(file)
+    expect(html.match(/<article class="route pad"/g)).toHaveLength(5)
+    expect(html.match(/class="scene pad"/g)).toHaveLength(4)
+    for (const clip of ['haxterberg', 'fahrt-paderborn']) {
+      expect(html).toContain('poster="medien/' + clip + '.jpg"')
+      for (const suffix of ['-klein', '-gross', ''])
+        expect(html).toContain('src="medien/' + clip + suffix + '.mp4"')
+    }
+    expect(html).toContain('href="https://github.com/jwckr/strom/pull/1"')
+    expect(html).toContain('David')
+    expect(html).toContain('24.5')
+    expect(html).toContain('24,5')
+    expect(html).toContain('248 m')
+    expect(html).not.toMatch(/Four loops|Vier Runden|four loops|vier Runden/)
     expect(html).not.toMatch(/\[\[|\{\{|undefined/)
   } finally {
     await rm(output, { recursive: true, force: true })

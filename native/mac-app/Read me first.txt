@@ -1,6 +1,10 @@
 Strom · Urban Cycling App
 
-This is a very early version. Expect rough edges.
+Pre-release 0.1.2 · Düsseldorf, Berlin and Paderborn
+
+Updating? Save your ride and quit Strom from the bicycle menu first. Use the same Chrome profile to keep your ride history.
+
+All five loops and their scenery are included. No extra download is needed.
 Deutsche Anleitung: https://jwckr.github.io/strom/?de#laden
 
 You need a Mac with Apple silicon, macOS 13 or later and Google Chrome.
@@ -18,5 +22,7 @@ Strom opens in Chrome and starts in German. For English, open the gear ("Einstel
 Choose "Demo ride" for a first look without a trainer. To train, pedal briefly and choose "Connect hardware".
 
 Save your ride before you quit Strom through the bicycle in the menu bar. Your rides stay in your Chrome profile on this Mac.
+
+Trainer control is experimental. Always check that the trainer has released the resistance when you stop control.
 
 Strom is a training game. Do not use its routes to navigate outside.

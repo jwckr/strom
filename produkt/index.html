@@ -2,16 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Strom Urban Cycling</title>
+<title>Strom · Urban Cycling for Mac</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="The urban cycling app for your indoor trainer. Four 3D rides through Düsseldorf and Berlin, for Macs with Apple silicon.">
-<meta name="claude:search" content="Product page for Strom, an urban cycling app for the Mac. Shows four 3D rides in Düsseldorf and Berlin as films, the cockpit, training, the kit room and live statistics, with download and installation steps. In English and German. Dark page with green lanes.">
+<meta name="description" content="The urban cycling app for your indoor trainer. Five 3D rides through Düsseldorf, Berlin and Paderborn, for Macs with Apple silicon.">
 <meta name="theme-color" content="#0b100f">
 <meta property="og:title" content="Strom Urban Cycling App">
-<meta property="og:description" content="Ride through Düsseldorf and Berlin in 3D on your indoor trainer. For Macs with Apple silicon.">
+<meta property="og:description" content="Ride through Düsseldorf, Berlin and Paderborn in 3D on your indoor trainer. For Macs with Apple silicon.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jwckr.github.io/strom/">
-<meta property="og:image" content="https://jwckr.github.io/strom/medien/sonne.jpg">
+<meta property="og:image" content="https://jwckr.github.io/strom/medien/fahrt-paderborn.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="medien/strom-klein.svg">
 <style>
@@ -36,7 +35,7 @@ h3{font-size:clamp(28px,3.2vw,44px)}
 .go:hover::before{background:#d8ff97}
 a:focus-visible,.go:focus-visible{outline:3px solid #fff;outline-offset:5px}
 /* Fahrt: Die Bühne bleibt stehen, beim Scrollen schiebt sich die nächste Stadt schräg darüber. */
-.ride{height:340svh}
+.ride{height:440svh}
 .stage{position:sticky;top:0;height:100svh;min-height:560px;overflow:hidden;background:var(--bg)}
 .stage header{position:absolute;z-index:3;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:26px}
 .stage header img{width:58px}
@@ -59,16 +58,30 @@ a:focus-visible,.go:focus-visible{outline:3px solid #fff;outline-offset:5px}
 /* Strecken */
 .lanes{display:block;width:100%;height:auto;margin-block:-1px}
 .routes{display:grid;gap:4px}
-.source-loop{max-width:76ch;margin-block:clamp(28px,4vw,56px);color:var(--soft)}
-.source-loop a{color:var(--lime);text-underline-offset:.2em}
-.route{position:relative;display:grid;align-items:end;min-height:clamp(340px,44vw,620px);overflow:hidden;padding-block:34px}
-.route video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.new{display:block;color:var(--lime);font-size:14px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.credit{display:inline-block;font-size:15px;margin-top:12px;text-underline-offset:.25em;text-decoration-color:#c0fb5eaa}
+.credit:hover{color:var(--lime)}
+#haxterberg h3{font-size:clamp(34px,4.2vw,72px);max-width:12em;text-wrap:balance}
+#haxterberg video{object-position:68% 46%}
+#haxterberg::after{background:linear-gradient(55deg,#0b100ff5 0,#0b100f8c 36%,transparent 71%),linear-gradient(0deg,#0b100f80,transparent 58%)}
+#haxterberg{min-height:clamp(480px,52vw,820px);padding-bottom:clamp(36px,4.7vw,80px)}
+#haxterberg>div{align-items:center}
+#haxterberg p{max-width:31em}
+.route{position:relative;isolation:isolate;display:grid;align-items:end;min-height:clamp(340px,44vw,620px);overflow:hidden;padding-block:34px}
+.route video{object-position:68% 50%;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .route::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0b100fee,#0b100f33 58%,#0b100f00)}
 .route>div{display:flex;align-items:end;gap:clamp(18px,3vw,44px)}
 .route svg{flex:none;height:clamp(110px,15vw,210px);width:auto;overflow:visible;fill:none;stroke:var(--lime);stroke-width:4;stroke-linejoin:round}
 .route p{margin-top:8px;color:var(--ink)}
 .route b{white-space:nowrap;font-weight:600;color:var(--lime);font-variant-numeric:tabular-nums}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.pair .route{padding-inline:max(3.4vw,18px)}
+.pair svg{max-width:26%}
+@media(min-width:761px) and (max-width:1120px){
+  .pair .route>div{flex-direction:column;align-items:start;gap:14px}
+  .pair svg{height:92px}
+  .pair .route{min-height:430px}
+}
 /* App */
 .intro{display:grid;gap:18px;padding-block:clamp(64px,9vw,140px) clamp(30px,4vw,56px)}
 .shot{padding-inline:max(3vw,0px)}
@@ -104,7 +117,13 @@ footer p{max-width:60em}footer p+p{margin-top:12px}
 .split,.split.flip{grid-template-columns:minmax(0,1fr);padding-inline:0}
 .split div{padding-inline:18px}.split.flip div{order:2}
 .split img,.split.flip img{border-radius:0}.shot{padding:0}.shot img{border-radius:0}
-.route{min-height:400px}.wide{height:440px;object-position:68% 50%}}
+.route{min-height:400px}.route svg{max-width:25%;height:100px}
+#haxterberg{min-height:540px;padding-bottom:24px}
+#haxterberg>div{display:block}
+#haxterberg svg{position:absolute;top:24px;left:max(5vw,18px);filter:drop-shadow(0 1px 5px #090a0aaa)}
+#haxterberg::after{background:linear-gradient(0deg,#0b100ff5 4%,#0b100f8c 35%,transparent 61%),linear-gradient(130deg,#0b100f8c,transparent 31%)}
+#haxterberg h3{font-size:clamp(30px,8.2vw,48px)}
+.wide{height:440px;object-position:68% 50%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -116,11 +135,11 @@ footer p{max-width:60em}footer p+p{margin-top:12px}
       <nav aria-label="[[Page||Seite]]"><a href="#strecken">[[Rides||Strecken]]</a><a href="#app">App</a><a href="#laden">[[Download||Laden]]</a><button type="button" id="sprache" aria-label="[[Auf Deutsch lesen||Read in English]]">[[DE||EN]]</button></nav>
     </header>
     <div class="scene pad">
-      <video src="medien/rheinufer.mp4" poster="medien/rheinufer.jpg" muted loop playsinline autoplay aria-label="[[Riding along the Rhine in Düsseldorf with the Rheinturm ahead||Fahrt am Düsseldorfer Rheinufer mit Rheinturm]]"></video>
+      <video src="medien/rheinufer.mp4" poster="medien/rheinufer.jpg" muted loop playsinline preload="none" aria-label="[[Riding along the Rhine in Düsseldorf with the Rheinturm ahead||Fahrt am Düsseldorfer Rheinufer mit Rheinturm]]"></video>
       <div class="lead">
         <h1>Strom<br>Urban Cycling App</h1>
         <div><a class="go" href="#laden">[[Download for Mac||Für Mac laden]]</a></div>
-        <small>[[Very early version 0.1, for Macs with Apple silicon.||Sehr frühe Version 0.1, für Macs mit Apple-Chip.]]</small>
+        <small>[[Pre-release {{version}} for Macs with Apple silicon||Vorabversion {{version}} für Macs mit Apple-Chip]]</small>
       </div>
     </div>
     <!--SZENEN-->
@@ -130,11 +149,10 @@ footer p{max-width:60em}footer p+p{margin-top:12px}
 
 <section id="strecken">
   <div class="intro pad">
-    <h2>[[Four loops in the Mac download||Vier Runden im Mac-Download]]</h2>
+    <h2>[[Three cities, five loops||Drei Städte, fünf Runden]]</h2>
     <p>[[The routes follow real paths. Roads, elevation and buildings come from open map and survey data, rebuilt for the game.||Die Strecken folgen echten Wegen. Straßen, Höhen und Gebäude stammen aus offenen Karten- und Vermessungsdaten und sind für das Spiel nachgebaut.]]</p>
   </div>
   <div class="routes"><!--RUNDEN--></div>
-  <p class="source-loop pad">[[Building from source? Ride a fifth loop in Paderborn.||Im Quellcode gibt es eine fünfte Runde in Paderborn.]] <a href="{{github}}#build-it-yourself">Haxterberg und Almetal</a> · {{haxterberg}} km</p>
 </section>
 
 <svg class="lanes" viewBox="0 0 1440 240" fill="none" aria-hidden="true">
@@ -148,7 +166,7 @@ footer p{max-width:60em}footer p+p{margin-top:12px}
   </div>
   <div class="shot"><img src="[[medien/cockpit-en.webp||medien/cockpit-de.webp]]" width="2400" height="1500" loading="lazy" alt="[[Cockpit during a demo ride at Burgplatz, showing power, speed, time and map||Cockpit während einer Probefahrt am Burgplatz mit Leistung, Tempo, Fahrzeit und Karte]]"></div>
   <div class="facts pad">
-    <div><h3>[[Ride it your way||Fahren, wie es passt]]</h3><p>[[Ride freely, hold a power target or stay in your heart rate range. Add a warm-up and cooldown if you like.||Frei, mit Wattziel oder in deinem Pulsbereich. Warm-up und Cooldown kannst du dazunehmen.]]</p></div>
+    <div><h3>[[Ride it your way||Fahren, wie es passt]]</h3><p>[[Ride freely or set a power or heart rate target. Choose your own zones and add a warm-up and cooldown.||Fahre frei oder setze dir ein Watt- oder Pulsziel. Lege eigene Zonen fest und ergänze Warm-up und Cooldown.]]</p></div>
     <div><h3>[[A finish to ride for||Ein Ziel vor Augen]]</h3><p>[[Set minutes or kilometres. Strom suggests a route and puts up a finish line, with a crowd where there is room.||Gib Minuten oder Kilometer vor. Strom schlägt eine Strecke vor und baut dir eine Ziellinie auf, mit Publikum, wo Platz ist.]]</p></div>
     <div><h3>[[Your data stays here||Deine Daten bleiben hier]]</h3><p>[[Ride log, profile and readings live only in the browser on your Mac. You can export your rides.||Fahrtenbuch, Profil und Messwerte liegen nur im Browser auf deinem Mac. Deine Fahrten kannst du exportieren.]]</p></div>
   </div>
@@ -170,7 +188,8 @@ footer p{max-width:60em}footer p+p{margin-top:12px}
       <h2>[[Strom for your Mac||Strom für deinen Mac]]</h2>
       <p style="margin-top:18px">[[You need a Mac with Apple silicon, macOS 13 or later and Google Chrome. To train, add a Bluetooth trainer (FTMS). To look around, the demo ride is enough.||Mac mit Apple-Chip ab macOS 13 und Google Chrome. Für ein Training brauchst du eine Rolle mit Bluetooth (FTMS). Zum Ausprobieren reicht die Probefahrt.]]</p>
       <a class="go" id="download" href="{{ziel}}">[[Download Strom {{version}}||Strom {{version}} laden]]</a>
-      <p style="margin-top:20px;font-size:15px">[[Strom is open source. The code and a guide to building it yourself are on <a href="{{github}}">GitHub</a>.||Strom ist Open Source. Den Code und eine Anleitung zum Selberbauen findest du auf <a href="{{github}}">GitHub</a>.]]</p>
+      <p style="margin-top:20px;font-size:15px"><a href="{{release}}">[[Release notes||Änderungen in {{version}}]]</a> · <a href="{{ziel}}.sha256">SHA-256</a></p>
+      <p style="margin-top:12px;font-size:15px">[[Strom is open source. The code and a guide to building it yourself are on <a href="{{github}}">GitHub</a>.||Strom ist Open Source. Den Code und eine Anleitung zum Selberbauen findest du auf <a href="{{github}}">GitHub</a>.]]</p>
     </div>
     <ol>
       <li><span>[[<b>Drag it to Applications.</b> Open the downloaded image and drag Strom onto the folder next to it.||<b>In „Programme“ ziehen.</b> Öffne das geladene Image und ziehe Strom in den Ordner daneben.]]</span></li>
@@ -182,9 +201,9 @@ footer p{max-width:60em}footer p+p{margin-top:12px}
 
 <section class="early pad">
   <div class="intro"><h2>[[This is a very early version||Das ist eine sehr frühe Version]]</h2>
-  <p>[[Strom 0.1 is a first look. Expect rough edges, and <a href="{{github}}/issues">tell us what breaks</a>.||Strom 0.1 ist ein erster Eindruck. Rechne mit Ecken und Kanten und <a href="{{github}}/issues">sag uns, was nicht klappt</a>.]]</p></div>
+  <p>[[Strom {{version}} is a pre-release. Expect rough edges, and <a href="{{github}}/issues">tell us what breaks</a>.||Strom {{version}} ist eine Vorabversion. Rechne mit Ecken und Kanten und <a href="{{github}}/issues">sag uns, was nicht klappt</a>.]]</p></div>
   <div class="facts">
-    <div><h3>[[One trainer so far||Bisher eine Rolle]]</h3><p>[[We have tested a single indoor trainer, reading power and speed only. Resistance control has only run in simulation.||Getestet ist eine einzige Rolle, nur mit Leistung und Tempo. Die Widerstandssteuerung lief bisher nur in der Simulation.]]</p></div>
+    <div><h3>[[Trainer control||Trainersteuerung]]</h3><p>[[Control is experimental. One trainer kept applying resistance after control stopped. You can follow your workout without giving Strom control.||Die Steuerung ist experimentell. Eine Rolle hielt die Last nach dem Ausschalten. Du kannst dein Training auch ohne Freigabe der Steuerung fahren.]]</p></div>
     <div><h3>[[WHOOP works||WHOOP läuft]]</h3><p>[[Heart rate from a WHOOP band works. Watches, sensors and trainers from Garmin, Apple and other brands are still untested.||Der Puls vom WHOOP-Band funktioniert. Uhren, Sensoren und Rollen von Garmin, Apple und anderen Marken sind noch ungetestet.]]</p></div>
     <div><h3>[[Not online yet||Noch nicht online]]</h3><p>[[Two people can ride together only on the same local network. Riding with friends in other places is planned.||Zu zweit fahrt ihr nur im selben Netzwerk. Gemeinsame Fahrten von verschiedenen Orten aus sind geplant.]]</p></div>
     <div><h3>[[Mac and Chrome only||Nur Mac und Chrome]]</h3><p>[[Strom needs a Mac with Apple silicon and Google Chrome. Windows, iPad and other browsers are not supported.||Strom braucht einen Mac mit Apple-Chip und Google Chrome. Windows, iPad und andere Browser sind nicht unterstützt.]]</p></div>
@@ -203,7 +222,8 @@ let sprache='en';try{sprache=localStorage.getItem('strom-sprache')||'en'}catch{}
 if(new URLSearchParams(location.search).has('de'))sprache='de';
 if(sprache==='de')stelle('de');
 document.getElementById('sprache').onclick=()=>{const l=wurzel.lang==='de'?'en':'de';stelle(l);try{localStorage.setItem('strom-sprache',l)}catch{}};
-const ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const ruhig=matchMedia('(prefers-reduced-motion:reduce)');
+const abspielen=()=>!ruhig.matches&&!document.hidden;
 const fahrt=document.getElementById('fahrt'),buehne=fahrt.querySelector('.stage');
 const szenen=[...fahrt.querySelectorAll('.scene')],kanten=[...fahrt.querySelectorAll('.edge path')];
 // Pausierte Filme halten ihre Verbindung offen, und der Browser erlaubt nur wenige. Wer weit weg ist,
@@ -227,18 +247,24 @@ const schieben=()=>{
   });
   kanten.forEach((k,i)=>{const l=offen+i*2;k.setAttribute('d',offen===null?'':`M${l+neigung} 0h1.4L${l+1.4} 100h-1.4Z`)});
   szenen.forEach((s,i)=>{
-    const v=s.firstElementChild,an=!ruhig&&sichtbar&&zu[i]>0&&!(zu[i+1]>=1);
+    const v=s.firstElementChild,an=abspielen()&&sichtbar&&zu[i]>0&&!(zu[i+1]>=1);
     if(an&&v.paused)v.play().catch(()=>{});else if(!an&&!v.paused)v.pause();
-    if(!sichtbar)ruhen(v);
+    if(!sichtbar||!abspielen())ruhen(v);
   });
 };
 const plane=()=>{if(!geplant){geplant=true;requestAnimationFrame(schieben)}};
 new IntersectionObserver(([e])=>{sichtbar=e.isIntersecting;plane()}).observe(fahrt);
 addEventListener('scroll',plane,{passive:true});addEventListener('resize',plane);
-schieben();
 const filme=document.querySelectorAll('.route video,.wide');
-if(ruhig)document.querySelectorAll('video').forEach(v=>{v.autoplay=false;v.pause()});
-else{const seher=new IntersectionObserver(l=>l.forEach(e=>e.isIntersecting?e.target.play().catch(()=>{}):ruhen(e.target)),{rootMargin:'50% 0px'});filme.forEach(v=>seher.observe(v))}
+const seher=new IntersectionObserver(l=>l.forEach(e=>abspielen()&&e.isIntersecting?e.target.play().catch(()=>{}):ruhen(e.target)),{rootMargin:'50% 0px'});
+const bewegung=()=>{
+  seher.disconnect();
+  filme.forEach(v=>abspielen()?seher.observe(v):ruhen(v));
+  schieben();
+};
+ruhig.addEventListener('change',bewegung);
+document.addEventListener('visibilitychange',bewegung);
+bewegung();
 }
 </script>
 </body>

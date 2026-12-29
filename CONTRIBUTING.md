@@ -23,7 +23,7 @@ npm run build
 npm run test:full
 ```
 
-The [download](scripts/assets.json) and [released file list](scripts/assets-release.sha256) go together. Development can add new assets before the next release. When the complete [development set](scripts/assets.sha256) is available locally, use it explicitly.
+The [download](scripts/assets.json) and [released file list](scripts/assets-release.sha256) go together. Version 0.1.2 includes the Paderborn city model and all five preview sets. After updating from 0.1.1, repeat the sync to bring an older pack up to date. Development can add new assets before the next release. When the complete [development set](scripts/assets.sha256) is available locally, use it explicitly.
 
 ```sh
 STROM_ASSETS=/path/to/unpacked/files npm run assets:sync
@@ -46,4 +46,4 @@ The source version, the Mac installer and the data archive can advance independe
 - Publish data separately. Verify a clean import and the per-file checksums before updating the archive URL, digest, size and released file list together. Keep the development list current for local packaging.
 - Before shipping an app, run the strict data check, rebuild from a clean checkout and test the signed Mac bundle. Check resistance release on real hardware and frame pacing on the target Mac separately.
 
-The [developer guide](docs/Entwicklung.md) and [Mac packaging notes](native/mac-app/README.md) describe the local workflow.
+See [preparing a pre-release](docs/releases/README.md) for the data, installer and website checks. The [developer guide](docs/Entwicklung.md) and [Mac packaging notes](native/mac-app/README.md) describe the local workflow.

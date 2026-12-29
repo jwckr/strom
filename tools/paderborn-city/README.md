@@ -16,7 +16,7 @@ const city = await createPaderbornCity(course, field.ground, exclusions, signal)
 4a5eb9fda7f71aedf637d5d4eb38cb210019ecffe58f0f18184886c83f450725  paderborn/stadt.bin
 ```
 
-Die Binärdatei bleibt außerhalb von Git. Ihre Prüfsumme steht im [Entwicklungsverzeichnis](../../scripts/assets.sha256). Im [veröffentlichten Paket](../../scripts/assets-release.sha256) fehlt sie noch. Fehlt sie oder ist sie beschädigt, baut [town.ts](../../src/paderborn/town.ts) einfachere Häuser aus [buildings.json](../../src/paderborn/buildings.json) mit denselben gemessenen Höhen.
+Die Binärdatei bleibt außerhalb von Git. Ihre Prüfsumme steht im [Entwicklungsverzeichnis](../../scripts/assets.sha256). Seit 0.1.2 gehört sie zum [veröffentlichten Paket](../../scripts/assets-release.sha256) und zur Mac-App. Fehlt sie oder ist sie beschädigt, baut [town.ts](../../src/paderborn/town.ts) einfachere Häuser aus [buildings.json](../../src/paderborn/buildings.json) mit denselben gemessenen Höhen.
 
 ## Gemessen und angenähert
 

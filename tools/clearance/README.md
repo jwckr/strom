@@ -41,7 +41,7 @@ STROM_ASSETS="$HOME/.cache/strom-assets" npx vitest run tools/clearance/live.tes
 STROM_FALLBACK=1 npx vitest run tools/clearance/live.test.ts --maxWorkers=1 --reporter=verbose -t 'offline scene'
 ```
 
-Ohne `STROM_ASSETS` sucht der Test in `public` und überspringt unvollständige Pakete in Düsseldorf und Berlin. In Paderborn bleibt dann der Aufbau mit einfachen Häusern möglich. Bei explizitem Verzeichnis darf das Stadtmodell nur fehlen, wenn alle Dateien des [veröffentlichten Pakets](../../scripts/assets-release.sha256) ihre Prüfsummen erfüllen. Ein stiller Wechsel zum Ersatzgelände bleibt ein Fehler. Die Nordprüfung benötigt die vier Streifen, Detailkarte und Horizont in `fernrelief`, dazu `nordstadt/stadt.bin` und `nordgruen/groves.csv`. Die Stadtrunden verwenden `terrain/rhine.bin` bzw. `terrain/north.bin` und `twin/ufer.bin`. Der Kontrolltest beider Unterführungen funktioniert auch ohne Cache.
+Ohne `STROM_ASSETS` sucht der Test in `public` und überspringt unvollständige Pakete in Düsseldorf und Berlin. In Paderborn bleibt dann der Aufbau mit einfachen Häusern möglich. Bei explizitem Verzeichnis gehört das Stadtmodell seit [Paket 0.1.2](../../scripts/assets-release.sha256) zu den geprüften Dateien. `STROM_FALLBACK=1` prüft zusätzlich die einfacheren Häuser. Ein stiller Wechsel zum Ersatzgelände bleibt ein Fehler. Die Nordprüfung benötigt die vier Streifen, Detailkarte und Horizont in `fernrelief`, dazu `nordstadt/stadt.bin` und `nordgruen/groves.csv`. Die Stadtrunden verwenden `terrain/rhine.bin` bzw. `terrain/north.bin` und `twin/ufer.bin`. Der Kontrolltest beider Unterführungen funktioniert auch ohne Cache.
 
 ## Messung
 

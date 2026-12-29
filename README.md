@@ -1,10 +1,10 @@
 <p align="center"><img src="medien/strom-marke.svg" width="120" alt="Strom logo"></p>
 <h1 align="center">Strom</h1>
 <p align="center"><b>The urban cycling app for your indoor trainer.</b><br>Ride through Düsseldorf, Berlin and Paderborn in 3D, right on your Mac.</p>
-<p align="center"><i>Mac download 0.1.1 · Five loops in the development version</i></p>
-<p align="center"><a href="https://github.com/jwckr/strom/releases/download/v0.1.1/Strom-0.1.1.dmg"><b>Download 0.1.1 for Mac</b></a> · <a href="https://jwckr.github.io/strom/">See it in motion</a> · <a href="#build-it-yourself">Build it yourself</a></p>
+<p align="center"><i>Pre-release 0.1.2 · Three cities, five loops</i></p>
+<p align="center"><a href="https://github.com/jwckr/strom/releases/download/v0.1.2/Strom-0.1.2.dmg"><b>Download 0.1.2 for Mac</b></a> · <a href="https://jwckr.github.io/strom/">See it in motion</a> · <a href="#build-it-yourself">Build it yourself</a></p>
 
-![Riding into the evening sun on the Rhine promenade in Düsseldorf](medien/sonne.jpg)
+[![Passing Schloß Hamborn in the evening sun on the Paderborn loop](https://jwckr.github.io/strom/medien/fahrt-paderborn.jpg)](https://jwckr.github.io/strom/#haxterberg)
 
 ## Three cities, five loops
 
@@ -18,25 +18,28 @@
 
 Roads, elevation and buildings come from open map and survey data, rebuilt for the game.
 
-The [Mac download](#install) includes the four loops in Düsseldorf and Berlin. To ride [Haxterberg und Almetal](src/paderborn-course/README.md) in Paderborn, [build the development version](#build-it-yourself). Thanks to [@DavidIsermann](https://github.com/DavidIsermann) for contributing the [Paderborn loop](https://github.com/jwckr/strom/pull/1).
+**New in 0.1.2** · Start at Maspernplatz in Paderborn, climb past the market square to Haxterberg airfield and return through the Alme valley. Thanks to [David (@DavidIsermann)](https://github.com/DavidIsermann) for contributing [Haxterberg und Almetal in PR #1](https://github.com/jwckr/strom/pull/1).
+
+[See the new ride](https://jwckr.github.io/strom/#haxterberg) · [Route and survey notes](src/paderborn-course/README.md) · [Release notes](docs/releases/0.1.2.md)
 
 ## Your ride
 
-![Cockpit with power, speed, time and map](medien/cockpit-en.webp)
+![Cockpit with power, speed, time and map](https://jwckr.github.io/strom/medien/cockpit-en.webp)
 
-- Ride freely, hold a power target or stay in your heart rate range.
-- Set minutes or kilometres and ride for a finish line.
+- Ride freely or plan a workout with power targets, heart rate zones, warm-up and cooldown.
+- Check trainer and heart rate signals before riding. Review the measured values for each workout phase afterwards.
+- Set minutes or kilometres and ride for a finish line. Press **G** in a free demo ride to try 13 virtual gears.
 - Open live statistics mid-ride. Look at charts, splits and climbs afterwards, or replay the ride in 3D.
 - Choose from seven jerseys and set up colours, name and number.
 - Your rides stay in the browser on your Mac. No account needed.
 
-![Kit room with jerseys and colours](medien/umkleide-en.webp)
+![Kit room with jerseys and colours](https://jwckr.github.io/strom/medien/umkleide-en.webp)
 
 ## Install
 
 You need a Mac with Apple silicon, macOS 13 or later and [Google Chrome](https://www.google.com/chrome/). To train, add a Bluetooth trainer (FTMS). The demo ride works without one.
 
-1. Download [Strom-0.1.1.dmg](https://github.com/jwckr/strom/releases/download/v0.1.1/Strom-0.1.1.dmg), about 390 MB, and open it.
+1. Download [Strom-0.1.2.dmg](https://github.com/jwckr/strom/releases/download/v0.1.2/Strom-0.1.2.dmg) (443 MB) and open it. All five loops and their scenery are included. A [SHA-256 checksum](https://github.com/jwckr/strom/releases/download/v0.1.2/Strom-0.1.2.dmg.sha256) is available.
 2. Drag **Strom** onto the folder next to it, which is your Applications folder.
 3. Open Strom. macOS says it cannot verify the app. Click **Done**.
 4. In **System Settings > Privacy & Security**, scroll down and choose **Open Anyway** next to Strom. You do this once, because Strom is not notarised by Apple yet.
@@ -44,14 +47,14 @@ You need a Mac with Apple silicon, macOS 13 or later and [Google Chrome](https:/
 
 The app starts in German. For English, open **Einstellungen** (the gear), then **Bedienung**, and click **English**.
 
-To quit, save your ride first, then use the bicycle in the menu bar. To remove Strom, delete it from Applications. Your rides stay in your Chrome profile until you delete the website data for `localhost:5190`.
+To quit, save your ride first, then use the bicycle in the menu bar. Quit the old version before replacing it and use the same Chrome profile after updating. To remove Strom, delete it from Applications. Your rides stay in your Chrome profile until you delete the website data for `localhost:5190`.
 
-## This is a very early version
+## Known limits
 
-Strom 0.1 is a first look. Expect rough edges, and please [open an issue](../../issues) when something breaks.
+Strom 0.1.2 is a pre-release. Expect rough edges, and please [open an issue](https://github.com/jwckr/strom/issues) when something breaks.
 
-- **Trainer control is experimental.** Power targets have been tried on one trainer. We still need to confirm that the trainer reliably releases the load when control stops. The app asks before taking control.
-- **WHOOP works, other brands are untested.** Heart rate from a WHOOP band has been tested and works. Watches, sensors and trainers from Garmin, Apple and other brands have not been tried yet. Devices with standard Bluetooth profiles may work. There is no Apple Watch app.
+- **Trainer control is experimental.** During earlier rides, one trainer kept applying resistance after control stopped. The revised handover still needs to be checked on real hardware. You can follow a workout without giving Strom control.
+- **Bluetooth compatibility is limited.** Heart rate has been tested with a WHOOP band. Other heart rate sensors may work over standard Bluetooth profiles. There is no Apple Watch app.
 - **No online multiplayer yet.** Two people can ride together only on the same local network. Riding with friends in other places is planned.
 - **Mac and Chrome only.** On smaller Macs the picture can stutter in large windows.
 
@@ -63,12 +66,12 @@ You need [Node.js](https://nodejs.org) 22.12 or later and Google Chrome.
 git clone https://github.com/jwckr/strom.git
 cd strom
 npm ci
-npm run assets:sync   # optional public pack with terrain, city models and films, about 344 MB
+npm run assets:sync   # optional public pack with terrain, city models and films, about 393 MB
 npm run assets:check  # verify the installed pack
 npm start             # builds Strom and opens http://localhost:5190
 ```
 
-For a lighter installation, skip both asset commands. All five loops also work with simplified scenery. The [public pack](https://github.com/jwckr/strom/releases/tag/v0.1.0) predates Paderborn. The game uses simpler buildings there and shows an elevation profile when a preview is missing. You can install the [optional Paderborn previews](tools/welcome/README.md#paderborn) separately before building.
+For a lighter installation, skip both asset commands. All five loops also work with simplified scenery. The [0.1.2 data pack](https://github.com/jwckr/strom/releases/download/v0.1.2/Strom-assets-0.1.2.tar.gz) includes the detailed Paderborn city model and preview films for all five loops. The Mac app includes these files. If you have an older source checkout, run `npm run assets:sync` again after updating the code.
 
 For development use `npm run dev` on port 5187. `npm test` runs the unit tests. See [Contributing](CONTRIBUTING.md) for verified data packs, release checks and the test ports.
 
@@ -76,7 +79,6 @@ To build `Strom.app` on a Mac with Apple silicon, install the Xcode command line
 
 ```sh
 npm run build
-bash native/mac-ble/build.sh
 node native/mac-app/runtime.mjs
 node native/mac-app/build.mjs
 ```
@@ -88,13 +90,14 @@ node native/mac-app/build.mjs
 | `src/training`, `src/ride`, `src/sensors` | Goals, riding physics, Bluetooth                                                 |
 | `native`                                  | The Mac app and its Bluetooth helper                                             |
 | `tools`                                   | Scripts that turn open map and survey data into the world                        |
+| `produkt`                                 | [Website, ride films and screenshots](produkt/README.md)                         |
 | `docs`                                    | Developer notes, mostly in German. Start with [Entwicklung](docs/Entwicklung.md) |
 
 ## Add your city
 
 You can bring your own city to Strom. [Adding a city](docs/Adding-a-city.md) explains the whole way, from the first research and open survey data to buildings, trees and the comparison with aerial images. [Data sources](docs/Data-sources.md) lists where to find the data. If you work with a coding agent, it finds the ground rules in [AGENTS.md](AGENTS.md).
 
-Development happens here on `main`. Start a short branch from the latest public commit and send a [pull request](CONTRIBUTING.md). Bug reports and ideas are welcome as [issues](../../issues).
+Development happens here on `main`. Start a short branch from the latest public commit and send a [pull request](CONTRIBUTING.md). Bug reports and ideas are welcome as [issues](https://github.com/jwckr/strom/issues).
 
 ## Licences
 
