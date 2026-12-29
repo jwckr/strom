@@ -33,4 +33,4 @@ LIGHT=day node tools/rides/run.mjs
 LIGHT=dusk node tools/rides/run.mjs
 ```
 
-Alle 30 Bildpaare gegenüber `65e7600` liefen in Chrome über ANGLE Vulkan auf einer NVIDIA-Karte. Je Gesamtbild kamen null bis ein Zeichenaufruf hinzu. Die Dreieckszahl änderte sich um −1,07 % bis +1,86 %. Bei 17.333 m am Tag waren es 163 statt 162 Aufrufe und 458.666 statt 454.842 Dreiecke. Diese Standbilder messen keine Bildrate.
+Alle 30 Bildpaare gegenüber `65e7600` liefen in Chrome über ANGLE Vulkan. Je Gesamtbild kamen null bis ein Zeichenaufruf hinzu. Die Dreieckszahl änderte sich um −1,07 % bis +1,86 %. Bei 17.333 m am Tag waren es 163 statt 162 Aufrufe und 458.666 statt 454.842 Dreiecke. Diese Standbilder messen keine Bildrate.

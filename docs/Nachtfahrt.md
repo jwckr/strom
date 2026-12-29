@@ -8,7 +8,7 @@ am Fuß der Ufermauer sind im Nachtest verschwunden.
 
 ## Fahrt vom 28. Dezember 2026
 
-Geprüft unter Linux mit Stand `2e66f3f`, DGM1, Chrome 159 und Vulkan auf einer NVIDIA-Karte. Verfolgerkamera im Modus `ride`, Qualität `high`, 1600 × 900, Leistung
+Geprüft unter Linux mit Stand `2e66f3f`, DGM1, Chrome 159 und Vulkan. Verfolgerkamera im Modus `ride`, Qualität `high`, 1600 × 900, Leistung
 um 190 W. 1.440 Bilder ab Bild 0, von 593,13 bis 798,62 m. Die Simulation läuft
 in Schritten von 1/60 s. Das ist keine Messung der Bildrate auf dem M1.
 

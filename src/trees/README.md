@@ -93,7 +93,7 @@ das maximal 108.976 Dreiecke (12 × 2.104 × 2 + 80 × 606 + 5.000 × 2).
 
 Die Testallee enthält 411 Pflanzen auf rund einem Kilometer. Die Messung
 umfasst Boden, Weg, prozeduralen Himmel und eine 2048²-PCF-Schattenkarte.
-Chrome lief unter Linux über ANGLE/Vulkan auf einer NVIDIA-Karte
+Chrome lief unter Linux über ANGLE/Vulkan
 bei 1600 × 900 Pixeln mit MSAA. Für die Bildzeit wurden nach drei
 Aufwärmbildern 15 Frames bei stehendem Blick und laufendem Wind gerendert.
 Das synchrone Auslesen eines Pixels ist in der Zeit enthalten. Der Test

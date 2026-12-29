@@ -77,14 +77,14 @@ COURSES=haxterberg STEP=0.25 SIGHT=1 WIDTH=1280 HEIGHT=720 DPR=1 npm run test:ri
 
 ## Fahrprüfung
 
-Gemessen am 29.12.2026 in Chrome auf einem Mac mit Apple M1 und 8 GB, dem Zielrechner, mit vollständigem Datenpaket und automatischer Bildqualität. Die beschleunigte Fahrt mit 177 W umfasst je eine komplette Runde mit 12.683 Bildern.
+Gemessen am 29.12.2026 in Chrome auf der [Zielplattform](../../AGENTS.md#graphics-budget) mit vollständigem Datenpaket und automatischer Bildqualität. Die beschleunigte Fahrt mit 177 W umfasst je eine komplette Runde mit 12.683 Bildern.
 
 | Licht     | Fenster        | Bilder pro Sekunde | 95. Perzentil | Bilder über 33 ms | Längstes Bild |
 | --------- | -------------- | -----------------: | ------------: | ----------------: | ------------: |
 | Tag       | 1280 × 720, 1× |              59,99 |       16,7 ms |                 1 |         67 ms |
 | Dämmerung | 1440 × 820, 2× |              59,97 |       16,7 ms |                 1 |         83 ms |
 
-An der dichtesten Stelle sind es 305 Zeichenaufrufe und 1,23 Millionen Dreiecke. Rechnet nebenher ein anderes Programm, kann es kurz haken. Abendlicht (`LIGHT=sunset`) wurde nur vor dem Ausbau der Szene gemessen, auf einem M1 Pro mit 16 GB.
+An der dichtesten Stelle sind es 305 Zeichenaufrufe und 1,23 Millionen Dreiecke. Rechnet nebenher ein anderes Programm, kann es kurz haken. Abendlicht (`LIGHT=sunset`) wurde nur vor dem Ausbau der Szene auf abweichender Hardware gemessen.
 
 Die Verfolgerkamera sah das Rad am 29.12.2026 bei Tageslicht in allen 12.683 Bildern einer Runde frei und vollständig (`SIGHT=1`). Die Korridorprüfung vergleicht die Szene mit und ohne Paket. Für beide Varianten werden Ziellinie und Zuschauer entlang des Kurses geprüft.
 

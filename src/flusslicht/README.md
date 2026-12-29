@@ -91,7 +91,7 @@ world.draw(now, {
 - `havel` ab 15.962 m, Bilder 22 bis 25. Im Wasser links zwischen den Stämmen tauchte bei Bild 24 eine grüne Fläche auf. In einem 7 × 7 Pixel großen Ausschnitt ab (97, 460) sank der Mittelwert im Ausgangsstand (`49a6de2`) zwischen Bild 23 und 24 von 114,7 auf 94,5. Mit Wachstum änderte er sich von 112,4 auf 109,5.
 - `long` ab 5.819 m, Bilder 114, 117, 120 und 123. Hinter dem rechten Geländer verschwand bei Bild 120 eine Spiegelung, als die Pappel bei (−4639, −5536) ihren Fernpuffer verließ. Mit den Karten der mittleren Stufe bleiben die grünen Streifen sichtbar. Gegenüber dem Stand mit Wachstum allein (`bbe2740`) unterscheiden sich bei Bild 120 im fertigen Bild 12.940 Pixel um mindestens vier Stufen.
 
-Gemessen mit Chrome 159 und Vulkan auf einer NVIDIA-Karte. Die Helligkeitswerte gewichten R, G und B der ausgegebenen 8-Bit-Werte mit 0,2126, 0,7152 und 0,0722. Die Zahlen beschreiben lokale Bildunterschiede. Der Spiegelpuffer (512 × 288) enthält auch Bereiche, die das Gelände und die Geländer im Endbild verdecken.
+Gemessen mit Chrome 159 und Vulkan. Die Helligkeitswerte gewichten R, G und B der ausgegebenen 8-Bit-Werte mit 0,2126, 0,7152 und 0,0722. Die Zahlen beschreiben lokale Bildunterschiede. Der Spiegelpuffer (512 × 288) enthält auch Bereiche, die das Gelände und die Geländer im Endbild verdecken.
 
 ## Prüfung
 

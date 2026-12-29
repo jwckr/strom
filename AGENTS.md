@@ -64,6 +64,7 @@ The target is an Apple M1 with 8 GB of memory: 60 frames per second in the pictu
 
 - Use open data only. No tracing from Google Maps, Street View or other closed services.
 - Never commit credentials, GPS tracks, training files, Bluetooth IDs, private addresses or local paths.
+- Keep hostnames, hardware inventories, per-machine logs and personal ride measurements out of public commits, release downloads and site files. Check embedded metadata too. Document the test method and the relevant results.
 - Rendered pictures, films and large binaries stay out of Git.
 - The app sends nothing to map servers while riding. Keep it that way.
 - Treat downloaded survey data as read-only. Write results into your own new folder in `.cache/`, and delete only what you created yourself.

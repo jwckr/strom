@@ -1,6 +1,6 @@
 # Vier Fahrten am Rhein und in Berlin
 
-Aufnahme unter Linux mit Chrome 159, ANGLE/Vulkan und einer NVIDIA-Karte. Grundlage sind die geprüften lokalen Streckendaten und das damalige Kameramodell der Produktseite. Der [Nachbau](README.md) beschreibt die Abhängigkeiten und alle Befehle.
+Die Aufnahmen entstanden mit Chrome und ANGLE/Vulkan. Grundlage sind die geprüften lokalen Streckendaten und das damalige Kameramodell der Produktseite. Der [Nachbau](README.md) beschreibt die Abhängigkeiten und alle Befehle.
 
 ## Bildauswahl
 
@@ -28,7 +28,7 @@ Die Probe mit Rad verwendet `mount()`, `placement()` und die zum Zeitstempel geh
 - Die Paketprüfung kontrolliert die Reihenfolge der MP4-Blöcke, Zeitstempel und Dauer aller Einzelbilder, eine einzelne Videospur, Auflösung und Pixelformat. FFmpeg dekodiert alle Frames. Die mittlere absolute Helligkeitsänderung zweier Nachbarbilder auf 288 Pixeln Breite wird je Film als Minimum und Maximum mit Bildnummer protokolliert. Das erkennt Standbilder und liefert Stellen für die Sichtprobe. Der größte Winkelschritt der Kamera wird aus den aufgezeichneten Quaternionen berechnet.
 - Der Wiedergabetest spielt die fertigen MP4-Dateien in Chrome über die lokale Datei-API ab. Die echte WebGL-Fahrerin folgt dem Zeitstempel des Videobildes. Der Test zeichnet auch die gemeldeten ausgelassenen Bilder auf. Er ist eine Funktionsprüfung unter Linux. Eine Leistungsmessung im fertigen Seitenlayout oder auf dem M1 ist damit nicht verbunden.
 
-Die Messwerte des ausgelieferten Pakets stehen in `evidence/summary.json` und `evidence/review-playback.json`. Die Prüfsummen gelten für diese Ausgabe.
+Die Messwerte und Prüfsummen beziehen sich auf die damalige Ausgabe. Die einzelnen Aufnahmeprotokolle bleiben lokal.
 
 ## Ergebnis der Wiedergabe
 
@@ -70,21 +70,8 @@ Mittlerer Helligkeitsunterschied von Bild 449 zu Bild 0 auf 288 Pixeln Breite, i
 - Chrome spielte alle acht Filme mit der Fahrerin und der neuen Lichtspur bis Bild 449 ab. Von 3600 Bildern verwarf es eines, der größte Abstand zwischen zwei Rückrufen lag bei zwei Bildern. Der Sprung zurück auf Bild 0 in einer laufenden Schleife gehört zur Prüfung der Seite.
 - Der Zähler `N` des FFmpeg-Filters `blend` beginnt in Version 8.0.1 bei 1. Die Kurve verwendet deshalb den Zeitstempel. Ein Test vergleicht alle 450 Bildpaare mit der Kurve der Lichtspur.
 
-## Unterbrochene Vorläufe am 28. Dezember 2026
+## Aufnahme nach einem Abbruch
 
-Zeitangaben in Ortszeit der Aufnahme (MEZ). Keiner der abgebrochenen Läufe liefert Bilder für das Paket.
+In das Paket gingen ausschließlich vollständige Aufnahmen ein. Nach einem Abbruch der Motivsuche oder einer Aufnahme wurde der betroffene Lauf von vorn begonnen. Kleinere Zwischenbilder verringerten den Speicherbedarf. Jedes Format bekam eine eigene Reservierung der GPU.
 
-| Uhrzeit      | Beobachtung                                                                                                                    | Reaktion                                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 11:01        | Erste Probe mit `ReferenceError: lampRider is not defined`                                                                     | Aufnahmeadapter auf die aktuellen, in `own` gebündelten Lichtwerte umgestellt.                                                       |
-| 11:08:37     | Exit 143 bei der Motivsuche. Playwright meldete `ENOENT` am temporären Pfad unter `/proc`.                                     | Pfad an die innere Aufnahmeshell gebunden. Ganze Berliner Motivsuche erneut ausgeführt.                                              |
-| 11:15:42     | Der GPU-Wächter beendete die Brückenfahrt mit `Stopping render: system memory pressure`. Letzte Messung 15,12 % Speicherdruck. | Datenmenge der Zwischenbilder verringert und den kompletten Lauf verworfen.                                                          |
-| ca. 11:18:40 | Drei wartende Befehle mit Exit 143 vor dem ersten GPU-Eintrag.                                                                 | Einzelne Reservierungen über denselben Wächter.                                                                                      |
-| 11:21:14     | Exit 143 beim Formatwechsel der Brücke, ohne Abbruchmeldung des Wächters. Letzte Messung 55 °C, 981 MiB, 0 % Speicherdruck.    | Erneute Aufnahme beider Formate in separaten Läufen.                                                                                 |
-| ca. 11:25:50 | Exit 143 beim Warten auf die GPU für das Brücken-Breitbild.                                                                    | Die sechs verbliebenen Aufnahmebefehle in einer sequenziellen Bash-Sitzung als Nutzerdienst mit unverändertem GPU-Wächter gestartet. |
-
-Exit 143 deutet auf SIGTERM hin. Die Protokolle enthalten keine Herkunft des Signals. Beim Nutzerdienst endeten später auch die wartenden `systemd-run --wait`-Clients mit diesem Status. Renderprozess und Kodierung im Dienst liefen weiter.
-
-Um 12:01 Uhr schloss der GPU-Wächter die Aufnahme von `messedamm-wide` regulär mit allen 450 Bildern ab. Beim Einlegen einer angeforderten GPU-Pause wurde das laufende äußere Shellskript verändert. Die Shell las danach am alten Dateiversatz weiter und meldete `en: command not found`. Die vor diesem Fehler vollständig geschriebene Aufnahme wurde separat geprüft und kodiert. Für künftige Pausen zwischen Aufträgen das aufrufende Skript vor dem Start mit einem Haltepunkt versehen.
-
-Um 12:15:24 Uhr stoppte der Wächter den ersten separaten Aufruf für `messedamm-tall` noch vor Abschluss der Chrome-Probe mit `Stopping render: system memory pressure`. Der letzte Messwert lag bei 16,24 %. Die Aufnahme begann mit einem eigenen neuen Wächterlauf von vorn.
+Der Status 143 eines wartenden Prozesses sagt allein nichts über den Stand des Renderers aus. Vor einem erneuten Start den Aufnahmeprozess und die Vollständigkeit der Bildfolge prüfen. Pausen zwischen zwei Aufnahmen vor dem Start vorsehen. Wer ein laufendes Shellskript bearbeitet, riskiert, dass die Shell an einer falschen Stelle weiterliest.

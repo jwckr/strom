@@ -236,8 +236,7 @@ prüft auch das Ersatzgelände. Mit DGM1 braucht er `STROM_ASSETS`.
 
 ## Messwerte unter Linux
 
-Die Aufbereitung auf einem Vierkernprozessor lief mit drei OpenMP-Threads und
-Nice-Wert 6. Für den Sichttest wurden an jedem achten Kurspunkt eine 64°-Kamera
+Die Aufbereitung nutzte drei OpenMP-Threads und Nice-Wert 6. Für den Sichttest wurden an jedem achten Kurspunkt eine 64°-Kamera
 mit 16∶9-Seitenverhältnis und 1.350 m Fernbereich sowie ein Blickziel
 sieben Punkte voraus verwendet. Die Tabelle gibt die jeweils beobachteten
 Maxima an. Die Pufferrechnung enthält Indizes, Vertexattribute, die
@@ -282,7 +281,7 @@ Gemessen wird bis einschließlich des ersten Mesh-Updates. Stadtmodell, Shaderau
 und erstes Bild sind separat zu betrachten. Die Materialspalte enthält die
 Streckenprüfung und den nach dem Laden des Feldes noch ausstehenden Materialaufbau.
 
-Median aus sieben Paaren unter Linux (Vierkernprozessor, Chrome 159, geteilter Host),
+Median aus sieben Paaren unter Linux mit Chrome,
 jeweils Basisstand → Änderung in Millisekunden. Die Mediane sind je Spalte separat
 berechnet.
 
@@ -291,7 +290,7 @@ berechnet.
 | Rheinrunde | 647,2 → 497,0 | 64,5 → 52,1 | 240,5 → 158,3 | 975,9 → 722,5 |
 | Lörick | 758,2 → 600,8 | 60,6 → 50,6 | 373,0 → 239,3 | 1201,3 → 905,3 |
 
-Auf dem MacBook M1 mit 8 GB RAM und Chrome 159 lief dieselbe Prüfung mit
+Unter macOS lief dieselbe Prüfung in Chrome mit
 `STROM_ASSETS="$PWD/public" BASELINE=c02323d RUNS=7 node tools/terrain/startup.mjs`.
 Bei allen vierzehn Paaren waren die Höhe, die Materialwerte und die
 Verfeinerungsradien bitgleich. Median in Millisekunden je Phase und insgesamt.

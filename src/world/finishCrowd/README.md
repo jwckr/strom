@@ -83,7 +83,7 @@ nice -n 18 npx vitest run src/world/finishCrowd --maxWorkers=1
 
 Geprüft werden Lebenszyklus, geteilte Kleidung und ihre Freigabe, Runden, Budget, Haltungen ohne Durchdringung und alle Standplätze. Mit `STROM_ASSETS` gilt das für das DGM1, sonst für das Ersatzgelände.
 
-Nach Änderungen an Strecke, Bauwerken, Pflanzen oder Figuren neu vermessen. `-t` wählt eine Strecke, die Neuberechnung der Paderborner Streifen dauert auf einem M1 Pro knapp fünf Minuten.
+Nach Änderungen an Strecke, Bauwerken, Pflanzen oder Figuren neu vermessen. `-t` wählt eine Strecke. Für die Neuberechnung der Paderborner Streifen mehrere Minuten einplanen.
 
 ```sh
 mkdir -p .cache

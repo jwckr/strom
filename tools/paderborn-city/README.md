@@ -85,7 +85,7 @@ Abweichung der Firsthöhe zum LoD2, absolut in NHN, für Gebäude ab 32 m² bis 
 
 Verglichen wird mit dem korrigierten und ergänzten Modell. Die Tabelle zeigt deshalb nur, dass beim Umrechnen nichts verloren geht. Unabhängig davon ist der Vergleich mit dem Oberflächenmodell DOM1 (97. Perzentil je Dach, Gebäude ab 60 m² bis 60 m von der Linie, Daten ohne Paket, Stand vor den Korrekturen): Der Median fällt von 2,14 m auf 0,17 m, der Anteil über 3 m von 34 % auf 6,2 %. In diesem Rest stecken auch Bäume, die über Dächer ragen. Vorher waren 48 % der im LoD2 flachen Dächer geneigt, jetzt keines mehr.
 
-Die ganze Runde bei Tag in der Verfolgerkamera, 1440 × 820, auf einer NVIDIA-Karte mit Vulkan:
+Die Tabelle vergleicht zwei vollständige Runden bei Tag mit Verfolgerkamera, 1440 × 820 und Vulkan.
 
 | Ganze Szene, alles auf der Strecke | Voriges Paket | Dieses Paket |
 | ---------------------------------- | ------------: | -----------: |
@@ -96,7 +96,7 @@ Die ganze Runde bei Tag in der Verfolgerkamera, 1440 × 820, auf einer NVIDIA-Ka
 | Bilder über 33 ms von 6.818        |             1 |            5 |
 | Grafikspeicher während der Fahrt   |       766 MiB |      758 MiB |
 
-Beide Fahrten vom 29.12.2026 zeigen dieselbe Szene mit Straßenleben und Vegetation. Das vorige Paket enthielt die ergänzten Häuser noch nicht. Das längste Bild brauchte 50 und 67 ms, die Spitze beim Grafikspeicher lag bei 790 und 894 MiB. Vor den LoD2-Häusern waren es 328 Aufrufe, 1.068.824 Dreiecke und 499 MiB, damals ohne Straßenleben. Das Paket belegt entpackt 47,1 MB. Die Stadt allein braucht höchstens 70 Aufrufe und rund 142.000 Dreiecke, bevor die Kamera etwas ausblendet. Auf einem Apple M1 ist noch nichts gemessen.
+Beide Fahrten vom 29.12.2026 zeigen dieselbe Szene mit Straßenleben und Vegetation. Das vorige Paket enthielt die ergänzten Häuser noch nicht. Das längste Bild brauchte 50 und 67 ms, die Spitze beim Grafikspeicher lag bei 790 und 894 MiB. Vor den LoD2-Häusern waren es 328 Aufrufe, 1.068.824 Dreiecke und 499 MiB, damals ohne Straßenleben. Das Paket belegt entpackt 47,1 MB. Die Stadt allein braucht höchstens 70 Aufrufe und rund 142.000 Dreiecke, bevor die Kamera etwas ausblendet. Die [Fahrprüfung auf der Zielplattform](../../src/paderborn-course/README.md#fahrprüfung) verwendet eigene Einstellungen.
 
 ## Erzeugung unter Linux
 
@@ -133,4 +133,4 @@ STROM_ASSETS="$PWD/public" STROM_FALLBACK=1 npx vitest run tools/clearance -t Ha
 - Die Zonen für Altstadt und Dörfer sind von Hand gezogene Umrisse in [styles.py](styles.py).
 - Im LoD2 fehlen Dachüberstände, Erker, Arkaden und die meisten Gauben. Überstand und Gauben sind ergänzt, Erker und Arkaden nicht.
 - Ohne Paket gibt es weder Läden noch Türen oder Fachwerk, und zusammengesetzte Dächer sind als ein Satteldach vereinfacht.
-- Eine Messung auf einem M1 mit 8 GB steht aus.
+- Für einen direkten Vergleich der beiden Pakete auf der Zielplattform fehlt noch die Paarmessung.

@@ -95,7 +95,7 @@ Verbinden, Wiederverbinden und „gestartet“-Meldungen der Rolle lösen nie ei
 
 ## Rückgabe
 
-Bei echten Fahrten hielt eine D1000 nach dem Ausschalten 105 und 110 W minutenlang. Ob sie `Reset` damals bestätigt hat, ist nicht belegt. **Dass die folgenden Schritte an der echten Rolle helfen, ist ebenfalls noch nicht belegt.** Die Norm lässt die Lücke zu: `Reset` setzt Steuerwerte auf „ihre jeweiligen Standardwerte“ und nennt als Beispiele Tempo und Neigung, nicht die Zielleistung (§4.16.2.2). Deshalb löst die Rückgabe das Ziel ab, solange die Erlaubnis noch besteht:
+Bei einem Praxistest hielt die Rolle die letzte Leistungsvorgabe nach dem Ausschalten der Regelung noch mehrere Minuten. Ob sie `Reset` damals bestätigt hat, ist nicht belegt. **Dass die folgenden Schritte an der echten Rolle helfen, ist ebenfalls noch nicht belegt.** Die Norm lässt die Lücke zu: `Reset` setzt Steuerwerte auf „ihre jeweiligen Standardwerte“ und nennt als Beispiele Tempo und Neigung, nicht die Zielleistung (§4.16.2.2). Deshalb löst die Rückgabe das Ziel ab, solange die Erlaubnis noch besteht:
 
 | Schritt | Befehl                                  | Bedingung                                                             | Zweck                                                                                                                                                      |
 | ------- | --------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -229,7 +229,7 @@ Erst nach ausdrücklicher Freigabe, zuerst im Stand, andere Trainings-Apps getre
 
 ## Quellen
 
-Rückgabe am 28.12.2026 am Wortlaut von FTMS 1.0.1 geprüft (§4.16.1, §4.16.2.1, §4.16.2.2, §4.16.2.6, §4.16.2.9, §4.16.2.18, §4.16.2.22). Zum Vergleich: [IndoorWarior][iw] wechselt beim Ausschalten ebenfalls in die Simulation und sendet nur ohne dieses Merkmal `Reset`. Zum Verhalten der D1000 wurde keine Quelle gefunden.
+Rückgabe am 28.12.2026 am Wortlaut von FTMS 1.0.1 geprüft (§4.16.1, §4.16.2.1, §4.16.2.2, §4.16.2.6, §4.16.2.9, §4.16.2.18, §4.16.2.22). Zum Vergleich: [IndoorWarior][iw] wechselt beim Ausschalten ebenfalls in die Simulation und sendet nur ohne dieses Merkmal `Reset`. Für das beobachtete Verhalten der Rolle fehlt eine Bestätigung durch den Hersteller.
 
 Am 27.12.2026 in der offiziellen HTML-Fassung gelesen: [FTMS 1.0.1][ftms] §4.3, §4.14, §4.16, §4.17 und [FTMP 1.0.1][ftmp] §4.4.14, §4.7, §6. Feldformat von `2AD8` laut [GATT Specification Supplement][gss].
 
