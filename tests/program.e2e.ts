@@ -74,6 +74,10 @@ async function depart(page: Page, rig: Awaited<ReturnType<typeof trainingRig>>) 
     .getByRole('button', { name: 'Verbinden', exact: true })
     .click()
   await page.getByRole('dialog').getByRole('button', { name: 'Losfahren', exact: true }).click()
+  await expectStartDialog(page, rig)
+}
+
+async function expectStartDialog(page: Page, rig: Awaited<ReturnType<typeof trainingRig>>) {
   await expect(page.locator('main')).toHaveAttribute('data-world', 'ready', { timeout: 65_000 })
   await expect(page.getByRole('dialog', { name: 'Trainingsstart' })).toBeVisible()
   expect(await rig.writes()).toEqual([])
@@ -321,7 +325,8 @@ test('a lower limit survives the sensor detour, Escape and a language switch wit
   const rig = await preparePlan(page)
   const cap = page.getByRole('textbox', { name: 'Obergrenze in Watt' })
   await page.getByRole('dialog').getByRole('button', { name: 'Losfahren', exact: true }).click()
-  await expect(cap).toHaveValue('110', { timeout: 65_000 })
+  await expectStartDialog(page, rig)
+  await expect(cap).toHaveValue('110')
   await expect(approve(page)).toBeDisabled()
   await cap.fill('90')
   await page.getByRole('dialog').getByRole('button', { name: 'Sensoren', exact: true }).click()
@@ -331,6 +336,7 @@ test('a lower limit survives the sensor detour, Escape and a language switch wit
   await cap.clear()
   await page.keyboard.press('Escape')
   await button(page, 'Losfahren').click()
+  await expectStartDialog(page, rig)
   await expect(cap).toHaveValue('')
   await expect(approve(page)).toBeDisabled()
   await cap.fill('85')
