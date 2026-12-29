@@ -1,15 +1,66 @@
-import { BufferGeometry, Float32BufferAttribute, Mesh, Texture, TextureLoader } from 'three'
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Mesh,
+  MeshBasicMaterial,
+  Texture,
+  TextureLoader,
+} from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
 import * as northern from '../../src/long-course'
 import { createNorthBridges } from '../../src/nordbruecken'
 import { circuits } from '../../src/world/course'
 import { createFallback } from '../../src/world/ground'
-import { Path } from '../../src/world/path'
-import { rider } from './inspection'
+import { offset, Path } from '../../src/world/path'
+import { inspection, rider } from './inspection'
 import { passages } from './passages'
 import { buried } from './profile'
 
 afterEach(() => vi.restoreAllMocks())
+
+it('detects a post inside the ridden bend but outside its survey chord', () => {
+  const course = circuits.haxterberg
+  const p = course.ride(9073.52, 3.8)
+  const post = new Mesh(new BoxGeometry(0.02, 0.3, 0.02), new MeshBasicMaterial())
+  post.name = 'Pfosten'
+  try {
+    const checks = inspection(course)
+    post.position.copy(offset(p, 0.93, 1))
+    checks.scan(post)
+    expect(checks.body).toEqual([])
+    post.position.copy(offset(p, 0.8, 1))
+    expect(passages(course, rider)(post)).toEqual([])
+    checks.scan(post)
+    expect(checks.body.join()).toMatch(/Pfosten.*907[23]/)
+  } finally {
+    post.geometry.dispose()
+    post.material.dispose()
+  }
+})
+
+it('follows a 13% descent through the last 32 cm of the prism', () => {
+  const path = new Path(
+    [
+      { x: 0, y: 1.3, z: 0 },
+      { x: 10, y: 0, z: 0 },
+    ],
+    false,
+  )
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute([0, 0, -0.1, 0, 0, 0.1, 0, -0.01, 0], 3))
+  const mesh = new Mesh(geometry, new MeshBasicMaterial())
+  const scan = passages(path, rider)
+  try {
+    mesh.position.set(10.31, rider.floor - 0.0402, 0)
+    expect(scan(mesh)).toEqual([{ name: '', metres: [0] }])
+    mesh.position.x = 10.33
+    expect(scan(mesh)).toEqual([])
+  } finally {
+    geometry.dispose()
+    mesh.material.dispose()
+  }
+})
 
 it('actually crosses below the Flughafenbrücke on both legs, including when culled', () => {
   vi.spyOn(TextureLoader.prototype, 'load').mockImplementation(() => new Texture<HTMLImageElement>())

@@ -69,6 +69,7 @@ export { CalendarDotsIcon as CalendarDots } from '@phosphor-icons/react/dist/csr
 export { ArrowsClockwiseIcon as ArrowsClockwise } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
 export { ArrowUpRightIcon as ArrowUpRight } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
 export { DotsThreeIcon as DotsThree } from '@phosphor-icons/react/dist/csr/DotsThree'
+export { ArrowsLeftRightIcon as ArrowsLeftRight } from '@phosphor-icons/react/dist/csr/ArrowsLeftRight'
 export { ArrowsHorizontalIcon as ArrowsHorizontal } from '@phosphor-icons/react/dist/csr/ArrowsHorizontal'
 export { EyeIcon as Eye } from '@phosphor-icons/react/dist/csr/Eye'
 export { EyeSlashIcon as EyeSlash } from '@phosphor-icons/react/dist/csr/EyeSlash'

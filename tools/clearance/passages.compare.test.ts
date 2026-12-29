@@ -41,8 +41,9 @@ function reference(path: Path, { left, right, floor, height }: Corridor, visit?:
       b = new Vector3().copy(path.points[(i + 1) % path.points.length])
     if (!Math.hypot(b.x - a.x, b.z - a.z)) return
     const box = new Box3().setFromPoints([a, b]).expandByVector(new Vector3(side, 0, side))
-    box.min.y += floor - 0.04
-    box.max.y += height + 0.04
+    const extension = Math.max(0.04, (0.32 * Math.abs(b.y - a.y)) / Math.hypot(b.x - a.x, b.z - a.z))
+    box.min.y += floor - extension
+    box.max.y += height + extension
     each(box, (key) => cells.set(key, [...(cells.get(key) ?? []), { a, b, at, box }]))
   })
   return (root: Object3D, include: (mesh: Mesh) => boolean = () => true) => {

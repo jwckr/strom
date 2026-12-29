@@ -39,11 +39,16 @@ const HOLD_MS = 60000
  * heavy stretch is over. Only another raise can tell. Keep that wait short. */
 const FINE_RETRY_GROWTH = 1.5
 const MAX_FINE_RETRY_MS = 4 * RETRY_MS
-/** Wait after a reduction without effect. It doubles while the load stays alike. */
+/** Wait after a reduction without effect. It grows while the load stays alike. */
 const FUTILE_MS = 30000
 // The bottleneck can change while frame times stay identical. Even in that
 // case give the GPU a fresh trial within four minutes, including its settle time.
 const MAX_FUTILE_MS = 7 * FUTILE_MS
+const FUTILE_GROWTH = 2
+/** Behind a temporary 30 Hz limit, a frame that just misses 60 Hz looks the same
+ * before and after the limit ends. If a smaller buffer was smooth before, let
+ * the wait grow more slowly, so that it does not last as long as the limit did. */
+const EASED_FUTILE_GROWTH = 1.25
 /** Frames this much longer than in the last reduction without effect are a new load. */
 const HEAVIER = 1.2
 
@@ -77,6 +82,8 @@ export class FramePacing {
   /** Time since the last reduction without effect, and how long it blocks the next. */
   private sinceFutile = Infinity
   private waitDown = FUTILE_MS
+  /** The last smooth window at 60 Hz needed a buffer below full detail. */
+  private eased = false
   /** At 60 Hz p90 stays at 33 ms from the first missed tenth of frames down
    * to a steady 30 fps. The mean distinguishes a new heavy stretch in that range. */
   private futileP90 = Infinity
@@ -97,6 +104,8 @@ export class FramePacing {
     pair: number
     /** Only takes back a raise below CSS resolution that failed at once. */
     failed: boolean
+    /** A cut below native resolution at a steady 30 Hz still needs a verdict after a pause. */
+    capped: boolean
     remaining: number
   }
 
@@ -112,6 +121,7 @@ export class FramePacing {
    * alone preserves the history. */
   changeDisplay(width: number, height: number, density: number) {
     this.restart()
+    this.trial = undefined
     const area = width * height
     const limit = displayLimit(width, height, density)
     if (this.display) this.measured ??= { scale: this.scale, ...this.display }
@@ -129,6 +139,7 @@ export class FramePacing {
     this.retry = this.fineRetry = RETRY_MS
     this.sinceFutile = this.futileP90 = this.futileMean = Infinity
     this.waitDown = FUTILE_MS
+    this.eased = false
   }
 
   restart() {
@@ -138,7 +149,10 @@ export class FramePacing {
     if (this.probe) this.steadyMs = 0
     this.intervals.length = this.cappedWindows = 0
     this.elapsed = this.submitted = this.fast = this.slow = this.heavierWindows = 0
-    this.trial = undefined
+    // When the display was pinned at 30 Hz, allow two fresh measurements
+    // after a menu. Otherwise every pause can strand the lower resolution.
+    if (this.trial?.capped) this.trial.remaining = 2
+    else this.trial = undefined
   }
 
   /** A zero ceiling means a non-riding view or an explicitly chosen quality.
@@ -183,6 +197,7 @@ export class FramePacing {
       this.probe = undefined
       this.steadyMs = 0
       this.scale = ceiling
+      this.trial = undefined
       this.proven = undefined
       this.restart()
       return true
@@ -190,6 +205,7 @@ export class FramePacing {
     // A native 4K viewport is capped below one pixel per CSS pixel even at full detail.
     const floor = MIN_SCALE * Math.min(ceiling, 1)
     this.steadyMs += span
+    if (p90 <= 18.6) this.eased = this.scale < native - SLIVER
     const previous = this.trial
     // Two slow windows trigger a reduction, followed by two trial windows.
     // Compare both pairs as well as their last (settled) windows. Capping the
@@ -214,7 +230,8 @@ export class FramePacing {
         this.scale = Math.min(ceiling, previous.scale)
         this.proven = previous.proven
         this.held = previous.held
-        if (this.futileP90 < Infinity) this.waitDown = Math.min(MAX_FUTILE_MS, this.waitDown * 2)
+        const growth = this.eased ? EASED_FUTILE_GROWTH : FUTILE_GROWTH
+        if (this.futileP90 < Infinity) this.waitDown = Math.min(MAX_FUTILE_MS, this.waitDown * growth)
         this.sinceFutile = 0
         this.futileP90 = p90
         this.futileMean = pair
@@ -272,14 +289,12 @@ export class FramePacing {
     }
     const capped = Math.abs(p10 - 1000 / 30) < 0.6 && Math.abs(p90 - 1000 / 30) < 0.6
     this.cappedWindows = capped ? this.cappedWindows + 1 : 0
-    // After a failed probe, allow one lower trial. A 60 Hz display at its
-    // limit can also deliver exactly 30 fps. If the cut produced no gain,
-    // don't repeat it while waiting for the next upward probe.
+    // A heavier scene can miss every other refresh on an unbuffered 60 Hz
+    // display. Try one more reduction if this level ran smoothly before or
+    // a full-size probe failed. A cut with no gain rules out another try.
     const belowCap = capped && this.scale < native - SLIVER
-    // If a smaller buffer sustained 60 Hz before this raise, try it again
-    // before treating the first missed refreshes as a fixed 30 Hz cap.
-    const holdingCap =
-      belowCap && this.proven === undefined && (!this.waitProbe || this.futileP90 < Infinity)
+    const tryLower = (this.eased || this.waitProbe > 0) && this.futileP90 === Infinity
+    const holdingCap = belowCap && this.proven === undefined && !tryLower
     if (
       !this.trial &&
       !holdingCap &&
@@ -301,6 +316,7 @@ export class FramePacing {
         p90,
         pair,
         failed,
+        capped: capped && !failed && this.scale <= native + SLIVER,
         remaining: 2,
       }
       if (this.proven !== undefined && (failed || next > this.proven - SLIVER)) next = this.proven
@@ -354,6 +370,9 @@ export class FramePacing {
     const target = this.waitAbove ? Math.min(ceiling, this.safe) : ceiling
     if (!this.waitUp && this.fast >= 3 && this.scale < target) {
       const coarse = this.scale >= 1
+      // A failed cut at the old scale says nothing about the cost of the new one.
+      // Allow the usual two slow windows to undo this raise immediately.
+      this.sinceFutile = Infinity
       // Always stop at CSS resolution. It is the level to return to when the next
       // one is too costly.
       const limit = coarse ? target : Math.min(1, target)

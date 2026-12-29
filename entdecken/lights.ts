@@ -1,5 +1,6 @@
 import type { Light } from './rider'
 import { scenes } from './scenes'
+import { cycleFrames } from './film'
 
 function vector(value: unknown): value is number[] {
   return Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)
@@ -41,4 +42,13 @@ export function readLights(data: unknown): Light[] | undefined {
     lights.push(light)
   }
   return lights
+}
+
+/** A corrupt frame invalidates its recording only. The first light of that
+ * plate remains a safe fallback, including while its movie is buffering. */
+export function readTracks(data: unknown): (Light[] | undefined)[] {
+  return scenes.map(({ id }) => {
+    const track = data && typeof data === 'object' && (data as Record<string, unknown>)[id]
+    return Array.isArray(track) && track.length === cycleFrames && track.every(valid) ? track : undefined
+  })
 }

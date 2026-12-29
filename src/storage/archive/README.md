@@ -196,11 +196,15 @@ Die zuerst erreichte Grenze gilt für Export und Import.
 | Größe                       |            Grenze |
 | --------------------------- | ----------------: |
 | Datei / entpackte Daten     | 128 MiB / 512 MiB |
-| JSON-Zeile mit LF           |           512 KiB |
+| JSON-Zeile mit LF           |             1 MiB |
 | Fahrten / aktive Gesamtzeit |    10.000 / 500 h |
 | Aktive Zeit je Fahrt        |              24 h |
-| Pausen je Fahrt / im Archiv |   2.000 / 100.000 |
+| Pausen je Fahrt / im Archiv |  10.000 / 100.000 |
 | Gesamte Pausenzeit je Fahrt |          365 Tage |
+
+Seit der automatischen Pause können viele kurze Stopps in einer Fahrt zusammenkommen.
+Das Dateiformat bleibt gleich. Ältere Ausgaben können jedoch keine Sicherung mit über
+2.000 Pausen in einer Fahrt oder über 512 KiB in einer Zeile öffnen.
 
 Ein Trainingsplan belegt höchstens rund 80 kB je Fahrt und liegt in den Metadaten. `journal.list()`
 und die Importvorschau halten daher die Pläne aller Fahrten gleichzeitig im Speicher.

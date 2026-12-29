@@ -23,7 +23,7 @@ function inspect(
   const steps = Math.ceil(27 / ds)
   for (let i = -steps; i <= steps; i++) {
     const s = center + ds * i
-    const p = course.at(s, 3.8)
+    const p = course.ride(s, 3.8)
     const { eye, target, fov } = rideCamera(course, s, view, false, p)
     frame.move(eye, target, p, dt, i === -steps, false)
     camera.position.copy(frame.position)

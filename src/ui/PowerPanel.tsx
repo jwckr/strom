@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FIRST_TARGET_LIMIT_W, type ReadOnlyReason } from '../sensors'
 import type { Workout } from '../training/session'
+import { approvalMinimum } from '../training/plannedTraining'
 import type { DriveRefusal } from '../training/trainerDrive'
 import type { Hold, OffReason, WorkoutView } from '../workout'
 import { proposalLimit, within } from './trainingEditor'
@@ -54,7 +55,7 @@ export const refusalText: Record<DriveRefusal, string> = {
     'The section has changed. Check the new goal.',
   ),
 }
-const reasonText: Record<ReadOnlyReason, string> = {
+export const reasonText: Record<ReadOnlyReason, string> = {
   'not-declared': t(
     'Die Rolle bietet keine Wattsteuerung an.',
     'The trainer does not offer power control.',
@@ -90,8 +91,8 @@ const stopped: Partial<Record<OffReason, string>> = {
   standstill: t('Die Pedale standen still.', 'The pedals stood still.'),
   stall: t('Die Leistung lag anhaltend unter der Vorgabe.', 'Power stayed below the target.'),
   'limit-too-low': t(
-    'Die Grenze liegt unter dem Bereich der Rolle.',
-    'The limit is below the trainer’s range.',
+    'Die Wattgrenze ist für diese Vorgabe zu niedrig.',
+    'The power limit is too low for this target.',
   ),
 }
 const holdText: Record<Hold, string> = {
@@ -107,14 +108,30 @@ const holdText: Record<Hold, string> = {
   'at-limit': t('Wattgrenze erreicht', 'Power limit reached'),
 }
 
-export function driveStatus(view: WorkoutView) {
-  if (!view.control.on) return stopped[view.control.reason]
+export function driveStatus(view: WorkoutView, ended?: Workout['drive']['waitEnded']) {
+  if (!view.control.on) {
+    if (ended === 'expired') return t('Freigabe abgelaufen', 'Approval expired')
+    if (ended === 'no-pulse') return stopped['pulse-lost']
+    if (ended === 'above-zone') return holdText['above-zone']
+    return stopped[ended ?? view.control.reason]
+  }
   if (view.requested.answer === 'pending') return t('Rolle bestätigt noch', 'Trainer still confirming')
   if (view.hold) return holdText[view.hold]
+  if (view.recovery === 'in-zone') return t('Puls im Ziel', 'Heart rate on target')
+  if (view.recovery === 'ramp') return t('Sanfter Einstieg', 'Easing back in')
   if (view.limitedBy === 'earlier-request')
     return t('Auf vorherige Vorgabe begrenzt', 'Limited to the previous target')
   if (view.limitedBy) return t('Auf Wattgrenze begrenzt', 'Limited to the power limit')
   return undefined
+}
+
+export function pendingLabel(ride: Workout) {
+  const pulse = ride.drive.pendingPulse
+  if (pulse === 'above-zone') return holdText['above-zone']
+  if (pulse === 'no-pulse') return t('Warte auf Puls', 'Waiting for heart rate')
+  return ride.drive.pending === 'pedal'
+    ? t('Zum Start treten', 'Pedal to start')
+    : t('Zum Fortsetzen treten', 'Pedal to resume')
 }
 
 export function StopDrive({ ride }: { ride: Workout }) {
@@ -151,10 +168,20 @@ export function PowerPanel({
   const [refusal, setRefusal] = useState<DriveRefusal>()
   const demo = ride.source === 'demo'
   const controls = view.goal.kind !== 'free' && !demo
-  const readyToRead = !!radio && controls && !view.control.on && !drive.releasing
+  const readyToRead = !!radio && controls && !drive.enabled && !drive.releasing
   useEffect(() => {
     if (readyToRead) void drive.inspect()
   }, [drive, radio, readyToRead])
+  if (drive.pending)
+    return (
+      <section className="power-panel" aria-label={t('Rollensteuerung', 'Trainer control')}>
+        <h3>{pendingLabel(ride)}</h3>
+        <p className="regulator-line">
+          {t('Freigabe bis', 'Approved up to')} {drive.approvedLimit} W
+        </p>
+        <StopDrive ride={ride} />
+      </section>
+    )
   if (!controls) return null
   const support = drive.support
   if (view.control.on) {
@@ -173,7 +200,9 @@ export function PowerPanel({
           </b>{' '}
           {t('· Grenze', '· limit')} {view.control.acceptedMaxWatts} W
         </p>
-        {driveStatus(view) && <p className="training-note">{driveStatus(view)}</p>}
+        {driveStatus(view, drive.waitEnded) && (
+          <p className="training-note">{driveStatus(view, drive.waitEnded)}</p>
+        )}
         <StopDrive ride={ride} />
       </section>
     )
@@ -192,6 +221,12 @@ export function PowerPanel({
           : t('Rolle nicht verbunden', 'Trainer not connected')}
       </p>
     )
+  if (drive.needsReconnect)
+    return (
+      <p className="training-note" role="status">
+        {refusalText['needs-reconnect']}
+      </p>
+    )
   if (!support || drive.checking)
     return (
       <p className="training-note" role="status">
@@ -207,9 +242,18 @@ export function PowerPanel({
         </button>
       </div>
     )
-  const { minW, maxW, stepW } = support.range
+  const { maxW, stepW } = support.range
   const max = Math.min(maxW, FIRST_TARGET_LIMIT_W)
-  const min = Math.max(1, minW || stepW)
+  const min = approvalMinimum(
+    support.range,
+    view.goal.kind === 'pulse' || view.nextGoal?.kind === 'pulse',
+  )
+  if (min > max)
+    return (
+      <p className="training-note" role="status">
+        {refusalText['invalid-limits']}
+      </p>
+    )
   const offer = within(cap, min, max) ? drive.offer(view.section, +cap, ride.timeMs) : undefined
   const pending = offer && 'watts' in offer ? offer.watts : undefined
   const error = offer && 'refused' in offer ? offer.refused : undefined
@@ -242,11 +286,6 @@ export function PowerPanel({
             <small>W</small>
           </span>
         </label>
-        {view.goal.kind === 'pulse' && (
-          <span className="plan-adjustment">
-            {t('Pulsregelung · ±5 W', 'Heart rate control · ±5 W')}
-          </span>
-        )}
       </div>
       {nextW != null && pending !== undefined && nextW > +cap && (
         <p className="training-note" role="status">
@@ -289,12 +328,21 @@ export function PowerPanel({
   )
 }
 
-/** Keep an unconfirmed return visible across the trainer picker, recap and other top-layer dialogs. */
+/** Keep an unconfirmed return visible across the trainer picker, recap and other top-layer dialogs.
+ * On the road it joins the other messages below the cockpit instead of covering the watts. */
 function MotorAlert({ ride }: { ride: Workout }) {
   const [host, setHost] = useState<Element | null>(null)
   useLayoutEffect(() => {
-    const sync = () =>
-      setHost(Array.from(document.querySelectorAll('dialog[open]')).at(-1) ?? document.body)
+    const sync = () => {
+      const dialog = Array.from(document.querySelectorAll('dialog[open]')).at(-1)
+      setHost(
+        dialog?.querySelector('.finish-alerts') ??
+          dialog?.querySelector('.menu-bar') ??
+          dialog ??
+          document.querySelector('.ride-alerts, .home .menu-bar') ??
+          document.body,
+      )
+    }
     const changes = new MutationObserver(sync)
     changes.observe(document.body, {
       subtree: true,
@@ -308,32 +356,72 @@ function MotorAlert({ ride }: { ride: Workout }) {
   if (!host) return null
   const drive = ride.drive
   const targets = drive.uncertainTargets
-  const active = !!drive.view?.control.on
-  const showStop = active && host !== document.body && !host.classList.contains('training-page')
-  const warning = targets.length > 0 || (!active && drive.error)
+  const active = drive.enabled
+  const showStop = active && !!host.closest('dialog:not(.training-page)')
+  const blocked = drive.needsReconnect && !drive.releasing
+  const message = blocked ? drive.earlierWarning : drive.error || drive.earlierWarning
+  const warning = targets.length > 0 || (!active && (message || blocked))
   if (!showStop && !warning && !drive.releasing) return null
+  const waiting =
+    drive.releasing && !targets.some((target) => target.connected)
+      ? t('Warte auf die Rolle …', 'Waiting for the trainer …')
+      : undefined
+  // A failed handback can also come with a residual target. Show the risk and one next
+  // step together, even if the link went away after that answer. Never direct the rider
+  // to reconnect a new trainer for an earlier trainer's target.
+  const reconnect =
+    (blocked || drive.handback === 'stopped' || drive.handback === 'unconfirmed') &&
+    targets.some((target) => target.latest)
   return createPortal(
     <aside className="motor-alert" data-urgent={!!warning || undefined}>
       {warning ? (
-        <div role="alert">
-          {targets.map(({ latest, watts }, i) => (
-            <p key={i}>
-              <WarningCircle weight="fill" aria-hidden="true" />
-              {latest === undefined
-                ? t('Eine zuvor gesteuerte Rolle', 'A trainer controlled earlier')
-                : latest
-                  ? t('Die Rolle', 'The trainer')
-                  : t('Eine andere Rolle', 'Another trainer')}{' '}
-              {t('kann noch auf', 'may still be set to')} {watts}{' '}
-              {t('W stehen. Prüfe den Widerstand.', 'W. Check the resistance.')}
-            </p>
-          ))}
-          {drive.error && <p>{drive.error}</p>}
+        <div className="motor-warning" role="alert">
+          <WarningCircle weight="fill" aria-hidden="true" />
+          <div>
+            {targets.map(({ latest, connected, watts }, i) => {
+              const value = (
+                <strong>
+                  {watts}
+                  {'\u00a0'}W
+                </strong>
+              )
+              if (latest && !connected && reconnect)
+                return (
+                  <p key={i}>
+                    {t('Rolle getrennt.', 'Trainer disconnected.')} {value}{' '}
+                    {t('könnten noch anliegen.', 'may still be set.')}
+                  </p>
+                )
+              const trainer =
+                latest === undefined
+                  ? t('Eine zuvor gesteuerte Rolle', 'A trainer controlled earlier')
+                  : latest
+                    ? t('Die Rolle', 'The trainer')
+                    : t('Eine andere Rolle', 'Another trainer')
+              return (
+                <p key={i}>
+                  {trainer} {t('kann noch auf', 'may still be set to')} {value}
+                  {t(' stehen.', '.')}
+                </p>
+              )
+            })}
+            {targets.length > 0 && (
+              <p className="motor-advice">
+                {reconnect
+                  ? t(
+                      'Widerstand prüfen und Rolle neu verbinden.',
+                      'Check resistance and reconnect the trainer.',
+                    )
+                  : t('Prüfe den Widerstand.', 'Check the resistance.')}
+              </p>
+            )}
+            {waiting && <p role="status">{waiting}</p>}
+            {!reconnect && message && <p>{message}</p>}
+            {!reconnect && blocked && <p>{refusalText['needs-reconnect']}</p>}
+          </div>
         </div>
-      ) : drive.releasing ? (
-        <span role="status">
-          {t('Rolle gibt Widerstand frei …', 'Trainer is releasing resistance …')}
-        </span>
+      ) : waiting ? (
+        <span role="status">{waiting}</span>
       ) : null}
       {showStop && <StopDrive ride={ride} />}
     </aside>,
@@ -343,9 +431,11 @@ function MotorAlert({ ride }: { ride: Workout }) {
 export function DriveSafety({ ride, menuOpen }: { ride: Workout; menuOpen: boolean }) {
   const drive = ride.drive
   return drive.releasing ||
+    drive.needsReconnect ||
     drive.uncertainW != null ||
     drive.error ||
-    (menuOpen && drive.view?.control.on) ? (
+    drive.earlierWarning ||
+    (menuOpen && drive.enabled) ? (
     <MotorAlert ride={ride} />
   ) : null
 }

@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { type Circuit, riverEast } from './course'
 import { bridgeRailMask } from '../bridges'
 import { disposeGroup, StreetObjects, Surface, surfaceMaterial } from './geometry'
-import { citySurface, vergeWeight } from './pathSurface'
-import { offset, type Section, type XYZ } from './path'
+import { citySurface, vergeWeight, type Widths } from './pathSurface'
+import { bendSteps, mix, offset, type Section, type XYZ } from './path'
 
 type Ground = (x: number, z: number) => number
 
@@ -36,11 +36,19 @@ function lamp(objects: StreetObjects, p: Section, right: number, height: number)
   return pos(5.07, 1.02)
 }
 
-function guard(objects: StreetObjects, p: Section, q: Section, lateral: number, height = 1.1) {
+function guard(
+  objects: StreetObjects,
+  p: Section,
+  q: Section,
+  lateral: number,
+  last: boolean,
+  height = 1.1,
+) {
   const a = offset(p, lateral),
     b = offset(q, lateral)
   const metal = 0x5d7076
-  objects.beam({ ...a, y: a.y - 0.17 }, { ...a, y: a.y + height }, 0.036, metal, false)
+  for (const post of last ? [a, b] : [a])
+    objects.beam({ ...post, y: post.y - 0.17 }, { ...post, y: post.y + height }, 0.036, metal, false)
   for (const y of [0.23, 0.54, 0.82, height]) {
     objects.beam({ ...a, y: a.y + y }, { ...b, y: b.y + y }, y === height ? 0.04 : 0.018, metal)
   }
@@ -80,9 +88,40 @@ export function createRoad(course: Circuit, ground: Ground, manager?: THREE.Load
   const metal = new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0.18 })
   const blocks: { center: XYZ; group: THREE.Group }[] = []
   const points = course.distances.map((d) => course.at(d, 4.4))
-  const margins = points.map((p) => shoulder(course, p))
+  const margins = points.map((p) => ({ ...shoulder(course, p), deck: +course.viaduct(p.distance) }))
   const pavers = new Surface(2.8),
     support = new Surface()
+  /** Riding surface with its shoulders and the sides below them. */
+  function lane(p: Section, q: Section, a: Widths, b: Widths, onBridge: boolean, onQuay: boolean) {
+    path.add(p, q, a, b, onQuay)
+    for (const s of [-1, 1] as const) {
+      const first = s < 0 ? a.left : a.right
+      const second = s < 0 ? b.left : b.right
+      if (onQuay)
+        pavers.quad(
+          offset(p, 2.15 * s, 0.014),
+          offset(p, first * s, -0.035),
+          offset(q, second * s, -0.035),
+          offset(q, 2.15 * s, 0.014),
+          0.1,
+          p.distance,
+          first - 2.15,
+          q.distance - p.distance,
+        )
+      const depth = onBridge ? 0.52 : 0.7
+      support.quad(
+        offset(p, s * first, -0.035),
+        offset(p, s * first, -depth),
+        offset(q, s * second, -depth),
+        offset(q, s * second, -0.035),
+        0,
+        0,
+        1,
+        1,
+      )
+    }
+    if (onBridge) support.strip(p, q, -2.24, 2.24, -0.52)
+  }
   for (let base = 0; base < points.length - 1; base += 64) {
     const group = new THREE.Group()
     const stop = Math.min(base + 64, points.length - 1)
@@ -97,37 +136,25 @@ export function createRoad(course: Circuit, ground: Ground, manager?: THREE.Load
       if (course.werft(p.distance)) continue
       const onBridge = course.viaduct(p.distance)
       const onQuay = course.quayside(p.distance)
-      path.add(p, q, a, b)
-      for (const s of [-1, 1] as const) {
-        const first = s < 0 ? a.left : a.right
-        const second = s < 0 ? b.left : b.right
-        if (onQuay)
-          pavers.quad(
-            offset(p, 2.15 * s, 0.014),
-            offset(p, first * s, -0.035),
-            offset(q, second * s, -0.035),
-            offset(q, 2.15 * s, 0.014),
-            0.1,
-            p.distance,
-            first - 2.15,
-            q.distance - p.distance,
-          )
-        const depth = onBridge ? 0.52 : 0.7
-        support.quad(
-          offset(p, s * first, -0.035),
-          offset(p, s * first, -depth),
-          offset(q, s * second, -depth),
-          offset(q, s * second, -0.035),
-          0,
-          0,
-          1,
-          1,
-        )
+      const steps = bendSteps(p, q)
+      let from = p,
+        wide = a
+      for (let k = 1; k <= steps; k++) {
+        const u = k / steps
+        const to = k === steps ? q : course.ride(mix(p.distance, q.distance, u), 4.4)
+        const next = {
+          left: mix(a.left, b.left, u),
+          right: mix(a.right, b.right, u),
+          deck: mix(a.deck, b.deck, u),
+        }
+        lane(from, to, wide, next, onBridge, onQuay)
+        from = to
+        wide = next
       }
       if (onBridge) {
-        support.strip(p, q, -2.24, 2.24, -0.52)
         if (!bridgeDeck[i]) {
-          for (const s of [-1, 1]) guard(detail, p, q, s * 2.15)
+          // On the bridges the railing continues. Only the foot of a ramp ends in the open.
+          for (const s of [-1, 1]) guard(detail, p, q, s * 2.15, !course.viaduct(q.distance))
           if (i % 5 === 1) descentPier(detail, p, ground)
         }
       } else {

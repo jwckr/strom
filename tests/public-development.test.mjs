@@ -1,0 +1,148 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseIndex } from '../scripts/assets.mjs'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const read = (file) => readFile(join(root, file), 'utf8')
+const hash = (data) => createHash('sha256').update(data).digest('hex')
+const line = (file, data) => hash(data) + '  ' + file
+const film = 'scenes/city-day.mp4'
+const extra = 'paderborn/stadt.bin'
+const day = 'scenes/north-day.mp4'
+
+describe('public and development data', () => {
+  let project, installed, source
+  beforeEach(async () => {
+    project = await mkdtemp(join(tmpdir(), 'strom-source-'))
+    installed = join(project, 'public')
+    source = join(project, 'unpacked')
+    const scripts = join(project, 'scripts')
+    await mkdir(scripts)
+    for (const dir of [source, installed])
+      for (const folder of ['scenes', 'paderborn']) await mkdir(join(dir, folder), { recursive: true })
+    for (const file of ['asset-id.mjs', 'assets.mjs'])
+      await copyFile(join(root, 'scripts', file), join(scripts, file))
+    await writeFile(join(scripts, 'assets.json'), JSON.stringify({ url: 'offline:', megabytes: 1 }))
+    await writeFile(
+      join(scripts, 'assets-release.sha256'),
+      [line(film, 'old'), line(day, 'same')].join('\n'),
+    )
+    await writeFile(
+      join(scripts, 'assets.sha256'),
+      [line(film, 'new'), line(day, 'same'), line(extra, 'city')].join('\n'),
+    )
+    await writeFile(join(installed, day), 'same')
+    await writeFile(join(installed, film), 'old')
+    await writeFile(join(source, film), 'new')
+    await writeFile(join(source, extra), 'city')
+  })
+  afterEach(async () => rm(project, { recursive: true, force: true }))
+
+  function run(args, own = '') {
+    return execFileSync(process.execPath, ['scripts/assets.mjs', ...args], {
+      cwd: project,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: { ...process.env, STROM_ASSETS: own },
+    })
+  }
+
+  it('accepts a verified public pack offline and distinguishes it from the current pack', () => {
+    expect(run(['sync'])).toContain('0 Dateien übernommen')
+    expect(run(['check'])).toContain('Veröffentlichtes Paket')
+    expect(() => run(['check', '--current'])).toThrow(/fehlen oder weichen ab/)
+  })
+
+  it('installs the published archive on a clean checkout before upgrading it', async () => {
+    const archive = join(project, 'published.tar.gz')
+    execFileSync('tar', ['-czf', archive, film, day], {
+      cwd: installed,
+      env: { ...process.env, COPYFILE_DISABLE: '1' },
+    })
+    const bytes = await readFile(archive)
+    const url = 'data:application/gzip;base64,' + bytes.toString('base64')
+    await writeFile(
+      join(project, 'scripts', 'assets.json'),
+      JSON.stringify({ url, sha256: hash(bytes), megabytes: 1 }),
+    )
+    await rm(installed, { recursive: true })
+    expect(run(['sync'])).toContain('2 Dateien übernommen')
+    expect(run(['check'])).toContain('Veröffentlichtes Paket')
+    expect(await readFile(join(installed, film), 'utf8')).toBe('old')
+    expect(run(['sync'], source)).toContain('2 Dateien übernommen')
+    expect(run(['check', '--current'])).toContain('3 Dateien')
+  })
+
+  it('imports all development files from an explicit source and keeps them on later syncs', async () => {
+    expect(run(['sync'], source)).toContain('2 Dateien übernommen')
+    expect(run(['check', '--current'])).toContain('3 Dateien')
+    expect(run(['sync'])).toContain('0 Dateien übernommen')
+    expect(await readFile(join(installed, film), 'utf8')).toBe('new')
+    expect(await readFile(join(installed, extra), 'utf8')).toBe('city')
+  })
+
+  it('does not replace newer films in a partial installation with older downloads', async () => {
+    await writeFile(join(installed, film), 'new')
+    expect(() => run(['sync'])).toThrow(/STROM_ASSETS/)
+    expect(await readFile(join(installed, film), 'utf8')).toBe('new')
+    expect(() => run(['check'])).toThrow(/fehlen oder weichen ab/)
+  })
+
+  it('rejects damaged files and fails before deploying a bad upgrade', async () => {
+    await writeFile(join(source, extra), 'corrupt')
+    expect(() => run(['sync'], source)).toThrow(/Prüfsumme/)
+    expect(await readFile(join(installed, film), 'utf8')).toBe('old')
+    await writeFile(join(installed, day), 'broken')
+    expect(() => run(['check'])).toThrow(/fehlen oder weichen ab/)
+  })
+})
+
+it('only downloads a released pack and keeps the optional Paderborn previews separate', async () => {
+  const available = JSON.parse(await read('scripts/assets.json'))
+  const released = parseIndex(await read('scripts/assets-release.sha256'))
+  const current = parseIndex(await read('scripts/assets.sha256'))
+  const previews = parseIndex(await read('tools/welcome/paderborn.sha256'))
+  expect(available.url).toMatch(
+    /^https:\/\/github\.com\/jwckr\/strom\/releases\/download\/v(\d+\.\d+\.\d+)\/Strom-assets-\1\.tar\.gz$/,
+  )
+  expect(available.sha256).toMatch(/^[a-f0-9]{64}$/)
+  const files = new Set(current.map(({ name }) => name))
+  expect(released.every(({ name }) => files.has(name))).toBe(true)
+  expect(previews).toHaveLength(9)
+  expect(previews.every(({ name }) => name.startsWith('scenes/haxterberg-') && files.has(name))).toBe(
+    true,
+  )
+})
+
+it('builds the bilingual product page from this checkout and advertises the same installer as the README', async () => {
+  const output = await mkdtemp(join(tmpdir(), 'strom-product-'))
+  try {
+    execFileSync(process.execPath, ['produkt/bauen.mjs', output, output, '--nur-text'], {
+      cwd: root,
+      stdio: 'pipe',
+      env: { ...process.env, VITEST: '' },
+    })
+    const html = await readFile(join(output, 'index.html'), 'utf8')
+    const readme = await read('README.md')
+    expect(await readFile(join(output, 'README.md'), 'utf8')).toEqual(readme)
+    const links = [
+      ...readme.matchAll(
+        /https:\/\/github\.com\/jwckr\/strom\/releases\/download\/v(\d+\.\d+\.\d+)\/Strom-\1\.dmg/g,
+      ),
+    ]
+    expect(links.length).toBeGreaterThan(0)
+    expect(new Set(links.map(([url]) => url)).size).toBe(1)
+    expect(html).toContain('href="' + links[0][0] + '"')
+    expect(html).toContain('Haxterberg und Almetal')
+    expect(html).toContain('Paderborn')
+    expect(html).not.toContain('medien/haxterberg')
+    expect(html).not.toMatch(/\[\[|\{\{|undefined/)
+  } finally {
+    await rm(output, { recursive: true, force: true })
+  }
+})

@@ -59,7 +59,7 @@ export async function verifyDownloads(activity: Activity) {
   assert.equal(header.endsWith(',trainer_speed_kmh'), withSpeed)
   assert.equal(header.split(',').length, withSpeed ? 15 : 14)
   assert.equal(rows.length, series.length + entry.pauses.length)
-  let paused = 0,
+  let pausedMs = 0,
     breaks = 0,
     i = 0,
     previous = 0
@@ -67,13 +67,17 @@ export async function verifyDownloads(activity: Activity) {
     const [source, event, utc, active, elapsed, duration, ...data] = row.split(',')
     assert.equal(source, entry.source)
     assert.equal(data.length, withSpeed ? 9 : 8)
-    assert.equal(Number(elapsed), Number(active) + paused)
-    assert.equal(Date.parse(utc), entry.startedAt + Math.round(1000 * Number(elapsed)))
+    assert.equal(Number(elapsed), Number(active) + pausedMs / 1000)
+    // Date.parse truncates to milliseconds. The files retain the fractional
+    // part of the second when the bike stops between two display updates.
+    assert.match(utc, /\.\d{3}(?:\d{3})?Z$/)
+    const us = (Date.parse(utc) - entry.startedAt) * 1000 + Number(utc.slice(23, -1))
+    assert.equal(us, Math.round(1e6 * Number(elapsed)))
     if (event === 'pause') {
       const pause = entry.pauses[breaks++]
       assert.deepEqual(pause, { at: Number(active), duration: Number(duration) })
       assert.ok(data.every((field) => field === ''))
-      paused += pause.duration
+      pausedMs += Math.round(1000 * pause.duration)
       continue
     }
 
@@ -81,7 +85,10 @@ export async function verifyDownloads(activity: Activity) {
     const sample = series[i]
     const point = points[i++]
     assert.equal(Number(active), sample.seconds)
-    assert.equal(Number(duration), sample.seconds - previous)
+    const finalPart = i === series.length && entry.state.partial
+    assert.equal(Number(duration), finalPart ? finalPart.seconds : 1)
+    // Subtracting two large timestamps loses precision in a partial second.
+    assert.ok(Math.abs(previous + Number(duration) - sample.seconds) <= Number.EPSILON * sample.seconds)
     previous = sample.seconds
     const { powerW, cadenceRpm, heartRateBpm, distanceM, speedMps, gradePercent, ascentM, workKj } =
       sample

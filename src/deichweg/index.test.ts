@@ -142,6 +142,45 @@ describe('Deichweg', () => {
     }
   })
 
+  it('carries both wheel paths along the riding line in bends', () => {
+    let sag = 0
+    const [shared, ...arms] = profiles(geo)
+    const check = (a: XYZ, b: XYZ, s: number) => {
+      const p = path.ride(s)
+      sag = Math.max(sag, Math.hypot((a.x + b.x) / 2 - p.x, (a.z + b.z) / 2 - p.z))
+    }
+    for (const rows of arms)
+      for (let i = 1; i < rows.length; i++)
+        check(rows[i - 1].points[1], rows[i].points[1], (rows[i - 1].s + rows[i].s) / 2)
+    for (let i = 1; i < shared.length; i++) {
+      const [a, b] = [shared[i - 1], shared[i]]
+      check(a.points[3], b.points[3], (a.s + b.s) / 2)
+      const middle = { x: (a.points[1].x + b.points[1].x) / 2, z: (a.points[1].z + b.points[1].z) / 2 }
+      check(a.points[1], b.points[1], path.project(middle).distance)
+    }
+    // Undivided, both lanes swing by up to 6 cm beside the wheels.
+    expect(sag).toBeLessThan(0.013)
+    const rows = [shared, ...arms].flat()
+    const stations = new Set(rows.map((r) => r.s))
+    for (const s of path.distances.slice(0, path.distances.indexOf(geo.shared[1].from)))
+      expect(stations.has(s)).toBe(true)
+  })
+
+  it('runs both edges into the forks without a corner', () => {
+    const [, ...arms] = profiles(geo)
+    let sharpest = 0
+    for (const rows of arms)
+      for (const end of [rows.slice(0, 8), rows.slice(-8)])
+        for (const k of [0, 2])
+          for (let i = 1; i < end.length - 1; i++) {
+            const [a, b, c] = [end[i - 1].points[k], end[i].points[k], end[i + 1].points[k]]
+            const turn = Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z)
+            sharpest = Math.max(sharpest, Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))))
+          }
+    // 7.8° on the undivided dike. A square row before the shared corner makes it 24°.
+    expect((sharpest * 180) / Math.PI).toBeLessThan(9)
+  })
+
   it('keeps the riding surface in both detail levels', () => {
     for (const mesh of meshes) {
       const { geometry: g } = mesh

@@ -132,6 +132,7 @@ it.each([
     ride.previewAt(startM)
     const { channel } = await connect(ride, 'trainer', 'VANRYSEL-HT-QA')
     ride.start('trainer')
+    let stoppedAt: number | undefined
     for (let second = 0; second < 45; second++) {
       channel.send(...(second < 10 ? d100(260, 25) : d100(0, Math.max(0, 35 - second))))
       expect(ride.cadence).toBeUndefined()
@@ -146,16 +147,28 @@ it.each([
         expect(ride.frame.speedMps).toBeLessThan(previous.speedMps)
         expect(ride.frame.speedMps).toBeGreaterThan(0)
       }
+      if (ride.frame.speedMps === 0) stoppedAt ??= ride.frame.seconds
+      expect(ride.autoPaused).toBe(stoppedAt !== undefined)
+      expect(ride.frame.seconds).toBeCloseTo(stoppedAt ?? second + 1, 8)
+      if (previous.speedMps === 0 && second > 0) expect(ride.frame).toEqual(previous)
     }
-    expect(ride.running).toBe(true)
+    expect(ride.running).toBe(false)
     expect(ride.frame.speedMps).toBe(0)
     expect(ride.frame.workKj).toBeCloseTo(2.6)
-    expect(ride.frame.zoneSeconds[0]).toBe(35)
+    const active = ride.frame.seconds
+    expect(active).toBeGreaterThan(11)
+    expect(active).toBeLessThan(44)
+    expect(ride.frame.zoneSeconds[0]).toBeCloseTo(active - 10, 8)
     const stop = ride.distance
     channel.send(...d100(240, 14))
     ride.step(1000)
+    expect(ride.running).toBe(true)
     expect(ride.distance).toBeGreaterThan(stop)
+    expect(ride.frame.seconds).toBeCloseTo(active + 1, 8)
     const activity = (await ride.finish())!
+    expect(activity.entry.pauses).toHaveLength(1)
+    expect(activity.entry.pauses[0].at).toBe(active)
+    expect(activity.entry.pauses[0].duration).toBeCloseTo(45 - active, 3)
     expect(
       activity.samples.every((s) => s.cadenceRpm === undefined && s.heartRateBpm === undefined),
     ).toBe(true)

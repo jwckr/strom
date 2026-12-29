@@ -1,5 +1,5 @@
 import { contacts } from '../supporters/contact'
-import { Group } from 'three'
+import { Group, type Object3D } from 'three'
 import { createBatches, capacity } from './batches'
 import { createMotion, groupSpeeds, type Pedestrian } from './motion'
 import { createRig } from './rig'
@@ -31,6 +31,7 @@ export function createPeople(
   faces?: Face[],
 ): {
   root: Group
+  warmup(): Object3D[]
   update(x: number, z: number, timeSeconds: number): void
   dispose(): void
 } {
@@ -101,6 +102,7 @@ export function createPeople(
 
   return {
     root,
+    warmup: () => [...batches.meshes, shade.mesh],
     update,
     dispose() {
       if (disposed) return

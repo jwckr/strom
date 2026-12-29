@@ -52,12 +52,12 @@ export function cyclorama() {
         float radius=length(floorUV);
         float backdrop=spot((wall+vec2(.34,.0))/vec2(2.35,1.79));
         float spill=spot((wall+vec2(.94,.58))/vec2(1.48,1.36));
-        vec3 col=vec3(.004,.008,.008)+vec3(.020,.062,.058)*backdrop;
-        col+=vec3(.012,.026,.020)*spill;
+        vec3 col=vec3(.005,.007,.010)+vec3(.055,.078,.099)*backdrop;
+        col+=vec3(.019,.020,.023)*spill;
         float pavement=smoothstep(-2.78,-1.04,p.z);
-        vec3 base=vec3(.003,.006,.006);
-        base+=vec3(.040,.094,.088)*spot((floorUV+vec2(.18,.68))/vec2(1.48,1.67));
-        base+=vec3(.012,.022,.018)*spot((floorUV+vec2(1.34,.1))/vec2(.48,2.4));
+        vec3 base=vec3(.004,.005,.008);
+        base+=vec3(.067,.080,.090)*spot((floorUV+vec2(.18,.68))/vec2(1.48,1.67));
+        base+=vec3(.017,.020,.024)*spot((floorUV+vec2(1.34,.1))/vec2(.48,2.4));
         base*=1.-.068*smoothstep(1.035,1.04,radius);
         // The three lanes of the mark run round the rider.
         base=mix(base,vec3(.527,.965,.112),band(radius-1.050,.011));

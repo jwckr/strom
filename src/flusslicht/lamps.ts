@@ -8,6 +8,9 @@ export type Reflectors = {
   lampPositions?: readonly XYZ[]
   pendants?: readonly XYZ[]
   reflectionLights?: Float32Array
+  /** Counts changes of brightness that need a new capture even if the world
+   * clock and the camera rest, such as a lamp fading in during a pause. */
+  readonly reflectionRevision?: number
 }
 
 /** A single batch in the cached silhouette pass. No material on the water
@@ -76,6 +79,9 @@ export function reflectedLamps(sources: readonly Reflectors[]) {
   mesh.visible = false
   return {
     mesh,
+    get revision() {
+      return sources.reduce((sum, stage) => sum + (stage.reflectionRevision ?? 0), 0)
+    },
     update(enabled: boolean, viewHeight: number) {
       mesh.visible = enabled
       if (!enabled) return

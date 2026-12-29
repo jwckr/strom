@@ -1,4 +1,13 @@
-import { InstancedMesh, Matrix4, Mesh, Vector3 } from 'three'
+import {
+  BufferGeometry,
+  Color,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  Texture,
+  Vector3,
+} from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { createPeople, type Pedestrian } from './index'
 import { createMotion, groupSpeeds } from './motion'
@@ -239,6 +248,29 @@ describe('tailoring and gait', () => {
 })
 
 describe('instanced crowd', () => {
+  it('prepares the promenade faces and ground contacts without placing a pedestrian', () => {
+    const faces = Array.from({ length: 8 }, () => ({
+      map: new Texture<ImageBitmap>(),
+      geometry: new BufferGeometry(),
+      reference: new Color(),
+    }))
+    const cast = createPeople([person('walk')], faces)
+    try {
+      cast.update(-20000, 20000, 3)
+      const draws = cast.warmup()
+      expect(draws).toEqual(cast.root.children)
+      expect(draws.at(-1)?.name).toBe('Rheinwerft · Bodenkontakt')
+      const batches = draws.filter(
+        (draw): draw is InstancedMesh<BufferGeometry, MeshStandardMaterial> =>
+          draw instanceof InstancedMesh,
+      )
+      expect(batches.filter((m) => faces.some((page) => page.map === m.material.map))).toHaveLength(8)
+      expect(batches.every((m) => !m.visible && !m.count)).toBe(true)
+    } finally {
+      cast.dispose()
+    }
+  })
+
   it('moves live instances along their route while the chair contact stays at world scale', () => {
     const crowd = createPeople([
       { ...person('walk'), path: [{ x: 0, y: 1, z: -16 }] },

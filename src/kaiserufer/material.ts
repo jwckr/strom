@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import {
   DataTexture,
   DoubleSide,
@@ -200,7 +201,7 @@ export function materials() {
           )
         return
       }
-      const msaa = !!renderer.getContext().getContextAttributes()?.antialias
+      const msaa = hasCoverage(renderer)
       program.fragmentShader =
         cutout +
         railing(msaa) +

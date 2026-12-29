@@ -38,7 +38,31 @@ Erst innerhalb von 200 m Luftlinie berechnet ein Worker den Druck und bei Bedarf
 
 ## Kurven
 
-Der sechste Parameter `curvature` in `update` ist die vorzeichenbehaftete Krümmung der Fahrspur pro Meter, in Rechtskurven negativ. [Die Kurvenberechnung](../world/cornering.ts) vergleicht zwei acht Meter lange Abschnitte vor und hinter dem Rad. Die Neigung folgt `atan(v² · curvature / 9,81)` und geht weich in die bei den Begegnungstests geprüfte Grenze von 0,23 rad über. Vorderrad und Blick folgen der Kurve. Der Kopf gleicht einen Teil der Neigung aus. Im Stand bleibt das Modell aufrecht. Diese Animation verändert weder Leistung noch Distanz oder die Steuerung des Trainers.
+Der sechste Parameter `curvature` in `update` ist die vorzeichenbehaftete Krümmung der Fahrspur pro Meter, in Rechtskurven negativ. [Die Kurvenberechnung](../world/cornering.ts) vergleicht zwei acht Meter lange Abschnitte vor und hinter dem Rad. Die Neigung folgt `atan(v² · curvature / 9,81)` und geht weich in die bei den Begegnungstests geprüfte Grenze von 0,23 rad über. Lenker, Gabel, Bremse, Vorderrad und Blick folgen der Kurve. Der Kopf gleicht einen Teil der Neigung aus. Im Stand bleibt das Modell aufrecht. Diese Animation verändert weder Leistung noch Distanz oder die Steuerung des Trainers.
+
+[fork.ts](fork.ts) enthält die Lenkachse, die Gabel und die vordere Bremse. Die Achse liegt in der Mitte des Steuerrohrs, 73° zur Straße. Alles Gelenkte dreht starr um sie, höchstens 2,3° bei 25 m Radius. Rahmen und Lenkgruppe teilen sich je Material ein Mesh mit zwei Knochen. Das spart Zeichenaufrufe. Neue Teile am Lenker oder an der Gabel zwischen `follow(true, …)` und `follow(false, …)` bauen. Beide Hände liegen über `hold` auf den gedrehten Griffen. Auch die Trinkbewegung beginnt und endet dort.
+
+Die Vorderradachse liegt 6 mm hinter der Lenkachse. Echte Gabeln haben rund 45 mm Vorlauf. Das bleibt so, weil Radstand und Rahmenform festliegen. Beim größten Winkel wandert der Aufstandspunkt dadurch gut 4 mm zur Seite. Der Lichtkegel und der Lichtpunkt der Frontleuchte lenken nicht mit, die Leuchte selbst bewegt sich um höchstens 7 mm.
+
+## Kette und Ritzel
+
+Kette, Ritzel und Schaltröllchen folgen der Kurbel, nie dem Laufrad. Beim Rollen ohne Treten und in der Pause stehen sie am Rad still, während sich die Nabe weiterdreht. Zieht der Fuß die freie Kurbel im Halt zurück, läuft auch die Kette rückwärts.
+
+[drive.ts](drive.ts) bewegt dafür nur die Farben auf dem bestehenden Mesh. Die geprüften Abstände, der Schatten und die Zahl der Zeichenaufrufe bleiben gleich. Jeder Eckpunkt trägt seine Zugehörigkeit und seine Stelle auf der Kette in `driveMark`. Einzig die 64 erhabenen Glieder der langen Trums wandern um höchstens eine halbe Teilung mit.
+
+| Teil | Je Kurbelumdrehung | Abweichung vom Wälzkreis |
+| --- | --- | --- |
+| Kette | 50 der 110 Glieder, 12,8 mm Teilung | unter 1 % |
+| Ritzel | 7/3 Umdrehungen, drei Schaltgassen je Ritzel | 0,7 % |
+| Schaltröllchen | 17/4 Umdrehungen, das obere gegenläufig | 2,1 % |
+
+- Alle Muster wiederholen sich nach einer ganzen Kurbelumdrehung. Der Rückblick kennt nur den Winkel innerhalb einer Umdrehung. Neue Muster brauchen deshalb eine ganze Zahl von Wiederholungen je Umdrehung, sonst springen sie beim Überlauf.
+- Die Rundung auf ganze Glieder steckt im kurzen Stück im Käfig zwischen den Röllchen. Dort sitzen die Glieder rund ein Viertel enger.
+- Rückt ein Muster je Bild um mehr als seine halbe Teilung vor, scheint es rückwärts zu laufen. `clarity` blendet es vorher in seine mittlere Farbe über, ausgelegt auf 30 Bilder pro Sekunde. Einzelne Glieder verschwimmen so ab etwa 17 U/min. Dafür treten hellere Gruppen im Abstand von zehn Gliedern hervor. Sie und die Schaltgassen bleiben beim Treten sichtbar.
+- Ein Standbild zeigt alle Glieder scharf. In `update` gilt `dtSeconds = 0` als Standbild, etwa in der pausierten Umkleide. Fahrt und Begleitrad übergeben `still = false`, weil auch zwei Bilder mit gleichem Zeitstempel `dt = 0` ergeben. Dort endet die Bewegung in der Pause mit der Trittfrequenz 0.
+- Der Rückblick übergibt `seek` als letzten Wert `crankStep`: den Weg der Kurbel je Bild bei 60 Bildern pro Sekunde, im Standbild 0. `Playback` misst ihn über das zurückliegende Dreißigstel einer Sekunde auf dem Bildschirm, bei 4× also über 0,13 s der Fahrt. Trittfrequenz mal Abspielrate genügt nicht. Beim Einklicken, beim Zurückhaken und an Sekundengrenzen ändert sich das Tempo der Kurbel innerhalb eines Bildes. Bei 4× und üblicher Trittfrequenz verschwimmt die Kette dadurch ganz.
+- In der Ferne mittelt der Shader die Streifen über die Pixelbreite. Dort bleibt ein ruhiges Grau.
+- Die Übersetzung ist fest, die Kette liegt immer auf dem siebten Ritzel. Zum Tempo des Hinterrads passt die Drehzahl der Ritzel deshalb nicht genau.
 
 ## Trinken während der Fahrt
 
@@ -65,8 +89,8 @@ Die Flasche am Unterrohr ist ein einzelnes Mesh im lokalen Bezugssystem des Rads
 `grounded` ist ein optionaler Parameter von `update` und `seek`. Bei 0 oder ohne Angabe gilt die Fahrhaltung unverändert, und der Ablauf kostet nur wenige Vergleiche pro Bild. Bei 1 steht die Figur über dem Oberrohr. Der linke Fuß steht flach auf der Fahrbahn, der rechte bleibt eingeklickt und beide Hände bleiben an den Griffen. Das Rad lehnt sich um 0,055 rad zum Standbein.
 
 ```ts
-rider.update(dt, speedMps, cadenceRpm, effort, drinkPhase, curvature, bank, grounded)
-rider.seek(at, speedMps, cadenceRpm, effort, curvature, bank, drinkPhase, grounded, behind)
+rider.update(dt, speedMps, cadenceRpm, effort, drinkPhase, curvature, bank, grounded, metres, still)
+rider.seek(at, speedMps, cadenceRpm, effort, curvature, bank, drinkPhase, grounded, behind, crankStep)
 ```
 
 | Fortschritt | Bewegung |
@@ -88,7 +112,7 @@ const halt = new LiveHalt()
 // in jedem Bild
 const speedMps = moving ? frame.speedMps : 0
 halt.step(now, distanceM, speedMps, { ready, powerW, gradePercent, atRest })
-rider.update(halt.seconds, speedMps, spin, effort, drinkPhase, bend, bank, halt.grounded, halt.metres)
+rider.update(halt.seconds, speedMps, spin, effort, drinkPhase, bend, bank, halt.grounded, halt.metres, false)
 ```
 
 - `LiveHalt.step` genau einmal pro Bild mit der Strecke aufrufen, die auch `root` bewegt. Es misst die echte Zeit und den echten Weg seit dem letzten Bild. Ein für die Kamera gekürztes `dt` oder Tempo mal Zeit lässt den Fuß bei Rucklern und beim Pausieren rutschen. Ohne `metres` rechnet `update` mit Tempo mal Zeit.
@@ -121,7 +145,7 @@ Ohne gemeldete Kadenz schätzt [pedalSpeed](../training/cadence.ts) sie aus dem 
 
 ```ts
 rider.seek(at, speedMps, cadenceRpm, effort, bend, bank, drinkPhase,
-  groundedAt(seconds, from, until), trailAt(seconds, from, until, metresAt))
+  groundedAt(seconds, from, until), trailAt(seconds, from, until, metresAt), crankStep)
 ```
 
 Die Kurbelstellung in `at.phase` darf im Halt nicht aus der gemeldeten Trittfrequenz aufsummiert werden. Zwischen `from` und `until + HALT_OUT_S` vorab `turnCrank(phase, dt, cadenceRpm, speedMps, grounded)` in Schritten von 1/60 s verwenden und ab dort mit der erreichten Stellung weiterzählen. Ohne `behind` schleift der Fuß beim Losfahren im Rückblick.
@@ -202,10 +226,10 @@ Die Szene stellt Licht und Renderer bereit. Für transparente Karten `alpha: tru
 
 | Modell | Dreiecke mit `club` | Dreiecke mit anderen Trikots | Drawcalls |
 | --- | ---: | ---: | ---: |
-| Fahrer mit Aero-Laufrädern | 91.528 | 91.472 | 35 |
-| Fahrer mit klassischen Laufrädern | 91.848 | 91.792 | 35 |
-| Fahrerin mit Aero-Laufrädern | 97.624 | 97.568 | 36 |
-| Fahrerin mit klassischen Laufrädern | 97.944 | 97.888 | 36 |
+| Fahrer mit Aero-Laufrädern | 93.036 | 92.980 | 35 |
+| Fahrer mit klassischen Laufrädern | 93.276 | 93.220 | 35 |
+| Fahrerin mit Aero-Laufrädern | 99.132 | 99.076 | 36 |
+| Fahrerin mit klassischen Laufrädern | 99.372 | 99.316 | 36 |
 | Trikot allein | 9.942 | 9.886 | 1 |
 
 Die Zahlen gelten für eine sichtbare Figur ohne Umgebung. Ein kompletter zusätzlicher Schattenpass verdoppelt sie. Die Geometriepuffer belegen inklusive Hand- und Trikotformzielen weniger als 4 MiB. Drei prozedurale Texturen für Haut, Gestrick und Carbongewebe verwenden je 128 × 128 Pixel und zusammen rund 256 KiB inklusive Mipmaps. Sie steuern Farbe und Rauheit und bleiben auf der bewegten Oberfläche verankert. Die Fahrerin nutzt zusätzlich eine prozedurale Textur mit 128 × 32 Pixeln für Farbe und Relief der Haarsträhnen.
@@ -215,6 +239,12 @@ Empfohlen sind Hemisphärenlicht, gerichtetes Licht mit Schatten, eine Umgebung 
 Ein UV-Atlas mit 2.048 × 1.024 Pixeln enthält Vorderteil, Rücken und beide Ärmel. Eine wiederholte Normalentextur mit 64 × 64 Pixeln bildet die Maschen ab. Beide nutzen Mipmaps und belegen zusammen rund 10,7 MiB pro Entwurf und WebGL-Kontext. Gleichzeitig aktive Instanzen mit demselben Entwurf teilen sich die Texturen. Bei `solid` zählt die gewählte Farbe zum Entwurf, bei `club` beide aufgelösten Farben sowie das normalisierte Kürzel und die Nummer. Diese Werte auch beim Zwischenspeichern von Vorschaubildern berücksichtigen. Jedes Modell nach Gebrauch mit `dispose()` entfernen. Die letzte Instanz entfernt den Eintrag aus dem Cache und gibt beide Texturen frei.
 
 `npx vitest run src/rider` prüft unter anderem die sieben Entwürfe und Ausrüstungsfarben, Zentrierung und Orientierung, Reifenkontakt, Pedal-, Lenker- und Ärmelkontakt, Bildratenunabhängigkeit und Ressourcenfreigabe. Für beide Felgensätze prüft der Test die tiefsten Reifenpunkte an 180 Kurbelstellungen je Umdrehung im Sitzen und im Sprint. Die Budgettests für den Fahrer zählen den Hauptdurchlauf und einen vollständigen Schattenpass.
+
+`chainstay.test.ts` misst an den echten Netzen, dass sich Rahmen, Laufräder und Antrieb nicht durchdringen. Das Unterrohr läuft gerade vom Tretlager ins Steuerrohr und lässt dem Vorderreifen beider Radsätze in jeder Lenkstellung 7 bis 12 mm Luft. Seine Achse und der Abstand der Flasche stehen als `downTube` und `bottleOffset` in `bicycle.ts`. Wer sie ändert, muss auch den Weg der Flasche in `drink.ts` anpassen: Hand und Flasche gehen zwischen Unterrohr und Oberrohr nur mit wenigen Millimetern Spiel hindurch.
+
+`drive.test.ts` prüft den Lauf von Kette, Ritzeln und Röllchen: Teilung und Übersetzungen, Freilauf, Pause, Halt, den Rückblick in beliebiger Reihenfolge, den Überlauf nach einer Kurbelumdrehung und das Ausblenden vor dem scheinbaren Rückwärtslauf. `../world/chainRest.test.ts` zeichnet Rückblick, Fahrt, Begleitrad und Umkleide über den echten Weg bis zu den Shaderwerten, bei allen Abspielraten mit 30 und 60 Bildern pro Sekunde. Die Farben selbst entstehen erst im Shader. Nach Änderungen daran eine Bildfolge in Chrome ansehen.
+
+`fork.test.ts` misst an den bewegten Netzen, dass Gabel, Bremse und Vorderrad beider Radsätze in jeder Lenkstellung zusammenpassen: mindestens 7 mm Luft zum Reifen, Beläge höchstens 1 mm neben der Bremsscheibe und nur eine Befestigung an der linken Gabelscheide. Für beide Personen und alle Staturen prüft er die Hände auf den Griffen sowie den Platz für Schuhe und Knie.
 
 `club.test.ts` prüft die Eingabegrenzen, die gedruckten Zeichen, die vier Kombinationen der beiden optionalen Felder, identische Grund- und Akzentfarben, die Linien an den Seitennähten und die Wiederverwendung des Atlas bei mehreren Anproben.
 

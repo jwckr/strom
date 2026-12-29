@@ -208,8 +208,7 @@ a {
 }
 .btn,
 .icon-button,
-.notice,
-.highlight {
+.notice {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -280,8 +279,7 @@ a {
   border-radius: 12px;
   flex-shrink: 0;
 }
-.notice,
-.highlight {
+.notice {
   background: var(--glass);
   box-shadow:
     inset 0 0 0 1px #ffffff20,
@@ -302,25 +300,9 @@ a {
   max-width: 85vw;
   text-align: center;
 }
-.highlight svg,
 .notice svg {
   color: var(--lime);
   font-size: 20px;
-}
-.highlight b,
-.highlight small {
-  display: block;
-  text-align: left;
-}
-.highlight small {
-  margin-top: 3px;
-  color: #c0cbc7;
-}
-.highlight {
-  animation:
-    arrival 0.48s var(--smooth),
-    fade 0.35s 4.65s reverse both;
-  animation-fill-mode: none, forwards;
 }
 @keyframes arrival {
   from {
@@ -535,15 +517,6 @@ a {
   margin-right: 0.18em;
   font-size: 1.32em;
 }
-.ride-top :is(.notice, .highlight) {
-  position: static;
-  translate: none;
-  grid-column: 2;
-  justify-self: center;
-  background: var(--surface);
-  backdrop-filter: blur(16px);
-  overflow-wrap: anywhere;
-}
 .mini-map {
   position: relative;
   justify-self: end;
@@ -707,16 +680,39 @@ a {
 }
 .goal-arrival {
   display: inline-flex;
-  align-items: center;
-  gap: 0.45em;
-  font-weight: 650;
-  animation: arrival 0.32s var(--smooth);
-}
-.goal-arrival b {
+  align-items: baseline;
+  gap: 0.3em;
   font:
     italic 800 1.4em/1 'Strom Race',
     var(--number);
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: arrival 0.42s var(--smooth);
+}
+.goal-arrival b {
+  font: inherit;
   color: var(--lime);
+}
+/* With room above the controls, an arrival stands over the target that still runs. */
+@media (min-width: 800px) and (min-height: 521px) {
+  .action-status {
+    font-size: 1.45em;
+  }
+  .goal-note:has(.goal-arrival) {
+    flex-wrap: wrap;
+    row-gap: 0.45em;
+  }
+  .goal-arrival {
+    flex: 0 0 100%;
+    justify-content: center;
+    font-size: clamp(27px, min(2.7vw, 4.6vh), 48px);
+  }
+  .goal-arrival + span {
+    padding-left: 0;
+  }
+  .goal-arrival + span::before {
+    display: none;
+  }
 }
 .action-dock {
   min-height: var(--control);
@@ -726,12 +722,15 @@ a {
   white-space: nowrap;
 }
 .action-status {
-  gap: 0.6em;
-  font-weight: 610;
+  gap: 0.45em;
+  font:
+    italic 800 1.18em/1 'Strom Race',
+    var(--number);
+  text-transform: uppercase;
 }
 .action-status svg {
   color: var(--lime);
-  font-size: 1.45em;
+  font-size: 1em;
 }
 .action-dock .transport-finish {
   gap: 0.45em;
@@ -992,11 +991,6 @@ a {
     grid-column: 1 / -1;
     grid-row: 1;
   }
-  .ride-top :is(.notice, .highlight) {
-    grid-column: 1 / -1;
-    font-size: 12px;
-    padding: 8px 14px;
-  }
   .mini-map {
     width: clamp(125px, 32vw, 160px);
   }
@@ -1094,10 +1088,6 @@ a {
   }
   .ride-actions {
     --goal-gap: 5px;
-  }
-  .ride-top :is(.notice, .highlight) {
-    font-size: 12px;
-    padding: 7px 12px;
   }
   .mini-map {
     width: clamp(118px, 16vw, 154px);

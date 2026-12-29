@@ -1,0 +1,746 @@
+/* The opening ride is sticky. Everything from the first spread onwards follows normal scrolling. */
+.options {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.4vw, 48px);
+  font-size: var(--small);
+  font-weight: 580;
+}
+.options :is(.discover, .locale) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.options .locale {
+  font-size: 0.92em;
+  min-width: 40px;
+  font-weight: 670;
+  font-variant-numeric: tabular-nums;
+}
+.options .locale[hidden],
+.story [hidden] {
+  display: none;
+}
+.options :is(.discover, .locale):hover {
+  color: var(--lime);
+}
+@media (max-width: 910px) {
+  .discover {
+    display: none !important;
+  }
+  .options {
+    gap: clamp(7px, 2.6vw, 19px);
+  }
+}
+@media (max-width: 780px) {
+  h1 span {
+    display: none;
+  }
+}
+@media (max-width: 409px) {
+  .options .locale {
+    min-width: 36px;
+    font-size: 13px;
+  }
+  .options .open {
+    font-size: 14px;
+    padding-inline: 0.94em;
+    gap: 0.45em;
+  }
+}
+@media (max-width: 340px) {
+  .options .open {
+    width: var(--control);
+    padding: 0;
+    justify-content: center;
+  }
+  .options .open span {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+.story {
+  --paper: #f0f1ec;
+  --ink: #101216;
+  --rule: #1519203d;
+  --spread: clamp(68px, 8.5vw, 176px);
+  --split: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  --space: clamp(40px, 6.6vw, 146px);
+  --body: clamp(17px, 1.32vw, 26px);
+  color: var(--ink);
+  background: var(--paper);
+  font-size: var(--body);
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+  isolation: isolate;
+}
+.gutter {
+  width: 100%;
+  max-width: 2350px;
+  padding-inline: max(var(--pad), env(safe-area-inset-left)) max(var(--pad), env(safe-area-inset-right));
+  margin-inline: auto;
+}
+.story :focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 5px;
+}
+.story .headline {
+  margin: 0 0 0 -0.03em;
+  font:
+    italic 800 clamp(56px, 6.4vw, 150px)/0.87 'Strom Race',
+    sans-serif;
+  letter-spacing: -0.036em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.story p {
+  text-wrap: pretty;
+}
+.story .arrow,
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.52em;
+  min-height: 44px;
+  font-weight: 690;
+  letter-spacing: -0.032em;
+}
+.story :is(.arrow, .back, .facts) svg {
+  width: 1.32em;
+  height: 1.32em;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dispatch,
+.atlas-inner,
+.training,
+.early,
+.launch .gutter {
+  display: grid;
+  grid-template-columns: var(--split);
+  align-items: center;
+  column-gap: var(--space);
+  row-gap: 36px;
+  padding-block: var(--spread);
+}
+.dispatch .headline {
+  font-size: clamp(60px, 7.4vw, 168px);
+}
+.dispatch .intro {
+  max-width: 33em;
+}
+.intro p {
+  font-size: clamp(21px, 1.82vw, 41px);
+  line-height: 1.32;
+  letter-spacing: -0.039em;
+  font-weight: 495;
+}
+.intro .arrow {
+  margin-top: 1.3em;
+}
+.intro .arrow svg,
+.launch .arrow svg {
+  width: 1.66em;
+  height: 1.66em;
+}
+.story .arrow::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.18em;
+  height: 2px;
+  background: currentColor;
+}
+.story .arrow {
+  position: relative;
+}
+.cinema {
+  aspect-ratio: 2.24;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  background: #13181b;
+  color: #fff;
+}
+.feature {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 64% 52%;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.cinema::before {
+  content: '';
+  position: absolute;
+  inset: 46% 0 0;
+  background: linear-gradient(0deg, #101216a6, transparent);
+}
+.screen-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(24px, 3vw, 60px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.story .watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 1em;
+  font-weight: 640;
+  letter-spacing: -0.025em;
+  font-size: clamp(18px, 1.55vw, 34px);
+}
+.watch .disc {
+  width: clamp(56px, 5vw, 110px);
+  height: clamp(56px, 5vw, 110px);
+  background: var(--lime);
+  border: none;
+  color: var(--ink);
+}
+.watch svg,
+.feature-toggle svg,
+.route-film-toggle svg {
+  stroke: none;
+  fill: currentColor;
+  width: 46%;
+  height: 46%;
+}
+.story .watch:hover .disc,
+.story button.disc:hover {
+  color: var(--ink);
+  background: white;
+}
+.story .pending {
+  visibility: hidden;
+}
+.notice {
+  padding: 0.5em 0.9em;
+  font-size: max(15px, 0.95em);
+  font-weight: 600;
+  color: white;
+  background: #101216c7;
+}
+.notice:empty {
+  position: absolute;
+  padding: 0;
+}
+.cover .notice {
+  position: absolute;
+  z-index: 2;
+  bottom: clamp(14px, 1.65vw, 38px);
+  right: clamp(14px, 1.65vw, 38px);
+}
+.theatre {
+  border: none;
+  width: min(94vw, 155svh);
+  max-width: none;
+  max-height: 98svh;
+  padding: 0;
+  background: #000;
+  color: white;
+  overflow: visible;
+}
+.theatre::backdrop {
+  background: #05070aef;
+}
+.theatre video {
+  display: block;
+  aspect-ratio: 16/9;
+  width: 100%;
+  max-height: 91svh;
+}
+.theatre .close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+}
+html:has(.theatre[open]) {
+  overflow: hidden;
+}
+.atlas,
+.end {
+  background: var(--ink);
+  color: var(--paper);
+}
+.atlas-inner {
+  padding-block: calc(var(--spread) * 1.14);
+}
+.courses {
+  margin-top: clamp(30px, 3.8vw, 95px);
+}
+.courses button,
+.training-options > div {
+  border-top: 1px solid #ffffff36;
+}
+.courses button:last-child {
+  border-bottom: 1px solid #ffffff36;
+}
+.courses button {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  grid-template-columns: 1fr auto 1.4em;
+  align-items: center;
+  column-gap: clamp(10px, 1.5vw, 36px);
+  padding-block: clamp(16px, 1.63vw, 40px);
+}
+.courses small {
+  display: block;
+  font-size: clamp(12px, 0.86vw, 17px);
+  line-height: 1.4;
+  letter-spacing: 0.058em;
+  font-weight: 560;
+  text-transform: uppercase;
+  margin-bottom: 0.4em;
+  color: #babcc2;
+}
+.courses strong,
+.training-options button,
+.early h2,
+.selected h3 {
+  display: block;
+  margin: 0;
+  line-height: 1.08;
+  font-weight: 630;
+  font-size: clamp(23px, 2.05vw, 52px);
+  letter-spacing: -0.045em;
+}
+.courses i {
+  color: #d5d5d6;
+  font-size: max(15px, 0.93em);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.courses button svg {
+  width: 1.18em;
+  height: 1.18em;
+  transform: rotate(45deg);
+  opacity: 0.58;
+}
+.courses button[aria-pressed='true'],
+.courses button:hover {
+  color: var(--lime);
+}
+.courses button[aria-pressed='true'] svg {
+  transform: none;
+  opacity: 1;
+}
+.courses button[aria-pressed='true'] i {
+  color: inherit;
+}
+.selected {
+  margin: 0;
+  min-width: 0;
+}
+.cover {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1.43;
+  background: #242831;
+  overflow: hidden;
+}
+.cover :is(img, video),
+.cover::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The two editions frame the rider on opposite sides of the picture. */
+.cover[data-motif='strecke-city'] :is(img, video) {
+  object-position: 0 50%;
+}
+.cover[data-motif='city-day'] :is(img, video) {
+  object-position: 75% 50%;
+}
+.cover[data-route='city'] .trace {
+  width: 37%;
+}
+.route-film:not(.decoded) {
+  opacity: 0;
+}
+.route-film-toggle {
+  position: absolute;
+  z-index: 2;
+  bottom: clamp(14px, 1.65vw, 38px);
+  right: clamp(14px, 1.65vw, 38px);
+  color: white;
+}
+.cover::after {
+  content: '';
+  background:
+    linear-gradient(100deg, #0c101680, transparent 71%), linear-gradient(0deg, #0004, transparent 50%);
+}
+.trace {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  width: 53%;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  filter: drop-shadow(0 1px 5px #090a0aaa);
+}
+.trace path {
+  stroke: var(--lime);
+  stroke-width: 5.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  fill: none;
+}
+.trace circle {
+  fill: white;
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+.selected figcaption {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 1em;
+  margin-top: 1.5em;
+}
+.selected h3 {
+  font-size: clamp(21px, 1.75vw, 39px);
+}
+.selected p {
+  grid-column: 1/-1;
+  max-width: 38em;
+  color: #c1c3c6;
+  min-height: 2.9em;
+}
+.facts,
+.facts > span {
+  display: flex;
+  align-items: center;
+  gap: 0.23em;
+  letter-spacing: -0.015em;
+  font-size: max(14px, 0.95em);
+}
+.facts {
+  gap: 1em;
+  font-variant-numeric: tabular-nums;
+}
+.facts strong {
+  font-weight: 620;
+}
+.facts svg {
+  margin-right: 0.16em;
+  color: var(--lime);
+}
+.training-options {
+  margin-top: clamp(32px, 3.9vw, 92px);
+}
+.training-options > div {
+  border-color: var(--rule);
+}
+.training-options > div:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.training-options button {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0.92em;
+  width: 100%;
+}
+.training-options button::after {
+  content: '+';
+  font-size: 1.2em;
+  line-height: 1;
+  font-weight: 450;
+}
+.training-options button[aria-expanded='true']::after {
+  content: '−';
+}
+.training-options p {
+  color: #45484d;
+  padding: 0 1.7em 1.6em 0;
+  max-width: 32em;
+}
+.proof {
+  position: relative;
+  isolation: isolate;
+}
+.proof img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.6;
+}
+.proof:has(img[hidden]) {
+  display: none;
+}
+.training:has(.proof img[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.proof::before {
+  content: '';
+  position: absolute;
+  width: 4%;
+  height: 88%;
+  background: var(--lime);
+  transform: skewX(-14.574deg);
+  box-shadow:
+    1.86vw 0 #5fd070,
+    3.72vw 0 #17857f;
+  z-index: -1;
+  top: -9%;
+  right: 17%;
+}
+/* The dark screen stays in front of the stripes while its picture loads. */
+.proof::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #101216;
+  box-shadow: 0 1.6vw 3.2vw -1.6vw #0a16266b;
+}
+.early {
+  position: relative;
+  padding-block: calc(0.48 * var(--spread)) calc(0.62 * var(--spread));
+}
+.early::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--pad);
+  right: var(--pad);
+  border-top: 1px solid var(--rule);
+}
+.early h2 {
+  max-width: 15em;
+  font-size: clamp(23px, 1.87vw, 43px);
+}
+.early p,
+.invitation p {
+  font-size: clamp(15px, 1.21vw, 24px);
+  color: #403f46;
+}
+.launch {
+  background: var(--lime);
+}
+.launch .gutter {
+  grid-template-columns: 1fr minmax(24%, max-content);
+}
+.launch .headline {
+  font-size: min(7vw, 162px);
+}
+.launch .arrow {
+  font-size: 1.25em;
+}
+.invitation p {
+  margin-top: 1.2em;
+  max-width: 18em;
+  color: #20232b;
+}
+.end.gutter {
+  background: var(--ink);
+  max-width: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 1.25em;
+  align-items: center;
+  padding-block: clamp(32px, 4vw, 84px) max(env(safe-area-inset-bottom), clamp(32px, 4vw, 84px));
+  font-size: var(--small);
+}
+.end .signature {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.signature img {
+  width: 2.6em;
+  height: 2.6em;
+}
+.signature strong {
+  font-size: 1.9em;
+  letter-spacing: -0.05em;
+  font-weight: 850;
+  transform: skewX(-10deg);
+}
+.signature span {
+  margin-left: 1.2em;
+}
+.end a:not(.back) {
+  color: #bbbdc1;
+  font-size: 0.87em;
+}
+.end a:hover {
+  color: var(--lime);
+}
+.back svg {
+  transform: rotate(180deg);
+}
+.symbols {
+  display: block;
+  position: absolute;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .story .arrow svg,
+  .story button svg,
+  .watch .disc,
+  .courses button,
+  .end a {
+    transition:
+      transform 0.24s,
+      color 0.24s,
+      background 0.24s;
+  }
+  .intro .arrow:hover svg {
+    transform: translateY(0.16em);
+  }
+  .invitation .arrow:hover svg,
+  .watch:hover .disc {
+    transform: translate(0.08em, -0.08em);
+  }
+}
+@media (max-width: 1100px) {
+  .story {
+    --space: 4.6vw;
+    --split: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  }
+  .selected figcaption {
+    grid-template-columns: 1fr;
+    gap: 0.7em;
+  }
+}
+@media (max-width: 860px) {
+  .story {
+    --split: 1fr;
+  }
+  .dispatch,
+  .training,
+  .atlas-inner,
+  .launch .gutter,
+  .early {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .story .headline {
+    font-size: clamp(43px, 11vw, 90px);
+  }
+  .dispatch .headline {
+    font-size: clamp(53px, 13.2vw, 107px);
+  }
+  .cinema {
+    aspect-ratio: 1.6;
+  }
+  .courses {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 5vw;
+  }
+  .courses button {
+    grid-template-columns: 1fr 1.4em;
+    row-gap: 5px;
+  }
+  .courses span {
+    grid-column: 1/-1;
+  }
+  .courses strong {
+    font-size: clamp(18px, 3.6vw, 25px);
+  }
+  .courses button:last-child {
+    border-bottom: none;
+  }
+  .courses button svg {
+    justify-self: end;
+    width: 1em;
+    height: 1em;
+  }
+  .cover {
+    aspect-ratio: 1.8;
+  }
+  .selected figcaption {
+    grid-template-columns: 1fr auto;
+  }
+  .selected p {
+    min-height: 0;
+  }
+  .training {
+    row-gap: 54px;
+  }
+  .training-copy {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .early {
+    row-gap: 18px;
+  }
+  .launch .headline {
+    font-size: 10vw;
+  }
+  .end.gutter {
+    flex-wrap: wrap;
+  }
+  .signature span {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .story {
+    --spread: clamp(58px, 14vw, 80px);
+  }
+  .intro .arrow {
+    margin-top: 0.9em;
+  }
+  .cinema {
+    aspect-ratio: 0.86;
+  }
+  .feature {
+    object-position: 69% center;
+  }
+  .cover {
+    aspect-ratio: 1.28;
+  }
+  .courses button {
+    align-content: space-between;
+  }
+  .courses small {
+    font-size: 11px;
+  }
+  .courses strong {
+    font-size: clamp(17px, 4.7vw, 23px);
+  }
+  .selected figcaption {
+    grid-template-columns: 1fr;
+    gap: 0.6em;
+  }
+  .selected h3 {
+    display: none;
+  }
+  .selected p {
+    font-size: 16px;
+    min-height: 4.35em;
+  }
+  .end.gutter a:not(.back) {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .launch .headline {
+    font-size: 11vw;
+  }
+  .training-options p {
+    font-size: 16px;
+  }
+}

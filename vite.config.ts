@@ -1,20 +1,60 @@
 import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
+import { installedAssets, verifyWebAssets, webManifest } from './scripts/asset-id.mjs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
+// The Mac launcher and npm start both hash the HTML, even when only a film changed.
+const project = fileURLToPath(new URL('.', import.meta.url))
+let media: Awaited<ReturnType<typeof installedAssets>> | undefined
+let verifyCopy = false
+
 export default defineConfig({
   cacheDir: process.env.VITEST ? 'node_modules/.vite-vitest' : 'node_modules/.vite',
-  plugins: [react()],
-  define: {
-    // The survey and unit tests supply their own buildings through fetch.
-    'import.meta.env.STROM_SIMPLE_PADERBORN':
-      !process.env.VITEST && !existsSync(new URL('./public/paderborn/stadt.bin', import.meta.url)),
-    'import.meta.env.STROM_PADERBORN_PREVIEWS': ['day', 'sunset', 'dusk'].every((light) =>
-      ['jpg', 'mp4', 'webp'].every((ext) =>
-        existsSync(new URL(`./public/scenes/haxterberg-${light}.${ext}`, import.meta.url)),
-      ),
-    ),
-  },
+  plugins: [
+    react(),
+    {
+      name: 'strom-assets',
+      async config(config, { mode }) {
+        // The film edition assembles its own panorama before the build. Its
+        // posters differ from those in public, even on a complete installation.
+        const staged = mode === 'film' && config.build?.copyPublicDir === false && config.build.outDir
+        const directory = resolve(project, staged || 'public')
+        if (!process.env.VITEST) media = await installedAssets(project, directory)
+        return {
+          define: {
+            'import.meta.env.STROM_MISSING_SCENES': JSON.stringify(media?.missingScenes ?? []),
+            // The survey and unit tests supply their own buildings through fetch.
+            'import.meta.env.STROM_SIMPLE_PADERBORN':
+              !process.env.VITEST && !existsSync(resolve(directory, 'paderborn/stadt.bin')),
+          },
+        }
+      },
+      configResolved(config) {
+        verifyCopy = config.mode === 'film' || Boolean(config.publicDir && config.build.copyPublicDir)
+      },
+      generateBundle: {
+        order: 'post',
+        handler(_, bundle) {
+          if (!bundle['index.html']) return
+          const files = Object.fromEntries(
+            Object.values(bundle).map((output) => [
+              output.fileName,
+              output.type === 'chunk' ? output.code : output.source,
+            ]),
+          )
+          this.emitFile({ type: 'asset', fileName: 'strom-web.json', source: webManifest(files) })
+        },
+      },
+      async writeBundle({ dir }, bundle) {
+        if (media && verifyCopy && dir && bundle['index.html']) await verifyWebAssets(project, dir)
+      },
+      transformIndexHtml() {
+        return media ? [{ tag: 'meta', attrs: { name: 'strom-assets', content: media.id } }] : []
+      },
+    },
+  ],
   server: {
     watch: { ignored: ['**/renders/**', '**/test-results/**', '**/.cache/**'] },
   },

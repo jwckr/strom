@@ -9,6 +9,16 @@ import {
 } from 'react'
 import { chooseLanguage, language, storedLanguage, t, type Language } from '../i18n'
 import { validPulseTarget } from '../training/pulse'
+import {
+  bandClash,
+  outerBands,
+  personalBands,
+  pulseBandOrder,
+  suggestBands,
+  type OuterBand,
+  type PulseBand,
+  type PulseBands,
+} from '../training/pulseBands'
 import type { Workout } from '../training/session'
 import type { SceneStats } from './Scene'
 import { RidePerformance } from './RidePerformance'
@@ -21,6 +31,7 @@ import { useLanePage, useLaneShape } from './lanePage'
 import { RideBar } from './RideBar'
 import './data-page.css'
 import './lane-page.css'
+import './pulse-bands.css'
 
 const cameras = [
   ['chase', t('Verfolger', 'Chase')],
@@ -52,28 +63,32 @@ const shortcuts = [
     t('Fahrt', 'Ride'),
     [
       [t('Leertaste', 'Space'), 'Pause'],
-      ['D', t('Trinken', 'Drink')],
       ['T', t('Trainingsziel', 'Training goal')],
-      ['X', t('Regelung ausschalten', 'Turn off control')],
-      ['R', t('Rückblick in der Pause', 'Look back while paused')],
-      ['↑ / ↓', t('Probefahrt ±10 Watt', 'Demo ride ±10 watts')],
+      ['+ / −', t('Ziel ±1 W', 'Target ±1 W')],
+      ['X', t('Regelung aus', 'Stop control')],
+      ['D', t('Trinken', 'Drink')],
+      ['R', t('Rückblick (Pause)', 'Replay (paused)')],
     ],
   ],
   [
-    t('Ansicht', 'View'),
+    t('Probefahrt', 'Demo ride'),
     [
-      ['C', t('Kamera', 'Camera')],
-      ['H', t('Anzeige reduzieren', 'Reduce display')],
-      ['M', t('Streckenkarte', 'Route map')],
-      ['P', t('Streckenfoto', 'Photo')],
-      ['F', t('Vollbild', 'Full screen')],
+      ['↑ / ↓', t('Leistung ±10 W', 'Power ±10 W')],
+      ['G', t('Watt oder Gang', 'Watts or gear')],
+      ['← / →', t('Schalten', 'Shift gears')],
+      ['0', t('Ausrollen', 'Coast')],
     ],
   ],
   [
     t('Allgemein', 'General'),
     [
-      ['S', t('Ton an oder aus', 'Sound on or off')],
-      ['Esc', t('Fenster schließen', 'Close window')],
+      ['C', t('Kamera', 'Camera')],
+      ['M', t('Karte', 'Map')],
+      ['P', t('Foto', 'Photo')],
+      ['H', t('Weniger anzeigen', 'Show less')],
+      ['F', t('Vollbild', 'Full screen')],
+      ['S', t('Ton', 'Sound')],
+      ['Esc', t('Schließen', 'Close')],
     ],
   ],
 ] as const
@@ -124,33 +139,80 @@ function Toggle(props: { title: string; body?: string; value: boolean; change: (
   )
 }
 
-function pulseProblem(min: string, max: string) {
-  const values = { min, max }
-  const those = (bad: (value: string) => boolean) =>
-    (['min', 'max'] as const).filter((key) => bad(values[key]))
-  const missing = those((value) => !value)
-  if (missing.length)
-    return {
-      at: missing,
-      text: t(
-        'Fülle beide Felder aus oder lass beide leer.',
-        'Fill in both fields or leave both empty.',
-      ),
-    }
-  const outside = those((bpm) => !Number.isInteger(+bpm) || +bpm < 1 || +bpm > 255)
-  if (outside.length)
-    return {
-      at: outside,
-      text: t(
-        'Pulswerte sind ganze Zahlen von 1 bis 255.',
-        'Heart rates are whole numbers from 1 to 255.',
-      ),
-    }
+type PulseKey = 'min' | 'max' | `${'min' | 'max'}${OuterBand}`
+/** Zone 2 keeps the plain names, it is the goal of the ride as well. */
+const pulseKeys = (band: PulseBand): [min: PulseKey, max: PulseKey] =>
+  band === 2 ? ['min', 'max'] : [`min${band}`, `max${band}`]
+const isPulseKey = (key: string): key is PulseKey => /^m(in|ax)\d?$/.test(key)
+const zoneRange = (band: PulseBand, { min, max }: { min: number; max: number }) => (
+  <span key={band}>
+    <b>Z{band}</b> {min}–{max}
+  </span>
+)
+
+/** In a low window the text scrolls. The buttons of a suggestion must not wait below the edge. */
+const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' })
+
+function outerForm(bands: PulseBands = {}) {
+  return Object.fromEntries(
+    outerBands.flatMap((band) =>
+      pulseKeys(band).map((key, i) => [key, bands[band]?.[i ? 'max' : 'min'].toString() ?? '']),
+    ),
+  ) as Record<Exclude<PulseKey, 'min' | 'max'>, string>
+}
+
+function enteredBands(form: Record<PulseKey, string>) {
+  const bands: ReturnType<typeof personalBands> = {}
+  for (const band of pulseBandOrder) {
+    const [min, max] = pulseKeys(band)
+    if (form[min] || form[max]) bands[band] = { min: +form[min], max: +form[max] }
+  }
+  return bands
+}
+
+/** The first thing wrong with the entered zones. Empty zones and gaps are fine. */
+function pulseProblem(form: Record<PulseKey, string>): { at: PulseKey[]; text: string } | null {
+  const bands = enteredBands(form)
+  for (const band of pulseBandOrder) {
+    if (!bands[band]) continue
+    const keys = pulseKeys(band)
+    const missing = keys.filter((key) => !form[key])
+    if (missing.length)
+      return {
+        at: missing,
+        text: t(
+          'Fülle beide Felder aus oder lass beide leer.',
+          'Fill in both fields or leave both empty.',
+        ),
+      }
+    const outside = keys.filter(
+      (key) => !Number.isInteger(+form[key]) || +form[key] < 1 || +form[key] > 255,
+    )
+    if (outside.length)
+      return {
+        at: outside,
+        text: t(
+          'Pulswerte sind ganze Zahlen von 1 bis 255.',
+          'Heart rates are whole numbers from 1 to 255.',
+        ),
+      }
+    if (!validPulseTarget(bands[band]))
+      return {
+        at: [keys[1]],
+        text: t(
+          'Die Obergrenze muss höher sein als die Untergrenze.',
+          'The upper limit must be above the lower one.',
+        ),
+      }
+  }
+  const clash = bandClash(bands)
+  if (!clash) return null
+  const [lower, upper] = clash
   return {
-    at: ['max' as const],
+    at: [pulseKeys(lower)[1], pulseKeys(upper)[0]],
     text: t(
-      'Die Obergrenze muss höher sein als die Untergrenze.',
-      'The upper limit must be above the lower one.',
+      `Zone ${upper} muss über Zone ${lower} beginnen, also frühestens bei ${bands[lower]!.max + 1} bpm.`,
+      `Zone ${upper} must start above zone ${lower}, at ${bands[lower]!.max + 1} bpm or higher.`,
     ),
   }
 }
@@ -166,12 +228,17 @@ export function Settings({
 }) {
   const { page, canvas, painter, size } = useLanePage()
   const { u, width, height, narrow } = size
-  const ground = useMemo(() => floor(size), [size])
+  const [tab, setTab] = useState<(typeof tabs)[number][0]>('ride')
+  // Keep the entire key legend in view when the rows no longer fit side by side.
+  const stackedKeys = tab === 'keys' && (narrow || width < 1400 * u)
+  const ground = useMemo(
+    () => floor(size, stackedKeys ? (narrow ? 124 : 78) : undefined),
+    [size, narrow, stackedKeys],
+  )
   const bands = useMemo(() => straight(ground.tops, ground.thick, width + 80), [ground, width])
   const dark = useMemo(() => ({ from: -9e4, to: -9e4, base: ground.base }), [ground])
   useLaneShape(painter, size, bands, dark)
 
-  const [tab, setTab] = useState<(typeof tabs)[number][0]>('ride')
   const p = ride.profile
   const active = !!ride.session
   const demo = active && ride.source === 'demo'
@@ -194,13 +261,21 @@ export function Settings({
     targetKm: String(p.targetKm),
     min: savedTarget?.min.toString() ?? '',
     max: savedTarget?.max.toString() ?? '',
+    ...outerForm(p.pulseBands),
   })
   // Whole laps are finer than the 100 m step of the field. They stay exact until the rider types.
   const [savedKm] = useState(form.targetKm)
   const keepsKm = form.targetKm === savedKm
   const pulseTarget = validPulseTarget({ min: +form.min, max: +form.max })
   const hasLimits = !!(form.min || form.max)
-  const [pulseError, setPulseError] = useState<ReturnType<typeof pulseProblem> | null>(null)
+  const entered = enteredBands(form)
+  // Two windows can save zones that do not fit together. Then say so right away.
+  const [pulseError, setPulseError] = useState(() => (active ? null : pulseProblem(form)))
+  // All five zones take the place of the other values, so that they also fit into small windows.
+  const [allZones, setAllZones] = useState(!!pulseError)
+  const [offered, setOffered] = useState(false)
+  const suggestion = active || pulseProblem(form) ? {} : suggestBands(entered)
+  const suggested = outerBands.filter((band) => suggestion[band])
   const [invalid, setInvalid] = useState(false)
   // After a failed save the first wrong field takes the focus, even if its section was closed.
   const faulty = useRef(false)
@@ -211,9 +286,20 @@ export function Settings({
   })
   const edit = (key: keyof typeof form, value: string) => {
     setForm({ ...form, [key]: value })
-    if (key === 'min' || key === 'max') setPulseError(null)
+    if (isPulseKey(key)) setPulseError(null)
     else setInvalid(false)
   }
+  const fill = (values: Partial<typeof form>) => {
+    setForm({ ...form, ...values })
+    setPulseError(null)
+  }
+  const allBands = allZones && !active
+  const offering = allBands && offered && suggested.length > 0
+  // A resumed ride shows the zone 2 it was recorded with.
+  const own = personalBands({
+    pulseBands: p.pulseBands,
+    pulseTarget: ride.session?.session.pulseZone?.target ?? p.pulseTarget,
+  })
   const wrong = (key: Field) => {
     if (key === 'targetKm' && keepsKm) return false
     const [lo, hi, step] = fields[key].limits
@@ -226,11 +312,16 @@ export function Settings({
       Math.abs(value / step - Math.round(value / step)) > 1e-6
     )
   }
+  const savedOuter = outerForm(p.pulseBands)
+  const outerChanged = (Object.keys(savedOuter) as (keyof typeof savedOuter)[]).some(
+    (key) => form[key] !== savedOuter[key],
+  )
   const changed =
     !active &&
     ((Object.keys(fields) as Field[]).some((key) => +form[key] !== p[key] || !form[key]) ||
       form.min !== (p.pulseTarget?.min.toString() ?? '') ||
-      form.max !== (p.pulseTarget?.max.toString() ?? ''))
+      form.max !== (p.pulseTarget?.max.toString() ?? '') ||
+      outerChanged)
   /** What the switch does right now. It never claims a zone that the ride would not show. */
   function zoneHint() {
     if (demo)
@@ -253,6 +344,8 @@ export function Settings({
         'Diese Fahrt läuft ohne Pulsgrenzen. Du kannst sie nach der Fahrt eintragen.',
         'This ride has no heart rate limits. You can enter them after the ride.',
       )
+    if (outerChanged)
+      return t('Die Grenzen gelten, sobald du sie speicherst.', 'The limits apply once you save them.')
     if (!hasLimits)
       return t(
         'Trag deine eigenen Grenzen ein. Ohne sie bleibt Zone 2 beim Fahren aus.',
@@ -280,14 +373,17 @@ export function Settings({
   function save(e: FormEvent) {
     e.preventDefault()
     if (changed) {
-      if (hasLimits && !pulseTarget) {
-        setPulseError(pulseProblem(form.min, form.max))
+      const problem = pulseProblem(form)
+      if (problem) {
+        setPulseError(problem)
+        if (problem.at.some((key) => key !== 'min' && key !== 'max')) setAllZones(true)
         setTab('ride')
         faulty.current = true
         return
       }
       if ((Object.keys(fields) as Field[]).some(wrong)) {
         setInvalid(true)
+        setAllZones(false)
         setTab('ride')
         faulty.current = true
         return
@@ -300,6 +396,11 @@ export function Settings({
         targetKm: +form.targetKm,
         calibrated: p.calibrated || +form.ftp !== p.ftp,
         pulseTarget,
+        pulseBands: outerBands.some((band) => entered[band])
+          ? Object.fromEntries(
+              outerBands.flatMap((band) => (entered[band] ? [[band, entered[band]]] : [])),
+            )
+          : undefined,
       })
     }
     close()
@@ -321,10 +422,9 @@ export function Settings({
             : form[key]
       }
       aria-invalid={
-        (key === 'min' || key === 'max' ? pulseError?.at.includes(key) : invalid && wrong(key)) ||
-        undefined
+        (isPulseKey(key) ? pulseError?.at.includes(key) : invalid && wrong(key)) || undefined
       }
-      aria-describedby={pulseError && (key === 'min' || key === 'max') ? 'pulse-error' : undefined}
+      aria-describedby={isPulseKey(key) && pulseError?.at.includes(key) ? 'pulse-error' : undefined}
       onFocus={(e) => e.target.select()}
       onChange={(e) => edit(key, e.target.value)}
     />
@@ -360,30 +460,35 @@ export function Settings({
   if (tab === 'ride')
     copy = (
       <>
-        <p className="lane-note">
-          {active
-            ? t(
-                'Trainingswerte kannst du nach der Fahrt ändern.',
-                'You can change training values after the ride.',
-              )
-            : p.calibrated
-              ? t(
-                  'FTP ist deine Schwellenleistung. Zieh auf den Linien oder tippe genaue Werte ein.',
-                  'FTP is your threshold power. Drag along the lanes or type exact values.',
-                )
-              : t(
-                  'Die FTP (Schwellenleistung) ist noch ein Beispielwert. Zieh auf den Linien oder tippe genaue Werte ein.',
-                  'The FTP (threshold power) is still an example. Drag along the lanes or type exact values.',
-                )}
-        </p>
-        <div className="lane-fields">
-          {(['targetMinutes', 'targetKm'] as const).map((key) => (
-            <label key={key}>
-              {fields[key].name} {number(key, fields[key].name, fields[key].limits)} {fields[key].unit}
-            </label>
-          ))}
-          <span>{t('0 heißt ohne Ziel', '0 means no goal')}</span>
-        </div>
+        {!allBands && (
+          <>
+            <p className="lane-note">
+              {active
+                ? t(
+                    'Trainingswerte kannst du nach der Fahrt ändern.',
+                    'You can change training values after the ride.',
+                  )
+                : p.calibrated
+                  ? t(
+                      'FTP ist deine Schwellenleistung. Zieh auf den Linien oder tippe genaue Werte ein.',
+                      'FTP is your threshold power. Drag along the lanes or type exact values.',
+                    )
+                  : t(
+                      'Die FTP (Schwellenleistung) ist noch ein Beispielwert. Zieh auf den Linien oder tippe genaue Werte ein.',
+                      'The FTP (threshold power) is still an example. Drag along the lanes or type exact values.',
+                    )}
+            </p>
+            <div className="lane-fields">
+              {(['targetMinutes', 'targetKm'] as const).map((key) => (
+                <label key={key}>
+                  {fields[key].name} {number(key, fields[key].name, fields[key].limits)}{' '}
+                  {fields[key].unit}
+                </label>
+              ))}
+              <span>{t('0 heißt ohne Ziel', '0 means no goal')}</span>
+            </div>
+          </>
+        )}
         <div
           className="lane-zone"
           role="group"
@@ -410,30 +515,122 @@ export function Settings({
                   : t('Zone 2 anzeigen', 'Show zone 2')}
               </b>
             </span>
-            <span>
-              {t('Puls von', 'Heart rate from')}{' '}
-              {number('min', t('Untergrenze', 'Lower limit'), [1, 255, 1])} {t('bis', 'to')}{' '}
-              {number('max', t('Obergrenze', 'Upper limit'), [1, 255, 1])} bpm
-            </span>
-            {!active && hasLimits && (
-              <button
-                type="button"
-                className="quiet"
-                onClick={() => {
-                  setForm({ ...form, min: '', max: '' })
-                  setPulseError(null)
-                }}
-              >
+            {!allBands && (
+              <span>
+                {t('Puls von', 'Heart rate from')}{' '}
+                {number('min', t('Untergrenze', 'Lower limit'), [1, 255, 1])} {t('bis', 'to')}{' '}
+                {number('max', t('Obergrenze', 'Upper limit'), [1, 255, 1])} bpm
+              </span>
+            )}
+            {!active && !allBands && hasLimits && (
+              <button type="button" className="quiet" onClick={() => fill({ min: '', max: '' })}>
                 {t('Leeren', 'Clear')}
               </button>
             )}
+            {allBands && suggested.length > 0 && !offering && (
+              <button type="button" className="quiet" onClick={() => setOffered(true)}>
+                {t('Vorschlag ansehen', 'See suggestion')}
+              </button>
+            )}
+            {!active && (
+              <button
+                type="button"
+                className="quiet"
+                aria-expanded={allBands}
+                onClick={() => {
+                  setAllZones(!allBands)
+                  setOffered(false)
+                }}
+              >
+                {allBands ? t('Zurück', 'Back') : t('Alle Pulszonen', 'All heart rate zones')}
+              </button>
+            )}
           </div>
+          {allBands && (
+            <div className="pulse-zones">
+              {pulseBandOrder.map((band) => {
+                const [min, max] = pulseKeys(band)
+                return (
+                  <span key={band} className="pulse-zone" role="group" aria-label={'Zone ' + band}>
+                    <b aria-hidden="true">Z{band}</b>
+                    <span className="lane-fields">
+                      {number(min, `Zone ${band}, ` + t('Untergrenze', 'lower limit'), [1, 255, 1])}
+                      <i aria-hidden="true">–</i>
+                      {number(max, `Zone ${band}, ` + t('Obergrenze', 'upper limit'), [1, 255, 1])}
+                    </span>
+                  </span>
+                )
+              })}
+              <span className="pulse-zones-unit">bpm</span>
+            </div>
+          )}
           {pulseError ? (
             <p className="error" id="pulse-error" role="alert">
               {pulseError.text}
             </p>
           ) : (
-            <p>{zoneHint()}</p>
+            !offering && (
+              <p>
+                {zoneHint()}
+                {allBands &&
+                  ' ' +
+                    t(
+                      'Du kannst Zonen leer lassen. Der Schalter gilt beim Fahren für alle.',
+                      'You can leave zones empty. While you ride, the switch applies to all of them.',
+                    )}
+              </p>
+            )
+          )}
+          {offering && (
+            <div
+              ref={reveal}
+              className="pulse-suggestion"
+              role="group"
+              aria-label={t('Vorschlag', 'Suggestion')}
+            >
+              <p className="pulse-ranges" role="status">
+                <strong>{t('Vorschlag', 'Suggestion')}</strong>
+                {suggested.map((band) => zoneRange(band, suggestion[band]!))} bpm
+              </p>
+              <p>
+                {t(
+                  'Nur gerechnet, jede Zone so breit wie deine Zone 2. Prüfe die Werte, bevor du sie nutzt.',
+                  'Only arithmetic, each zone as wide as your zone 2. Check the values before you use them.',
+                )}
+              </p>
+              <span className="lane-fields">
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() => {
+                    fill(
+                      Object.fromEntries(
+                        suggested.flatMap((band) => {
+                          const [min, max] = pulseKeys(band)
+                          const range = suggestion[band]!
+                          return [
+                            [min, String(range.min)],
+                            [max, String(range.max)],
+                          ]
+                        }),
+                      ),
+                    )
+                    setOffered(false)
+                  }}
+                >
+                  {t('In die Felder übernehmen', 'Fill in the fields')}
+                </button>
+                <button type="button" className="quiet" onClick={() => setOffered(false)}>
+                  {t('Verwerfen', 'Dismiss')}
+                </button>
+              </span>
+            </div>
+          )}
+          {active && !demo && p.pulseBands && (
+            <p className="pulse-ranges">
+              <strong>{t('Deine Pulszonen', 'Your heart rate zones')}</strong>
+              {pulseBandOrder.map((band) => own[band] && zoneRange(band, own[band]))} bpm
+            </p>
           )}
         </div>
         {invalid && (
@@ -540,16 +737,10 @@ export function Settings({
             </span>
           )}
         </div>
-        <p className="lane-note">
-          {t(
-            'Beim Fahren erreichst du alles auch über die Tastatur.',
-            'Everything is on the keyboard too while you ride.',
-          )}
-        </p>
         <p>
           {t(
-            'Fahrten und Profil bleiben in diesem Browser auf diesem Gerät. Löschst du die Websitedaten, sind sie weg. Abgeschlossene Fahrten kannst du im Dashboard sichern, Profil und offene Fahrten nicht.',
-            'Rides and profile stay in this browser on this device. If you delete the website data, they are gone. You can back up finished rides in the dashboard, but not your profile or open rides.',
+            'Beim Löschen der Websitedaten gehen Fahrten und Profil verloren. Abgeschlossene Fahrten kannst du im Dashboard sichern.',
+            'Clearing site data deletes your rides and profile. You can back up completed rides in the dashboard.',
           )}
         </p>
         <details>
@@ -586,6 +777,7 @@ export function Settings({
     <dialog
       ref={page}
       className="data-page lane-page preferences"
+      data-keys={tab === 'keys' ? (stackedKeys ? 'stacked' : 'row') : undefined}
       aria-label={t('Einstellungen', 'Settings')}
       data-narrow={narrow || undefined}
       style={{ '--u': u + 'px' } as CSSProperties}

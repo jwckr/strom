@@ -16,7 +16,7 @@ Zwei Dreiergruppen und ein Paar stehen höchstens 11 m vor oder hinter der Linie
 
 [zones.ts](./zones.ts) nennt den freien Streifen für jeden Meter der fünf Runden. Er stammt aus einer Vermessung der kompletten Szenen und hält Abstand zu:
 
-- Fahrbahn aller Runden und Richtungen, Fahrkameras und freier Kamera
+- Fahrbahn aller Runden und Richtungen, [Gegenrädern](../finishLine/README.md), Fahrkameras und freier Kamera
 - Bauten, Bäumen, Fußwegen, Kaikanten, Böschungen und Wasser
 - Wegen und Plätzen aller vorhandenen Figuren
 - Pflanzen über 20 cm, bei Gras über 30 cm
@@ -25,7 +25,9 @@ Auf der Großen Schleife und der Havelrunde unterbrechen Pflanzen fast jeden Str
 
 Die Streifen haben Vorrang. Nur wer dort keinen Platz findet, bekommt einen Einzelplatz, höchstens `close` (1,9 m) neben einer anderen Person der Gruppe. Niemand steht allein.
 
-Brücken und je 30 m davor und dahinter bleiben leer. Neben den Waldlichtungen der Havelrunde gibt es einzelne Plätze auf der Grasinsel am Schmetterlingsplatz. In Golzheim können Zuschauer zwischen Uferpfad und Mauer stehen. Die Fahrspur bleibt auch bei der Rückfahrt frei.
+Brücken und je 30 m davor und dahinter bleiben leer. Neben den Waldlichtungen der Havelrunde gibt es einzelne Plätze auf der Grasinsel am Schmetterlingsplatz. In Golzheim bleibt auf der Rheinrunde und der Löricker Runde der [obere Gehweg an der Mauer](../../golzheim/README.md) frei. Auf der Großen Schleife können Zuschauer zwischen Uferpfad und Mauer stehen. Die Fahrspur bleibt auch bei der Rückfahrt frei.
+
+Auf der Rheinrunde gibt es rechts der beiden Gehwegenden in Golzheim 13 Einzelplätze. Sie liegen bei 7.219 bis 7.226 m und 7.756 bis 7.760 m, jeweils außerhalb der Mastfüße. In der Stichprobe von 7.208 bis vor 7.777 m alle 25 cm erhalten so 73 zuvor leere Ziele Publikum. Für den Blick zurück beginnt links die höhere Tafel bereits bei 7.210 m. Diesen geprüften Übergang beim Neuberechnen der Masttabelle beibehalten und anschließend die Einzelplätze erneuern. [coverage.test.ts](./coverage.test.ts) prüft beide Enden auf beiden Geländen.
 
 Die beiden [Wiesenumrisse und Hindernisse](./openGround.fixture.ts) fließen nur in die Vermessung der Einzelplätze ein. Die Grasinsel reicht bis hinter den Gehweg. Hier sucht der Generator bis 7,2 m seitlich und bleibt innerhalb des 8 m breiten Messbereichs je Seite. Bei einem ganzen Umlauf ab Meter null passen auf der Großen Schleife acht, in Berlin drei Personen ans Ziel. Der Vergleich über zwölf Runden schließt das Ersatzgelände ein.
 
@@ -35,13 +37,13 @@ Grundlage der Ausschnitte sind die Daten der [OpenStreetMap-Mitwirkenden](https:
 
 | Strecke                | alle acht | drei bis sieben | niemand |
 | ---------------------- | --------- | --------------- | ------- |
-| Rheinrunde             | 19 %      | 25 %            | 56 %    |
-| Löricker Runde         | 15 %      | 25 %            | 60 %    |
-| Große Schleife         | 23 %      | 23 %            | 54 %    |
-| Havelrunde             | 27 %      | 29 %            | 44 %    |
-| Haxterberg und Almetal | 68,0 %    | 19,3 %          | 12,7 %  |
+| Rheinrunde             | 18,5 %    | 25,0 %          | 56,5 %  |
+| Löricker Runde         | 14,2 %    | 25,4 %          | 60,3 %  |
+| Große Schleife         | 23,2 %    | 22,7 %          | 54,0 %  |
+| Havelrunde             | 27,0 %    | 28,7 %          | 44,2 %  |
+| Haxterberg und Almetal | 67,9 %    | 19,3 %          | 12,8 %  |
 
-Stichprobe der Zielpositionen im Spiel. Der Gewinn durch die Einzelplätze, gemessen alle 17 m:
+Die [Stichprobe](./crowd.test.ts) beginnt bei 3 m und prüft alle 37 m mit dem vollständigen Datenpaket. Die nächste Tabelle zeigt den Gewinn durch die Einzelplätze alle 17 m.
 
 | Ziele mit mindestens drei Personen | nur Streifen | mit Einzelplätzen |
 | ---------------------------------- | ------------ | ----------------- |
@@ -52,12 +54,12 @@ Stichprobe der Zielpositionen im Spiel. Der Gewinn durch die Einzelplätze, geme
 
 An diesen Stellen finden größere Gruppen Platz. Die Zahlen sind Meter ab dem Rundenstart. Für die Große Schleife und die Havelrunde sind die längsten Abschnitte aufgeführt, geprüft alle 2 m.
 
-| Strecke        | Zielposition                                              |
-| -------------- | --------------------------------------------------------- |
-| Rheinrunde     | 498–576, 930–1028, 7314–7380, 8554–8694, 8986–9126        |
-| Löricker Runde | 498–576, 930–1028, 4154–4238, 11632–11758, 13080–13202    |
-| Große Schleife | 218–348, 2970–3156, 20956–21070, 32276–32400, 32750–32930 |
-| Havelrunde     | 1260–1386, 1620–1806, 3578–3796, 4952–5146, 5592–5730     |
+| Strecke        | Zielposition                                                  |
+| -------------- | ------------------------------------------------------------- |
+| Rheinrunde     | 498–576, 930–1028, 1332–1392, 8554–8694, 8986–9126            |
+| Löricker Runde | 498–576, 930–1028, 4154–4236, 11014–11102, 13080–13202        |
+| Große Schleife | 2970–3156, 20956–21070, 28980–29088, 32276–32400, 32746–32930 |
+| Havelrunde     | 1260–1386, 1620–1806, 3578–3796, 4952–5146, 5592–5730         |
 
 ## Kosten
 

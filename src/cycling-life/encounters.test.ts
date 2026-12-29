@@ -34,7 +34,7 @@ describe('camera clearance for passing bicycles', () => {
       expect(release).toBeGreaterThan(0)
       expect(release).toBeLessThan(1)
       expect(life.root.visible).toBe(false)
-      expect(frame(11)).toBe(0)
+      expect(frame(11.5)).toBe(0)
     } finally {
       life.dispose()
     }
@@ -71,7 +71,9 @@ describe('camera clearance for passing bicycles', () => {
     expect(horizontal(p, passing.eye)).toBeCloseTo(horizontal(p, regular.eye), 1)
     expect(horizontal(passing.eye, regular.eye)).toBeGreaterThan(2)
     expect(passing.fov).toBe(regular.fov)
-    expect(passing.target).toEqual(regular.target)
+    expect(passing.target.y).toBe(regular.target.y)
+    expect(horizontal(p, passing.target)).toBeCloseTo(horizontal(p, regular.target), 2)
+    expect(horizontal(passing.target, regular.target)).toBeGreaterThan(0.3)
     expect(rideCamera(course, s, 'side', true, p, 1)).toEqual(regular)
     for (const view of ['chase', 'wide', 'cockpit'] as const) {
       expect(rideCamera(course, s, view, false, p, 1)).toEqual(rideCamera(course, s, view, false, p))

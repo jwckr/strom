@@ -2,12 +2,14 @@ import type { Workout } from './session'
 
 /** One monotonic simulation clock, independent from the graphics engine. */
 export function run(ride: Workout) {
+  // The rider still looks at the screen for the next pedal stroke during an automatic pause.
+  const attended = () => ride.running || ride.autoPaused
   let animation: number | undefined,
     lock: WakeLockSentinel | undefined,
     acquiring = false,
     closed = false
   async function checkLock() {
-    const needed = () => !closed && ride.running && !document.hidden
+    const needed = () => !closed && attended() && !document.hidden
     if (!needed()) {
       if (lock) void lock.release().catch(() => {})
       lock = undefined
@@ -34,10 +36,14 @@ export function run(ride: Workout) {
     }
   }
   let running = ride.running
+  let watching = attended()
   const unsubscribe = ride.subscribe(() => {
     if (ride.running !== running) {
       running = ride.running
       schedule()
+    }
+    if (attended() !== watching) {
+      watching = attended()
       void checkLock()
     }
   })
@@ -76,7 +82,7 @@ export function run(ride: Workout) {
     // Expire silent devices, retry outstanding writes and account for hidden time.
     if (!running || document.hidden) ride.tick()
     // Also covers a refused or withdrawn lock and a resume while one was being released.
-    if (running && !document.hidden) void checkLock()
+    if (watching && !document.hidden) void checkLock()
   }, 400)
   window.addEventListener('pagehide', checkpoint)
   document.addEventListener('visibilitychange', visibility)

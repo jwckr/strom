@@ -8,16 +8,17 @@ import { lean, torso } from './kit'
 import { arm, leg } from './limbs'
 import { besideBottle, followRoad, haltStages, shownCadence, turnCrank } from './halt'
 import { drinking, drinkPosture, drinkProgress, swallow } from './drink'
+import { FRAME_S } from './timing'
 
 export { DRINK_DURATION_S } from './timing'
 export { LiveHalt, groundedAt, nextGrounded, trailAt, turnCrank, type HaltInput } from './halt'
 
 // Astride the top tube, clear of the saddle nose, in metres above the road.
-const astride = v(-.057,.952,-.047)
+const astride = v(-.048,.946,-.036)
 const tilt = .055
 const upright = -.46
-// On the saddle nose with a bottle in the hand, bike leaned until the toes reach the road.
-const perched = v(-.03,-.018,-.02)
+// Stay centred on the saddle to clear the top tube. Lean until the toes reach the road.
+const perchDrop = .026
 const perchTilt = .18
 
 export interface RiderStyle {
@@ -50,12 +51,20 @@ export function createRider(style: RiderStyle) {
   }
 }
 
+type Artwork = Uint8Array<ArrayBuffer>
+/** Somebody else draws the jersey print meanwhile. The rider asks for it when the torso is next. */
+export type PrintSource = {
+  waiting(style: RiderStyle): boolean
+  take(style: RiderStyle): Artwork | undefined
+}
+
 /** Late arrivals build one part per turn. The partial rig owns its materials
  * (including any reference to the shared jersey atlas) from the first mesh. */
-export function startRider(style: RiderStyle, print?: Uint8Array<ArrayBuffer>) {
+export function startRider(style: RiderStyle, print?: Artwork | PrintSource) {
   const root = new Group()
   const parts = assemble(root, style, print)
   return {
+    root,
     step() {
       const part = parts.next()
       if (part.done) return part.value
@@ -64,15 +73,19 @@ export function startRider(style: RiderStyle, print?: Uint8Array<ArrayBuffer>) {
   }
 }
 
-function* assemble(root: Group, style: RiderStyle, print?: Uint8Array<ArrayBuffer>) {
+function* assemble(root: Group, style: RiderStyle, print?: Artwork | PrintSource) {
   const rig = new Group()
   root.name = 'Rider'
   root.add(rig)
   const surfaces = finishes()
   yield
-  const { spin, bottle } = yield* bicycle(rig,style,surfaces)
+  const { spin, bottle, bars } = yield* bicycle(rig,style,surfaces)
   yield
   const hips = new Group()
+  if (print && 'take' in print) {
+    while (print.waiting(style)) yield
+    print = print.take(style)
+  }
   const { upper, armhole, material, shirt } = torso(rig,style,false,print)
   yield
   const { helmet, moveBraid } = yield* head(rig,style,surfaces)
@@ -110,7 +123,7 @@ function* assemble(root: Group, style: RiderStyle, print?: Uint8Array<ArrayBuffe
       // Lean the bike to the planted foot, then keep the body over it.
       rig.rotation.z += (tilt-rock)*lower
       rig.rotation.z += (perchTilt-rig.rotation.z)*perch
-      hips.position.addScaledVector(perched,perch)
+      hips.position.y -= perchDrop*perch
       standing.copy(astride).applyAxisAngle(Z,-rig.rotation.z)
       standing.x += .004*Math.sin(.63*time)
       hips.position.x += (standing.x-hips.position.x)*forward
@@ -140,26 +153,33 @@ function* assemble(root: Group, style: RiderStyle, print?: Uint8Array<ArrayBuffe
   yield
   const right = arm(rig,1,style,upper,armhole,material,surfaces)
 
-  const drink = drinking(bottle, helmet, right)
+  const drink = drinking(bottle, helmet, right, bars)
 
   function display(time: number, rotation: number, phase: number, speedMps: number,
-    cadenceRpm: number, effort: number, drinkPhase: number, curvature: number, bank: number, grounded: number, behind: number) {
+    cadenceRpm: number, effort: number, drinkPhase: number, curvature: number, bank: number, grounded: number, behind: number, step: number) {
     const bend = curvature * smooth(speedMps / 2)
-    spin(rotation, phase, bend)
+    spin(rotation, phase, bend, step)
     const t = drinkProgress(drinkPhase), sip = swallow(drinkPhase)
     const halt = haltStages(grounded,besideBottle(t))
     pose(shownCadence(cadenceRpm,speedMps,grounded),Math.max(0,Math.min(1,effort)),phase,time,t,sip,bend,bank,halt)
+    left.hand.hold(bars)
     drink(t,sip)
     for (const move of legs) move(phase,halt,rig.rotation.z,behind)
     left.move()
     right.move(smooth(t/.115))
   }
+  /** The next step of the crank, also as the foot hooks it back at rest. */
+  const nextStep = (phase: number, cadenceRpm: number, speedMps: number, grounded: number) =>
+    turnCrank(phase,FRAME_S,cadenceRpm,speedMps,grounded)-phase
   // The animation's live clock stays intact while the rider scrubs through
   // a paused ride. Wheel and crank phases can be sought independently.
   let phase = 0, rotation = 0, time = 0
   const was = {grounded: 0, speedMps: 0}, trail = {behind: 0, drift: 0}
+  /** `still` shows sharp chain links. A ride says false, as a frame can also take no
+   * time while it moves. Its cadence falls to 0 in a pause. */
   function update(dtSeconds: number, speedMps: number, cadenceRpm: number, effort: number,
-    drinkPhase = 0, curvature = 0, bank = root.rotation.z, grounded = 0, metres?: number) {
+    drinkPhase = 0, curvature = 0, bank = root.rotation.z, grounded = 0, metres?: number,
+    still = !(dtSeconds > 0)) {
     const dt = Math.max(0,dtSeconds)
     const rolled = metres ?? dt*speedMps
     time += dt
@@ -177,20 +197,23 @@ function* assemble(root: Group, style: RiderStyle, print?: Uint8Array<ArrayBuffe
     }
     was.speedMps = speedMps
     rotation = (rotation+rolled/tireRadius)%tau
-    display(time,rotation,phase,speedMps,cadenceRpm,effort,drinkPhase,curvature,bank,grounded,trail.behind)
+    display(time,rotation,phase,speedMps,cadenceRpm,effort,drinkPhase,curvature,bank,grounded,trail.behind,
+      still ? 0 : nextStep(phase,cadenceRpm,speedMps,grounded))
   }
+  /** `step` is the way of the crank per 60 Hz frame on screen, 0 in a still picture. */
   function seek(at: {seconds: number; along: number; phase: number}, speedMps: number,
-    cadenceRpm: number, effort: number, curvature: number, bank: number, drinkPhase = 0, grounded = 0, behind = 0) {
-    display(at.seconds,(at.along/tireRadius)%tau,at.phase,speedMps,cadenceRpm,effort,drinkPhase,curvature,bank,grounded,behind)
+    cadenceRpm: number, effort: number, curvature: number, bank: number, drinkPhase = 0, grounded = 0, behind = 0,
+    step = nextStep(at.phase,cadenceRpm,speedMps,grounded)) {
+    display(at.seconds,(at.along/tireRadius)%tau,at.phase,speedMps,cadenceRpm,effort,drinkPhase,curvature,bank,grounded,behind,step)
   }
   return { root, update, seek, dispose: () => release(root) }
 }
 
 /** A floating jersey in metres, centred on the origin. View the back from +Z. */
-export function createJerseyPreview(style: RiderStyle) {
+export function createJerseyPreview(style: RiderStyle, print?: Artwork) {
   const root = new Group()
   root.name = 'Jersey preview'
-  const { upper } = torso(root, style, true)
+  const { upper } = torso(root, style, true, print)
   const center = new Box3().setFromObject(upper).getCenter(v())
   upper.position.copy(center).negate()
   root.updateMatrixWorld()

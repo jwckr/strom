@@ -76,10 +76,15 @@ describe('turning the trainer by hand', () => {
   ])(
     'does not race the pedals at %i W in a second ending at rest on a grade of %i percent',
     async (powerW, grade) => {
-      const { ride, journal, connect, go } = rig(grade)
-      const reading = { powerW, speedKmh: 45 }
-      connect(reading)
-      go(16, (at) => (at % 1 < 0.25 ? reading : { powerW: 0, speedKmh: 45 }))
+      const { ride, journal, connect } = rig(grade)
+      connect({ powerW, speedKmh: 45 })
+      // An older recording includes the rest of the second after a complete stop.
+      // Keep testing that format alongside the new live clock below.
+      const { engine } = ride.session!
+      for (let second = 0; second < 16; second++) {
+        engine.advance(0.26, { powerW, trainerSpeedKmh: 45 })
+        engine.advance(0.74, { powerW: 0, trainerSpeedKmh: 45 })
+      }
       const saved = (await ride.finish())!
       const { playback } = review(await journal.load(saved.entry.id), defaults)
       let stops = 0
@@ -93,6 +98,37 @@ describe('turning the trainer by hand', () => {
         expect(row.cadenceRpm).toBeUndefined()
       }
       expect(stops).toBeGreaterThan(5)
+    },
+  )
+
+  it.each([
+    [1, 1],
+    [5, 3],
+    [12, 6],
+  ])(
+    'records every short push at %i W on a grade of %i percent even across automatic rests',
+    async (powerW, grade) => {
+      const { ride, connect, go } = rig(grade)
+      const reading = { powerW, speedKmh: 45 }
+      connect(reading)
+      const frames = go(16, (at) => (at % 1 < 0.25 ? reading : { powerW: 0, speedKmh: 45 }))
+      const stops = frames.filter((motion, i) => !motion.moving && frames[i - 1]?.moving)
+      expect(stops).toHaveLength(16)
+      const saved = (await ride.finish())!
+      expect(saved.entry.pauses).toHaveLength(15)
+      const last = saved.entry.state.frame
+      expect(last.seconds).toBeLessThan(16)
+      expect(last.workKj).toBeCloseTo((16 * 0.26 * powerW) / 1000, 9)
+      expect(last.speedMps).toBe(0)
+      for (const motion of frames)
+        expect(motion.cadenceRpm).toBeLessThanOrEqual(possible(motion.speedMps) + 1e-9)
+      const { playback } = review(saved, defaults)
+      for (const row of saved.samples) {
+        expect(row.cadenceRpm).toBeUndefined()
+        playback.seek(row.seconds)
+        const { motion } = playback.point()
+        expect(motion.cadenceRpm).toBeLessThan(12)
+      }
     },
   )
 

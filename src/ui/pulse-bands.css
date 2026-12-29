@@ -1,0 +1,79 @@
+/* Personal heart rate zones: five small columns in the settings, a quiet mark in the cockpit. */
+.pulse-zones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: calc(var(--u) * 12) calc(var(--u) * 28);
+}
+.pulse-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.pulse-zone > b {
+  font: italic 800 max(16px, calc(var(--u) * 24)) / 1 'Strom Race';
+  color: #fff;
+}
+.preferences.lane-page .pulse-zone .lane-fields {
+  gap: 0.25em;
+  flex-wrap: nowrap;
+}
+.preferences.lane-page .pulse-zone .lane-fields input[type='number'] {
+  width: 1.8em;
+  font-size: max(18px, calc(var(--u) * 27));
+}
+.pulse-zone i {
+  font-style: normal;
+  color: var(--soft);
+}
+.pulse-zones-unit {
+  padding-bottom: 0.35em;
+  margin-left: calc(var(--u) * -14);
+  color: var(--soft);
+}
+.lane-zone:has(> .pulse-zones) > .lane-fields {
+  align-items: center;
+}
+/* In small windows the zones reach across the rider. */
+@media (max-width: 1100px) {
+  .app .preferences.lane-page[open]:has(.pulse-zones) > .lane-veil {
+    background: linear-gradient(90deg, #0b100f 11.5%, #0b100fd9 45%);
+  }
+}
+.pulse-suggestion {
+  padding-bottom: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 4);
+}
+.pulse-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.1em;
+  font-variant-numeric: tabular-nums;
+}
+.pulse-ranges strong {
+  font-weight: 620;
+  color: #fff;
+}
+.pulse-ranges > span {
+  white-space: nowrap;
+}
+.pulse-ranges b {
+  font: italic 800 1.1em / 1 'Strom Race';
+  color: #fff;
+}
+/* The measured zone belongs to the pulse. A goal has its own cell and is always written out. */
+.ride-sensors .pulse-band {
+  align-self: center;
+  margin-left: 0.55em;
+  padding-left: 0.55em;
+  border-left: 1px solid #ffffff52;
+  font: italic 800 1.25em / 1 'Strom Race';
+  color: #fff;
+}
+/* The strip keeps its width when the pulse leaves a zone. */
+.ride-sensors > .pulse[data-zoned] {
+  min-width: calc(var(--cell) + 3.5em);
+}

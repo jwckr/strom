@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { dataBands, strip } from './dataLanes'
+import { dataBands, leaning, strip } from './dataLanes'
 import { refit } from './lanePage'
 import { measure } from './lanes'
 import { reportLayout, reportSize } from './reportLayout'
@@ -28,6 +28,8 @@ const wide = [
   [1600, 900],
   [1920, 1080],
   [1024, 768],
+  [1024, 600],
+  [1180, 820],
   [1366, 600],
 ] as const
 const upright = [
@@ -58,6 +60,19 @@ function text(width: number, height: number, big: number, lane: number) {
 }
 
 describe('ride report', () => {
+  it.each(wide)(
+    'keeps the top tick clear of the legend and the right edge at %i × %i',
+    (width, height) => {
+      const size = reportSize(measure(width, height))
+      for (const big of [0, 1, 2]) {
+        const { rows, legendTop } = reportLayout(size, big)
+        const y = rows.bases[big] - rows.heights[big]
+        const room = 10 + 34 * Math.max(size.u, 0.86)
+        expect(leaning(rows, rows.to, y) + room).toBeLessThanOrEqual(width + 0.01)
+        expect(y - legendTop).toBeGreaterThanOrEqual(42)
+      }
+    },
+  )
   it.each(cases)('keeps the lanes out of the values at %i × %i with lane %i', (width, height, big) => {
     for (const lane of [0, 1, 2]) {
       const { size, layout, top, bottom } = text(width, height, big, lane)

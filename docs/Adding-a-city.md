@@ -193,7 +193,7 @@ COURSES=yourcity npm run test:rides
 - The film on the start page shows a map with the name of each place. If you add scenes from your city, update the film, [`tools/welcome/shots.mjs`](../tools/welcome/shots.mjs) and [`src/ui/welcomeFilm.ts`](../src/ui/welcomeFilm.ts) together. Otherwise the map names the wrong place. The renderer of that film is not in the repository, so tell us which scenes you would like and we will render them.
 - [`tools/rides/gpu_job.py`](../tools/rides/gpu_job.py) is for a Linux machine with an NVIDIA card. On a Mac, call the render tools directly.
 
-**Large files stay out of Git.** Bake them into `public/<city>/`, add that folder to `.gitignore` and note the size and SHA-256 in your README. Do not add them to `scripts/assets.sha256` yourself. `npm run assets:sync` would then fail for everyone until they are part of a published package. Link the files in your pull request instead.
+**Large files stay out of Git.** Bake them into `public/<city>/`, add that folder to `.gitignore` and note the size and SHA-256 in your README. Link the files and their checksums in your pull request. Maintainers update the development index after testing. The [published index](../scripts/assets-release.sha256) must always match the archive in [assets.json](../scripts/assets.json).
 
 **Pull request.** Send one step at a time, starting with the course. Each release replaces the contents of the public repository with a snapshot from our working copy, so accepted changes are carried over there by hand.
 

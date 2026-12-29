@@ -96,10 +96,12 @@ it('reads back a stored ride of two and a half hours with dropouts, breaks and a
 
   const breaks: { at: number; start: number; end: number }[] = []
   const blocks: { from: number; to: number; pulse: boolean; crank: boolean; coast: boolean }[] = []
-  for (let block = 0; block < 12; block++) {
+  // Twelve full riding blocks plus one prolonged coast to a standstill.
+  for (let block = 0; block < 13; block++) {
     const pulse = block % 4 !== 1
     const crank = block % 3 === 0
     const coast = block === 6
+    const began = Date.now()
     const from = ride.frame.seconds
     const end = time.ticks + 7_500_000 + Math.round(10_000 * random())
     let packet = time.ticks
@@ -118,10 +120,18 @@ it('reads back a stored ride of two and a half hours with dropouts, breaks and a
       ride.tick()
     }
     blocks.push({ from, to: ride.frame.seconds, pulse, crank, coast })
-    if (block === 11) break
+    expect(ride.autoPaused).toBe(coast)
+    if (block === 12) break
+    // A manual pause while stopped continues the existing break. Its first
+    // millisecond belongs to the stop, not the much later click.
+    let start = Date.now()
+    if (coast) {
+      expect(ride.frame.speedMps).toBe(0)
+      start = began + Math.round(1000 * (ride.frame.seconds - from))
+      expect(Date.now() - start).toBeGreaterThan(600_000)
+    }
     ride.pause()
     await ride.checkpoint()
-    const start = Date.now()
     if (block === 5) {
       const [open] = await journal.list()
       ride = attach()
@@ -147,7 +157,7 @@ it('reads back a stored ride of two and a half hours with dropouts, breaks and a
   expect(Number(value(tracks.at(-1)!.at(-1)!, 'DistanceMeters'))).toBe(frame.distanceM)
   expect(Number(value(xml, 'TotalTimeSeconds'))).toBe(frame.seconds)
 
-  // Wall-clock time after eleven breaks, including the one across the restart.
+  // Wall-clock time after twelve breaks, including the one across the restart.
   expect(Math.abs(Date.parse(samples.at(-1)!.timestamp_utc) - finished)).toBeLessThanOrEqual(1)
   const pauses = rows.filter((row) => row.event === 'pause')
   expect(pauses).toHaveLength(breaks.length)
@@ -165,7 +175,8 @@ it('reads back a stored ride of two and a half hours with dropouts, breaks and a
   expect(points).toHaveLength(samples.length)
   for (const { from, to, pulse, crank, coast } of blocks) {
     const settled = samples.filter((row) => Number(row.active_s) > from + 9 && Number(row.active_s) < to)
-    expect(settled.length).toBeGreaterThan(700)
+    expect(settled.length).toBeGreaterThan(coast ? 0 : 700)
+    expect(settled).toHaveLength(Math.ceil(to) - Math.floor(from + 9) - 1)
     expect(settled.every((row) => (row.heart_rate_bpm !== '') === pulse)).toBe(true)
     const expected = crank ? (coast ? '0' : '85.5') : ''
     expect(settled.every((row) => row.cadence_rpm === expected)).toBe(true)

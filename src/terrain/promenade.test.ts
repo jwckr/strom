@@ -15,6 +15,7 @@ import { blendWidth, north, rhine } from './grid'
 import { createTerrain } from './index'
 import { buildMesh } from './mesh'
 import { cutting } from './promenade'
+import { cutTerrace, onTerrace } from '../golzheim/terrace'
 import { cutWall } from './wall'
 
 // The real loading path of the app. Only the shader needs a browser.
@@ -231,7 +232,9 @@ for (const id of ['city', 'north'] as const) {
       const { heights } = decodeField(gunzipSync(await readFile(file)), grid)
       // Compare both fields with the same independent cut at the Rheinwerft.
       if ('lowerQuay' in course.geography) cutWall(heights, grid, course.geography.lowerQuay)
-      const raw = groundSampler(heights, grid)
+      // Likewise at the flood wall in the Rheinpark, tested in src/golzheim.
+      cutTerrace(heights, grid, course.geography.route)
+      const raw = onTerrace(groundSampler(heights, grid), course.geography.route)
       let lowered = 0
       for (let s = 900; s <= 1100; s += 0.5) {
         const p = course.at(s, 4.4)

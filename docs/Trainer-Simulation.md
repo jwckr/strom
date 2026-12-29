@@ -1,6 +1,6 @@
 # Steigung auf der Rolle spüren: Machbarkeit
 
-Stand 27.12.2026. Entscheidungsvorlage, keine Implementierung. Für diese Prüfung wurde kein Gerät verbunden.
+Stand 29.12.2026. Entscheidungsvorlage mit virtuellem Prüfstand. Für diese Prüfung wurde kein Gerät verbunden.
 
 ## Empfehlung
 
@@ -11,13 +11,13 @@ Stand 27.12.2026. Entscheidungsvorlage, keine Implementierung. Für diese Prüfu
 
 | Ergebnis                                | Folge                                                                                           |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| „Steigung steuerbar“ und Modell bekannt | Simulierte Tests nach dem Plan unten freigeben                                                  |
+| „Steigung steuerbar“ und Modell bekannt | Modell und Firmware abgleichen. Eine getrennte Prüfung im Stand planen                           |
 | Steigung laut Gerät nicht steuerbar     | Vorhaben stoppen, kein Ersatz über ERG oder Widerstandsstufen                                   |
 | Unbekannt                               | Bei CPS und Mac-Suche fehlt die Abfrage. Bei FTMS kann das Gerät eine Antwort schuldig bleiben. |
 
 ## Istzustand
 
-- Strom abonniert Messwerte und liest auf Wunsch `0x2ACC`. Den Control Point `0x2AD9` spricht nur die [Zielwatt-Ebene](../src/sensors/Zielwatt.md) an, nach ausdrücklicher Aktivierung der Wattregelung während der Fahrt. Für die Steigung gibt es keinen Befehl. `setGrade` und `releaseControl` sind in [index.ts](../src/sensors/index.ts) nur als optionale Typen deklariert und unbelegt.
+- Strom abonniert Messwerte und liest auf Wunsch `0x2ACC`. Den Control Point `0x2AD9` spricht nur die [Zielwatt-Ebene](../src/sensors/Zielwatt.md) an, nach ausdrücklicher Aktivierung der Wattregelung während der Fahrt. Für die Steigung gibt es keinen Befehl. Nur die [Rückgabe](../src/sensors/Zielwatt.md#rückgabe) sendet einmal `0x11` mit lauter Nullen, um ein Zielwatt abzulösen. `setGrade` und `releaseControl` sind in [index.ts](../src/sensors/index.ts) nur als optionale Typen deklariert und unbelegt.
 - [features.ts](../src/sensors/features.ts) wertet vier Bits aus: Kadenz, Leistung, Zielleistung und Fahrradsimulation. Die Abfrage ist bisher [nur mit simulierten Geräten geprüft](../src/sensors/README.md). Die Mac-Suche bietet sie nicht an.
 - Die [Fahrphysik](../src/ride/README.md) berechnet das virtuelle Tempo aus gemessener Leistung und Streckensteigung. Der Widerstand der Rolle ändert sich dadurch nicht.
 - Beobachtet wurde `0x2AD2` mit Flags `0x0040`. Laut FTMS §4.9 stehen sie für Momentantempo und Momentanleistung. Die zehn Zusatzbytes sind nicht deklariert, ihre Bedeutung ist offen. **Aus diesem Paket folgt nichts über Steuerbarkeit oder Modell.**
@@ -85,7 +85,11 @@ Zur Einordnung, meterweise aus unseren Strecken berechnet: Rheinrunde und Löric
 
 **A. Lesen.** Der Schritt aus der Empfehlung. Nur falls das Modell offen bleibt, separat eine Diagnose freigeben, die `0x2ACC` roh, vorhandene Bereiche, Modellnummer und Firmware liest.
 
-**B. Rein simuliert, ohne Bluetooth.** Eigener Auftrag. Eine reine Funktion bildet aus Steigung und Grenzen den Sollwert, ein nachgebauter Control Point prüft den Ablauf. Abnahme:
+**B. Rein simuliert, ohne Bluetooth.** Die [virtuelle Rollenprobe](../src/freeride/README.md#virtuelle-rollenprobe)
+prüft Gänge, Last und Fahrphysik auf allen fünf Runden. Sie setzt eine Modellerlaubnis voraus.
+Das Verhalten des echten Geräts bei Gefälle, Pause und Trennung bleibt offen.
+
+Eine reine Funktion bildet aus Steigung und Grenzen den Sollwert, ein nachgebauter Control Point prüft den Ablauf. Abnahme:
 
 - Bytes für 0, +6,00 und −4,60 %, Begrenzung, NaN und unendliche Werte
 - Reihenfolge: Indications aktiv, `Request Control`, Erfolg, erst dann `0x11`. Immer nur ein offener Befehl
@@ -93,13 +97,36 @@ Zur Einordnung, meterweise aus unseren Strecken berechnet: Rheinrunde und Löric
 - Pause, Fahrtende, Streckenwechsel, Rückblick, Probefahrt, alte Messwerte und Freilauf senden keine neue Steigung
 - Ohne Opt-in null Schreibzugriffe. Welttempo, Distanz und Export sind bei gleicher Leistung mit und ohne Steuerung identisch
 
+**Befund zum Wiederantritt.** Bei 0 W oder 0 U/min gibt es keine neue Anforderung.
+Die letzte Last kann bleiben, eine offene Erhöhung noch eintreffen. Bei erneutem
+Tritt hat die Null im nächsten freien Sendetakt Vorrang. Im [Gegenbeispiel](../tools/freeride/roller.test.ts)
+folgen 3 und 0 % im Abstand von einer Sekunde. Bei der Nullbestätigung liegen
+noch 2,608 % an der Modellbremse an. Eine Sekunde später sind es bei 0,8 s
+Zeitkonstante noch 0,747 %. Erst jetzt darf mit neuer Messung wieder 1 % angefordert
+werden. Bei [langsameren Modellbremsen](../src/freeride/README.md#wiederantritt-am-haxterberg)
+bleibt mehr Restlast. Bei Abbruch oder Trennung wird keine Null unterstellt oder
+nachgesendet. Auch eine Zeitüberschreitung kann eine bereits angenommene,
+unbestätigte Änderung am Gerät nicht ausschließen.
+
 **C. Echter Opt-in.** Erst nach A, B und ausdrücklicher Freigabe:
 
 - Standard aus. Zustimmung pro Verbindung, nie aus einer früheren Fahrt übernommen
 - Nur bei Bit 13, vorhandenem Control Point und bestätigtem Modell
-- Vorschlag für den Ersttest, nicht aus einer Norm: 0 bis 3 %, höchstens 1 Prozentpunkt pro Sekunde, höchstens ein Befehl pro Sekunde, kein Gefälle, kein ERG
+- Versuchsgrenzen im Modell sind 0 bis 3 %, mindestens 1 s zwischen Steigungsanfragen und höchstens 1 Prozentpunkt pro Sekunde innerhalb der aktiven Rampe. Die direkte Entlastung auf null beim Wiederantritt ist von der Schrittgröße ausgenommen. Keine Zusage für Bremskraft oder Abbruch, kein Gefälle, kein ERG
 - Sichtbarer Ausschalter. Verhalten bei `Reset`, Trennung und gezogenem Netzstecker im Stand prüfen, bevor jemand damit fährt
 - Anzeige „angefordert“ und „von der Rolle bestätigt“, nie „gespürte Steigung“
+
+**Entscheidung vor einer Fahrt.** Der [zweite Modellversuch](../src/freeride/README.md#vergleich-bei-festem-verlauf)
+trennt Messung, Eingang, Anfrage, Antwort und angenommene Wirkung. Schon eine
+verspätete Nullmeldung kann den Freilauf verdecken. Eine gehaltene Steigung im
+Modell und ein zuvor festgehaltenes Wattziel sind verschiedene Fälle.
+Am Gerät fehlt weiterhin eine unabhängige Prüfung der Last bei
+gleicher physischer Übersetzung und Drehzahl, einschließlich Grundlast bei 0 %,
+verzögerter und ausbleibender Antwort, Freilauf und Wiederantritt. Messzeit und
+Empfangszeit müssen unterscheidbar sein. Auch der Rückweg aus einer offenen
+Anforderung und das Verhalten bei Abbruch müssen für das konkrete Modell geklärt
+sein. Solange das offen ist, bleibt der nächste Schritt der Lesetest. Weder
+Codeprüfungen noch die 13 rechnerisch getrennten Gänge belegen Fahrkomfort.
 
 ## Quellenlage
 

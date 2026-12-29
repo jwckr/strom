@@ -3,6 +3,7 @@ import { bankAngle, bendAt } from './cornering'
 import { carriageway } from './finishLine/profile'
 import { clamp, mix, wrap, type Section, type XYZ } from './path'
 import { photoRoom } from './photoCamera'
+import { riderView } from './riderView'
 
 /** Where to draw a virtual training partner. The player's own bike always stays on the riding line. */
 export type PartnerLane = {
@@ -12,9 +13,10 @@ export type PartnerLane = {
   opacity: number
 }
 
-/** Reach of the rider model from its riding line in metres, measured on posed vertices in partnerLane.test.ts.
- * The right hand holds the bottle. Leaning is added per bend. */
-export const figure = { left: 0.3, right: 0.48, half: 0.85, height: 1.7 } as const
+/** Space between the two lines, measured on posed vertices in partnerLane.test.ts.
+ * On the left of the partner allow for the foot going down. On the right of
+ * the player allow for the elbow reaching for the bottle. Add lean per bend. */
+export const figure = { left: 0.36, right: 0.51, half: 0.85, height: 1.75 } as const
 
 /** Free air between the two figures, beyond their widest poses. */
 export const BODY_GAP = 0.12
@@ -104,7 +106,9 @@ const DIKE_END = { near: 20, far: 60 } as const
 
 /** Distance between the partner's line and the view of the player. `clear` is the closest two may ride
  * abreast. Ahead of and behind the wheels the same fade is `stretch` times as long. */
-export const VIEW = { hidden: 0.66, clear: 0.9, stretch: 5.5 } as const
+export const VIEW = { hidden: 0.66, clear: 0.94, stretch: 5.5 } as const
+
+const partnerClearance = { ...figure, ...VIEW }
 
 const ease = (t: number) => {
   const x = clamp(t, 0, 1)
@@ -256,30 +260,5 @@ export function partnerLane(
  * player, `partner` the section at the partner's station and `right` the result of `partnerLane`.
  */
 export function partnerView(eye: XYZ, own: XYZ, partner: Section, right: number) {
-  // Seen from the partner: across its line, and along it beyond the wheels, both in metres.
-  const place = (p: XYZ) => {
-    const x = p.x - partner.x,
-      z = p.z - partner.z
-    return { across: z * partner.dx - x * partner.dz - right, along: x * partner.dx + z * partner.dz }
-  }
-  const a = place(eye),
-    b = place(own)
-  // Bridges and their ramps cross other parts of the lap.
-  const above = Math.min(eye.y, own.y) - partner.y - figure.height
-  const below = partner.y - Math.max(eye.y, own.y + figure.height)
-  const height = Math.max(0, above, below)
-  const distance = (t: number) => {
-    const along = Math.max(0, Math.abs(mix(a.along, b.along, t)) - figure.half) / VIEW.stretch
-    return Math.hypot(mix(a.across, b.across, t), along, height)
-  }
-  // The distance to a convex shape has a single minimum along the line of sight.
-  let from = 0,
-    to = 1
-  for (let i = 0; i < 18; i++) {
-    const third = (to - from) / 3
-    if (distance(from + third) < distance(to - third)) to -= third
-    else from += third
-  }
-  const nearest = Math.min(distance(0), distance(1), distance((from + to) / 2))
-  return ease((nearest - VIEW.hidden) / (VIEW.clear - VIEW.hidden))
+  return riderView(eye, own, partner, right, partnerClearance)
 }

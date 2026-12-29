@@ -17,18 +17,36 @@ import {
   type Activity,
   type Source,
 } from '../storage/journal'
-import { rememberRecording, reserveRecording } from '../storage/ownership'
+import {
+  type Leftover,
+  recentLeftover,
+  rememberLeftover,
+  rememberRecording,
+  reserveRecording,
+} from '../storage/ownership'
 import { isNewerWorkout } from '../storage/archive/format'
 import { circuits, limitFrom, wittlaer759 } from '../world/course'
 import { clamp } from '../world/path'
 import type { Motion } from '../world/renderer'
 import { normalize, PlannedStarts, readProfile, writeProfile, type Profile } from './profile'
 import { lightAt } from './daylight'
+import { validPulseBands } from './pulseBands'
+import {
+  followZone,
+  proposal,
+  readProposal,
+  rememberProposal,
+  validLimit,
+  type PlanChoice,
+  type PlannedTraining,
+} from './plannedTraining'
 import { Telemetry } from './telemetry'
-import { TrainerDrive, type DriveRefusal, type WorkoutCommand } from './trainerDrive'
-import { planProblems, type Plan, type SectionRef } from '../workout'
+import { TrainerDrive, type DriveRefusal, type RideApproval, type WorkoutCommand } from './trainerDrive'
+import { planProblems, signalBounds, timing, type Plan, type SectionRef } from '../workout'
 import { rideTargets } from './sectionTargets'
 import { DrinkSequence } from './drink'
+import { shift, START_GEAR } from '../freeride'
+import { demoCadence } from '../freeride/demo'
 import { pedalSpeed } from './cadence'
 import { FinishPosition, finishRoad, type FinishPlan } from './finishPosition'
 import {
@@ -59,12 +77,17 @@ type Active = {
   unconfirmed: Entry[]
   conflict?: boolean
   discarding?: boolean
+  /** A live wait for pedals. Never restored after a reload or lost signal. */
+  stopped?: boolean
+  /** Live only. Never part of the journal, a plan or the next ride. */
+  demoShift?: { gear: number; enabled: boolean }
   previousPlan?: ReturnType<typeof rideSettings>
 }
 /** Values pinned to a ride, unlike camera, sound or clothing. */
 function rideSettings(p: Profile) {
-  const { route, weightKg, bikeKg, ftp, calibrated, pulseTarget, targetMinutes, targetKm } = p
-  return { route, weightKg, bikeKg, ftp, calibrated, pulseTarget, targetMinutes, targetKm }
+  const { route, weightKg, bikeKg, ftp, calibrated, pulseTarget, pulseBands, targetMinutes, targetKm } =
+    p
+  return { route, weightKg, bikeKg, ftp, calibrated, pulseTarget, pulseBands, targetMinutes, targetKm }
 }
 export interface Highlight {
   id: number
@@ -81,6 +104,8 @@ const timeNow = () => performance.now()
  * Matches the power lifetime. Ordinary clock corrections stay far below it. */
 const sleepGapMs = 4500
 const saveRetryMs = 5000
+/** Only the ride report spells out that this pause was intentional. */
+export const pausedByHand = say('Manuell pausiert', 'Paused by hand')
 const checkpointFailed = say('Zwischenspeichern fehlgeschlagen. ', 'Saving in between failed. ')
 const rejectedPlan = say(
   'Der gespeicherte Trainingsplan ist nicht lesbar und bleibt unverändert. Du kannst weiterfahren, aber in dieser Fahrt keine neuen Ziele setzen. Die Messwerte bleiben erhalten.',
@@ -90,8 +115,16 @@ const unreadableZone = say(
   'Der gespeicherte Pulsbereich dieser Fahrt ist nicht lesbar und bleibt unverändert. Die Zeit im Pulsziel entfällt. Die Messwerte bleiben erhalten.',
   'This ride’s saved heart rate range cannot be read and stays unchanged. The time in the heart rate goal is dropped. Your readings are kept.',
 )
+/** Zone labels belong to the ride that is open. Reports and backups already have the actual
+ * targets of each section and do not need a copy of the rider's settings. */
+type OpenBands = Pick<Profile, 'pulseBands' | 'pulseTarget'>
+
 /** What the journal and the report get to see of the running session. */
-const metadata = ({ session, zoneBefore }: Active): PulseSession => ({
+const metadata = (
+  { session, zoneBefore }: Active,
+  openBands?: OpenBands,
+): PulseSession & { openBands?: OpenBands } => ({
+  ...(openBands && { openBands }),
   ...session,
   ...(zoneBefore !== undefined && { pulseZone: zoneBefore }),
 })
@@ -99,9 +132,23 @@ const metadata = ({ session, zoneBefore }: Active): PulseSession => ({
 /** The renderer and UI observe this clock. Sensor events integrate the preceding interval first. */
 export class Workout {
   readonly signals = new Telemetry()
-  readonly drive = new TrainerDrive(() => this.publish())
+  readonly drive = new TrainerDrive(
+    () => this.publish(),
+    () => this.session?.session.id,
+    (notBeforeMs) => this.signals.forControl(Math.max(this.now(), notBeforeMs)),
+    () => this.now(),
+  )
   /** Planning a ride never grants power control, even on a previously used trainer. */
-  plannedWorkout?: Plan
+  private planned?: PlannedTraining
+  get plannedWorkout() {
+    return this.planned?.plan
+  }
+  get plannedLimit() {
+    return this.planned?.limit
+  }
+  get plannedChoice() {
+    return this.planned?.choice
+  }
   readonly devices: Peripherals = { trainer: null, heart: null, cadence: null }
   readonly pairing = { trainer: false, heart: false, cadence: false }
   readonly errors: Partial<Record<Device, string>> = {}
@@ -135,6 +182,8 @@ export class Workout {
   private idleFrame: RideFrame
   private disposed = false
   private releaseRecording?: () => void
+  /** A conflicting recording stays open elsewhere. Its trainer may still answer on this page. */
+  private readonly notedReturns = new Map<string, Leftover | undefined>()
   private localDefaults: Profile
   private readonly disconnecting = new WeakSet<SensorConnection>()
   private readonly previous: Partial<Record<Device, { name: string; open: SensorPicker }>> = {}
@@ -148,6 +197,8 @@ export class Workout {
     this.wallOffset = Date.now() - this.origin
     this.localDefaults = readProfile()
     this.profile = profile ?? this.localDefaults
+    this.planned = readProposal()
+    this.followPlannedZone()
     this.idleFrame = this.idle()
     this.resetDemo()
   }
@@ -161,8 +212,36 @@ export class Workout {
   private publish() {
     // At UI cadence only. A multi-hour ride never copies sample arrays for plan changes.
     if (this.session && this.drive.programmed) this.session.session.workout = this.drive.snapshot()
+    this.noteLeftover()
     this.revision++
     for (const f of this.listeners) f()
+  }
+  /** Notes outlive a change of ride, not the end of their own recording. */
+  private noteLeftover() {
+    const current = this.session?.session.id
+    if (current) this.updateReturn(current, true)
+    for (const id of this.notedReturns.keys()) if (id !== current) this.updateReturn(id, false)
+  }
+  private updateReturn(id: string, active: boolean) {
+    const value = this.drive.leftover(id)
+    const previous = this.notedReturns.get(id)
+    if (previous === value) {
+      if (!active && value === undefined && !this.drive.tracksReturn(id)) this.notedReturns.delete(id)
+      return
+    }
+    // A user may have discarded the open ride in the dashboard while the link was busy.
+    if (!active && previous !== undefined && recentLeftover(id) === undefined) {
+      this.notedReturns.delete(id)
+      return
+    }
+    if (value === undefined && (active || !this.drive.tracksReturn(id))) this.notedReturns.delete(id)
+    else this.notedReturns.set(id, value)
+    rememberLeftover(id, value)
+  }
+  /** Stop listening for late answers once the recording itself was discarded. */
+  forgetReturn(id: string) {
+    this.notedReturns.delete(id)
+    rememberLeftover(id)
   }
   private idle() {
     return new RideEngine(this.profile, (d) => this.course.grade(this.startM + d)).frame
@@ -197,6 +276,9 @@ export class Workout {
   get running() {
     return this.phase === 'riding'
   }
+  get autoPaused() {
+    return this.phase === 'waiting' && !!this.session?.stopped
+  }
   get distance() {
     return this.startM + this.frame.distanceM
   }
@@ -222,6 +304,11 @@ export class Workout {
       return pedalSpeed({ powerW: this.demoPower }, this.frame.speedMps, this.profile)
     return this.signalsNow.cadenceRpm
   }
+  get demoPedaling() {
+    // Keep the original simulated cadence in the recording, including partial seconds.
+    const gear = this.demoGear
+    return gear === undefined ? this.cadence! : demoCadence(gear, this.frame.speedMps, this.demoPower)
+  }
   get trainerPedaling() {
     return pedalSpeed(this.signalsNow, this.frame.speedMps, this.profile)
   }
@@ -239,16 +326,37 @@ export class Workout {
       ? this.session.session.pulseZone?.target
       : validPulseTarget(this.profile.pulseTarget)
   }
-  plan(workout?: Plan) {
-    if (this.session || (workout && planProblems(workout).length)) return false
-    this.plannedWorkout = workout && structuredClone(workout)
+  plan(workout?: Plan, limit?: number, choice?: PlanChoice) {
+    if (
+      this.session ||
+      (workout && planProblems(workout).length) ||
+      (limit !== undefined && !validLimit(limit, workout))
+    )
+      return false
+    this.planned = workout && proposal(workout, limit, choice)
+    // Only the planning form opts into surviving a reload before departure.
+    rememberProposal(choice && this.planned)
     this.publish()
     return true
+  }
+  /** An incomplete edit clears the suggestion instead of reinstating a higher limit. */
+  setPlannedLimit(plan: Plan, limit?: number) {
+    if (this.session || !this.planned || this.planned.plan !== plan) return
+    this.planned.limit = limit !== undefined && validLimit(limit, plan) ? limit : undefined
+    this.planned.choice.manual.limit = true
+    rememberProposal(this.planned)
+  }
+  private followPlannedZone() {
+    if (!this.planned || this.session) return
+    const next = followZone(this.planned, this.profile)
+    if (next === this.planned) return
+    this.planned = next
+    rememberProposal(next)
   }
   private measureDrive(at: number, beforeEdit = false) {
     if (!this.drive.programmed) return
     const trainer = this.source === 'trainer' && this.devices.trainer
-    const live = trainer ? this.signals.read(at) : undefined
+    const live = trainer ? this.signals.forControl(at) : undefined
     this.drive.measure(
       {
         atMs: at,
@@ -257,9 +365,12 @@ export class Workout {
         connected: !!trainer && !this.disconnecting.has(trainer),
         powerW: live?.powerW,
         heartRateBpm: live?.heartRateBpm,
-        heartRateAgeSeconds: this.signals.heartRateAgeSeconds(at),
+        heartRateAgeSeconds: live?.heartRateAgeSeconds,
+        heartRateWallMs: live?.heartRateWallMs,
+        heartRatePacket: live?.heartRatePacket,
       },
       beforeEdit,
+      this.autoPaused,
     )
   }
   get timeMs() {
@@ -326,7 +437,11 @@ export class Workout {
     return refused
   }
   releaseControl(reason: 'rider' | 'pulse-lost' | 'clock-gap' = 'rider') {
-    if (!this.drive.view?.control.on) return
+    if (!this.drive.enabled) {
+      // Control can have ended by itself since the last refresh. The page may be about to go.
+      this.noteLeftover()
+      return
+    }
     this.drive.stop(reason)
     void this.checkpoint()
     this.publish()
@@ -365,7 +480,7 @@ export class Workout {
       finish: this.finishPlace,
       distanceM: this.distance,
       speedMps: this.frame.speedMps,
-      cadenceRpm: !this.running ? 0 : this.source === 'demo' ? this.cadence! : this.trainerPedaling,
+      cadenceRpm: !this.running ? 0 : this.source === 'demo' ? this.demoPedaling : this.trainerPedaling,
       effort: (this.frame.powerW / this.profile.ftp) * 0.67,
       moving: this.running,
       stance: {
@@ -383,6 +498,7 @@ export class Workout {
     const profile = normalize({ ...this.profile, ...patch, ...base })
     if (!active && (patch.route || patch.autoLight)) this.clockLight = lightAt(new Date())
     this.profile = profile
+    this.followPlannedZone()
     // A resumed ride borrows its original settings, even if a menu submits the full profile.
     const next = { ...profile, ...active?.previousPlan }
     if (writeProfile(next, this.localDefaults)) this.localDefaults = next
@@ -399,6 +515,32 @@ export class Workout {
   }
   private resetDemo() {
     this.demoPower = 130
+  }
+  get canShiftDemo() {
+    return (
+      this.running &&
+      this.source === 'demo' &&
+      !this.drive.programmed &&
+      this.session?.session.workout === undefined
+    )
+  }
+  get demoGear() {
+    const selection = this.session?.demoShift
+    return selection?.enabled && this.canShiftDemo ? selection.gear : undefined
+  }
+  toggleDemoGear() {
+    if (!this.canShiftDemo || !this.session) return
+    const previous = this.session.demoShift
+    this.session.demoShift = { gear: previous?.gear ?? START_GEAR, enabled: !previous?.enabled }
+    this.publish()
+  }
+  shiftDemo(by: -1 | 1) {
+    const gear = this.demoGear
+    if (gear === undefined || !this.session?.demoShift) return
+    const next = shift(gear, by)
+    if (next === gear) return
+    this.session.demoShift.gear = next
+    this.publish()
   }
   setDemoPower(power: number) {
     if (this.source !== 'demo' || !Number.isFinite(power)) return
@@ -485,8 +627,7 @@ export class Workout {
     const device = this.devices[kind]
     if (!device || this.disconnecting.has(device)) return
     this.disconnecting.add(device)
-    if (kind === 'trainer' || (kind === 'heart' && this.drive.view?.goal.kind === 'pulse'))
-      this.releaseControl()
+    if (kind === 'trainer' || (kind === 'heart' && this.drive.pulseRequired)) this.releaseControl()
     try {
       await device.disconnect()
     } catch {
@@ -499,7 +640,7 @@ export class Workout {
   private lost(kind: Device) {
     this.tick(this.now(), true)
     if (kind === 'trainer') this.drive.connect(undefined)
-    if (kind === 'heart' && this.drive.view?.goal.kind === 'pulse') this.releaseControl('pulse-lost')
+    if (kind === 'heart' && this.drive.pulseRequired) this.releaseControl('pulse-lost')
     this.devices[kind] = null
     this.signals[kind].clear()
     if (kind === 'trainer' && this.source === 'trainer' && (this.running || this.phase === 'waiting')) {
@@ -511,25 +652,81 @@ export class Workout {
   }
   receive(kind: Device, update: SensorReading) {
     const at = this.now()
+    const wallMs = Date.now()
     // Integrate the *old* sample until the arrival time, but decide about the next
     // target with the *new* sample. A zero-watt packet can arrive exactly at a step.
     this.tick(at, true)
-    this.signals[kind].ingest(update, at)
-    if (this.phase === 'waiting' && this.source === 'trainer' && (this.signalsNow.powerW ?? 0) > 0)
+    const received = this.signals[kind].ingest(update, at, wallMs)
+    const live = this.signals.read(at)
+    const turning = this.autoPaused && live.powerW === 0 && (live.cadenceRpm ?? 0) > 0
+    const power = kind === 'trainer' ? received : undefined
+    const freshStroke = this.drive.pending === 'pedal' ? power : live.powerW
+    if (this.phase === 'waiting' && this.source === 'trainer' && ((freshStroke ?? 0) > 0 || turning))
       this.begin(at)
     else this.measureDrive(at)
+    if (power !== undefined) this.drive.pedal(at, power, wallMs)
     if (!this.running) this.publish()
   }
-  start(source: Source) {
-    if (this.session || (source === 'trainer' && !this.devices.trainer)) return
+  /** The preview and the trusted start click must agree even if the sensor just fell silent. */
+  pulseRefusal(plan: Plan, at = this.now()): 'no-pulse' | 'above-zone' | undefined {
+    const goal = plan.main.goal
+    if (goal.kind === 'pulse') {
+      const bpm = this.signals.read(at).heartRateBpm
+      const age = this.signals.heartRateAgeSeconds(at)
+      if (
+        bpm === undefined ||
+        bpm < signalBounds.minControlBpm ||
+        age === undefined ||
+        age > timing.pulseFreshSeconds
+      )
+        return 'no-pulse'
+      if (bpm > goal.max) return 'above-zone'
+    }
+  }
+
+  start(source: Source, approval?: RideApproval): DriveRefusal | undefined {
+    const trainer = this.devices.trainer
+    if (this.disposed || this.session || (source === 'trainer' && !trainer))
+      return approval ? 'not-riding' : undefined
     this.tick()
+    const at = this.now()
+    if (approval) {
+      if (
+        source !== 'trainer' ||
+        !trainer ||
+        this.disconnecting.has(trainer) ||
+        globalThis.document?.hidden
+      )
+        return 'not-riding'
+      // An edit to the cap keeps the plan object. Recheck both before granting control.
+      if (
+        approval.radio !== trainer.powerControl ||
+        approval.plan !== this.plannedWorkout ||
+        ((this.plannedLimit !== undefined || this.planned?.choice.manual.limit) &&
+          approval.maxW !== this.plannedLimit)
+      )
+        return 'outdated'
+      const refusal = this.pulseRefusal(approval.plan, at)
+      if (refusal) return refusal
+    }
     const { route, ftp, weightKg, bikeKg, calibrated, targetMinutes } = this.profile
     this.drive.connect(source === 'trainer' ? this.devices.trainer?.powerControl : undefined)
     this.drive.prepare(this.plannedWorkout)
+    if (approval) {
+      const live = this.signals.forControl(at)
+      const refusal = this.drive.authorize(approval, at, live.heartRateAgeSeconds, live.heartRateWallMs)
+      if (refusal) {
+        this.drive.prepare()
+        this.publish()
+        return refusal
+      }
+    }
     const target =
       source === 'trainer' && !this.drive.programmed
         ? validPulseTarget(this.profile.pulseTarget)
         : undefined
+    // From here the recording is authoritative. A tab reload can only resume it paused.
+    if (source === 'trainer' && this.planned) rememberProposal()
     this.drink.reset(0, source === 'demo')
     const startM = this.startM
     this.session = {
@@ -574,7 +771,7 @@ export class Workout {
     this.highlight = null
     this.lastSaved = 0
     this.pauseReason = ''
-    if (source === 'demo' || (this.signalsNow.powerW ?? 0) > 0) this.begin(this.now())
+    if (source === 'demo' || (!approval && (this.signalsNow.powerW ?? 0) > 0)) this.begin(this.now())
     else {
       this.phase = 'waiting'
       this.publish()
@@ -582,6 +779,7 @@ export class Workout {
   }
   private begin(now: number) {
     const active = this.session!
+    active.stopped = false
     if (!active.engine.frame.seconds) active.session.startedAt = Date.now()
     else {
       // The sensor timeout or last recorded frame can predate our wake-up by minutes.
@@ -607,11 +805,13 @@ export class Workout {
       this.reset()
       return
     }
-    if (this.running || this.phase === 'waiting') this.hold(say('Manuell pausiert', 'Paused by hand'))
+    if (this.running || this.phase === 'waiting') this.hold(pausedByHand)
   }
   private hold(reason: string) {
+    if (this.session) this.session.stopped = false
     this.phase = 'paused'
     this.measureDrive(this.now())
+    if (this.drive.pending) this.drive.stop()
     this.pauseReason = reason
     // The reason takes the place of the message. Riding on must not announce it again.
     // A 5 km mark has its own row and stays there until its time is up.
@@ -625,8 +825,9 @@ export class Workout {
     if (this.source === 'trainer') {
       if (!this.devices.trainer) return
       // As on initial start, a zero packet before or after clicking must give the same result.
-      // Once riding, zero is real coasting time and continues to count.
+      // Coasting continues to count only while the virtual bike is moving.
       if ((this.signalsNow.powerW ?? 0) <= 0) {
+        this.session.stopped = false
         this.phase = 'waiting'
         this.publish()
         return
@@ -652,15 +853,21 @@ export class Workout {
   }
 
   tick(t = this.now(), deferDrive = false) {
+    this.drive.watch(t)
     if (this.slept(t)) {
+      if (this.drive.enabled) this.drive.stop('clock-gap')
       this.signals.clear()
-      if (this.running) {
+      if (this.running || this.autoPaused) {
         this.hold(
           say('Nach Ruhezustand oder Uhrzeitsprung pausiert.', 'Paused after sleep or a clock change.'),
         )
         return
       }
       this.publish()
+    }
+    if (this.autoPaused && this.signals.read(t).powerW === undefined) {
+      this.missingPower()
+      return
     }
     // While saving, checkpoint() would drop the retry that a failed removal still needs.
     if (!this.running && this.phase !== 'saving' && t >= this.retryAt) {
@@ -684,6 +891,7 @@ export class Workout {
     const previous = this.frame
     const { engine, session } = this.session
     const previousZoneSeconds = session.pulseZone?.inZoneSeconds ?? 0
+    let stopped = false
     const from = this.lastTick
     this.lastTick = t
     if (this.source === 'demo') {
@@ -696,8 +904,11 @@ export class Workout {
       engine.advance((t - from) / 1000, { powerW: this.demoPower, cadenceRpm: this.cadence })
     } else {
       const live = this.signals.integrate(from, t, (dt, input) => {
+        if (stopped) return
         const before = engine.frame.seconds
-        const seconds = engine.advance(dt, input).seconds - before
+        const frame = engine.advance(dt, input, 'moving')
+        stopped = frame.speedMps === 0 && input.powerW === 0 && !input.cadenceRpm
+        const seconds = frame.seconds - before
         const zone = session.pulseZone
         const bpm = input.heartRateBpm
         if (!zone || bpm === undefined || !Number.isInteger(bpm)) return
@@ -711,12 +922,7 @@ export class Workout {
       if (!live) {
         // The metres up to the dropout count, and so does everything reached on them.
         this.milestones(previous, previousZoneSeconds)
-        this.hold(
-          say(
-            'Seit 4,5 Sekunden kommt kein Wattwert von der Rolle.',
-            'No power reading from the trainer for 4.5 seconds.',
-          ),
-        )
+        this.missingPower()
         return
       }
     }
@@ -728,13 +934,26 @@ export class Workout {
       this.course,
     )
     if (pickup) this.rememberBottle()
-    if (!deferDrive) this.measureDrive(t)
+    if (stopped) {
+      // Keep old steps out of the wait. Only a new live packet can start the clock again.
+      this.session.stopped = this.frame.seconds > 0
+      this.phase = 'waiting'
+    }
+    if (stopped || !deferDrive) this.measureDrive(t)
     this.milestones(previous, previousZoneSeconds)
-    if (this.frame.seconds - this.lastSaved >= 5) this.checkpoint()
-    if (t - this.refreshed >= 160) {
+    if (stopped || this.frame.seconds - this.lastSaved >= 5) this.checkpoint()
+    if (stopped || t - this.refreshed >= 160) {
       this.refreshed = t
       this.publish()
     }
+  }
+  private missingPower() {
+    this.hold(
+      say(
+        'Seit 4,5 Sekunden kommt kein Wattwert von der Rolle.',
+        'No power reading from the trainer for 4.5 seconds.',
+      ),
+    )
   }
   private milestones(previous: RideFrame, previousZoneSeconds: number) {
     const before = previous.distanceM
@@ -847,7 +1066,12 @@ export class Workout {
         active.session.workout = this.drive.snapshot()
       // Capture metadata before IndexedDB awaits its transaction. The ride may keep advancing.
       const entry = await this.journal.append(
-        metadata(active),
+        metadata(
+          active,
+          status === 'open' && active.session.source === 'trainer'
+            ? { pulseBands: this.profile.pulseBands, pulseTarget: this.profile.pulseTarget }
+            : undefined,
+        ),
         snapshot,
         status,
         active.revision,
@@ -890,6 +1114,7 @@ export class Workout {
     this.tick(this.now(), true)
     this.phase = 'saving'
     this.measureDrive(this.now())
+    if (this.drive.pending) this.drive.stop()
     if (!this.frame.seconds) {
       this.reset()
       return
@@ -985,12 +1210,18 @@ export class Workout {
       status: _,
       updatedAt: _updatedAt,
       revision,
+      openBands,
       ...session
-    } = activity.entry
+    } = activity.entry as Entry & { openBands?: OpenBands }
     const previousPlan = rideSettings(this.profile)
     this.profile = {
       ...this.profile,
       ...config,
+      ...(openBands &&
+        session.source === 'trainer' && {
+          pulseBands: validPulseBands(openBands.pulseBands),
+          pulseTarget: validPulseTarget(openBands.pulseTarget),
+        }),
       route: session.route,
       calibrated: session.calibrated,
       targetMinutes: session.targetMinutes,
@@ -1027,6 +1258,8 @@ export class Workout {
     if (!planned || session.workoutRejected) this.drive.prepare()
     else if (!this.drive.restore(session.workout, engine.frame.seconds))
       this.session.session.workoutRejected = true
+    const left = recentLeftover(session.id)
+    if (left !== undefined) this.drive.recall(session.id, left)
     if (this.guideProblem) this.warning = this.guideProblem
     else if (unreadable) this.warning = unreadableZone
     this.lastSaved = engine.frame.seconds
@@ -1041,6 +1274,15 @@ export class Workout {
     this.releaseRecording = undefined
     rememberRecording()
     const active = this.session
+    // After a conflict, the ride goes on in another window and stays open.
+    if (active) {
+      const { id } = active.session
+      if (!active.conflict) this.forgetReturn(id)
+      else if (this.drive.tracksReturn(id)) {
+        // Keep listening after a clean return, without storing a warning until there is one.
+        if (!this.notedReturns.has(id)) this.notedReturns.set(id, undefined)
+      } else this.notedReturns.delete(id)
+    }
     const previous = active?.previousPlan
     // Like the goal, the planned start outlasts a real ride and any start given up before it began.
     // A demo that was ridden clears it, unless it was recovered and only borrowed the course.
@@ -1054,6 +1296,7 @@ export class Workout {
     this.clockLight = lightAt(new Date())
     this.phase = 'ready'
     if (previous) this.profile = { ...this.profile, ...previous }
+    this.followPlannedZone()
     this.lastSaved = 0
     this.retryAt = Infinity
     this.highlight = null

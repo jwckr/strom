@@ -18,7 +18,8 @@ node native/mac-app/build.mjs .cache/abnahme
 Das Argument ist der Pfad zum fertigen Web-Build. Ohne Argument gilt `STROM_DIST`, sonst `dist` im Projekt. Die Ausgabe nennt das fertige Paket unter `.cache/strom-app-XXXXXX/Strom.app`. Im Finder lässt sich der Pfad mit ⇧⌘G aufrufen. Jeder Bau erhält ein neues Verzeichnis. Das Skript installiert, öffnet und ersetzt keine App.
 
 - Der Bau übernimmt den gesamten gewählten Ordner samt Medien und 3D-Paketen nach `Contents/Resources/dist`. Nur einen vertrauenswürdigen, rein öffentlichen Build angeben. Links, versteckte Einträge, unbekannte Dateitypen und typische private Exporte führen zum Abbruch. Die Dateinamenprüfung erkennt keine in öffentlichen Dateien eingebetteten persönlichen Daten.
-- Aus dem Projekt des Bauskripts stammen `scripts/start.mjs`, `scripts/ble-bridge.mjs`, `.cache/strom-ble` und das Icon aus `public/strom.svg` (bis 48 Pixel aus `public/strom-klein.svg`). Die relativen Pfade bleiben im Paket erhalten. Der Bau prüft den Helfer, signiert die App lokal ad hoc und prüft die Signatur. Keine Notarisierung oder automatische Aktualisierung.
+- Aus dem Projekt des Bauskripts stammen `scripts/start.mjs`, `scripts/ble-bridge.mjs`, `scripts/asset-id.mjs`, `scripts/assets.sha256`, `.cache/strom-ble` und das Icon aus `public/strom.svg` (bis 48 Pixel aus `public/strom-klein.svg`). Die relativen Pfade bleiben im Paket erhalten. Der Bau prüft den Helfer, signiert die App lokal ad hoc und prüft die Signatur. Keine Notarisierung oder automatische Aktualisierung.
+- Der Web-Build trägt die Kennung der enthaltenen Streckendaten und Filme in `dist/index.html`. Eine Grundinstallation ohne Medien und eine Installation mit älteren Filmen haben jeweils eine eigene Kennung. Der Bau prüft die Kopie in der App. Fehlt die Kennung oder passen die Daten nicht mehr, baue zuerst die Web-App neu. Ein Start aus dem Paket erfordert keinen Download.
 - Das Paket läuft auch außerhalb des Checkouts. Bei Änderungen erneut bauen. Eine laufende App erst nach der Fahrt beenden, bevor du sie verschiebst oder zu einer anderen Fassung wechselst.
 
 - `Contents/Resources/node` enthält das offizielle Node.js mit seiner eigenen Signatur und Lizenz. Für eine neue Fassung Version und beide Prüfsummen in [runtime.mjs](runtime.mjs) ändern.
@@ -41,9 +42,17 @@ Die Fassung ist der SHA-256 über `scripts/start.mjs`, `scripts/ble-bridge.mjs`,
 - **Gleiche Fassung** – der laufende Server wird weiterverwendet, auch aus einem anderen Ordner mit identischem Inhalt oder nach einem neuen Web-Build im selben Ordner.
 - **Ältere oder andere Fassung** – Strom öffnet Chrome nicht und nennt die Schritte. Erst speichern, die bisherige Fassung an ihrem Startort beenden, dann neu starten. Server ohne `X-Strom-Version` zählen dazu. Strom beendet den gefundenen Prozess nicht und wechselt nicht auf einen anderen Port.
 
-Schon ein geänderter Kommentar in den Skripten ergibt eine andere Fassung. Der Vergleich erfasst keinen anderen BLE-Helfer und keine ausgetauschten Medien ohne neue `index.html`.
+Die Kennung der Web-App berücksichtigt die Inhalte aller in `scripts/assets.sha256` benannten Dateien. Ein fehlender Eintrag zählt anders als eine vorhandene Datei. Sie bestätigt die Übereinstimmung mit dem Web-Build. Ob das offizielle Datenpaket vollständig und unverändert ist, prüft separat `npm run assets:check`. Eine andere Version des nativen BLE-Helfers geht nicht in den Vergleich ein.
 
-Bei freiem Port startet die App aus ihren Ressourcen `node scripts/start.mjs --no-build --no-open` und wartet auf die Bestätigung, bevor sie Chrome öffnet. Für einen erneuten Versuch dient **In Chrome öffnen** im Menü.
+Vite erzeugt aus dem fertigen Bundle `dist/strom-web.json`. Es enthält die SHA-256-Werte beider HTML-Seiten und aller erzeugten Dateien unter `assets/`, einschließlich nachgeladener Module, Worker und CSS. Eine weitere Prüfsumme gilt nur der sortierten Liste. Bei älteren Builds ohne Liste die Web-App neu bauen. Wer mit `copyPublicDir: false` baut, muss nach dem Kopieren der Medien `verifyWebAssets(project, dist)` aus `scripts/asset-id.mjs` aufrufen. Die Filmedition prüft ihre vorbereitete Ausgabe bereits beim Bau.
+
+Paketbau, `--no-build` und `--test-app` prüfen Programm und Medien. Vor jeder Antwort auf die Einstiegsseiten, auch auf `HEAD /`, prüft der Server die Liste und die Dateimerkmale erneut. Nur bei Änderungen berechnet er die betroffenen Datei-Prüfsummen neu. Bei einem Fehler antwortet er mit 503 ohne Versionskennung. Die laufende Fahrt wird nicht beendet. Bei der Wiederverwendung prüft Strom.app den antwortenden Server. Die ungenutzten Module einer zweiten App-Kopie liest der native Starter dabei nicht.
+
+Die Prüfung erkennt Kopierfehler. Sie ersetzt keine Signatur und schützt weder vor einer absichtlich neu berechneten Liste noch vor einem Austausch während der Auslieferung. Medien werden im laufenden Betrieb nicht fortlaufend geprüft. Vor dem Austausch immer erst die Fahrt speichern und den Server beenden.
+
+Bei `npm start` reserviert der lokale Server vor dem Bau den Port. Auch ein zweiter gleichzeitiger Start oder ein Server mit verzögerter Antwort darf die Dateien einer laufenden Fahrt nicht überschreiben. Nach einer Änderung des Datenpakets zuerst die Fahrt speichern und den bisherigen Server schließen.
+
+Bei freiem Port startet die App aus ihren Ressourcen `node scripts/start.mjs --no-build --no-open` und wartet auf die Bestätigung, bevor sie Chrome öffnet. Fehlt der Einstieg oder stimmen die kopierten Daten beim Serverstart nicht mit der Kennung überein, meldet der Starter einen Fehler. Er ruft im Paket kein `npm` auf. Für einen erneuten Versuch dient **In Chrome öffnen** im Menü.
 
 ## Isoliert prüfen
 

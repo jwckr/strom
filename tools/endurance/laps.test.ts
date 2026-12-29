@@ -35,9 +35,9 @@ function mayDrink({ speedMps, powerW }: RideFrame, ftp: number, metres: number, 
 }
 
 /** Active time in milliseconds of every drink, and how far the latest one has got. */
-function verifyBottles(ride: TestRide, bottles: number[]) {
+function verifyBottles(ride: TestRide, bottles: number[], last = (bottles.at(-1) ?? -Infinity) / 1000) {
   assert.deepEqual(ride.session!.session.bottleMovesMs ?? [], bottles)
-  const phase = (ride.frame.seconds - (bottles.at(-1) ?? -Infinity) / 1000) / 6.6
+  const phase = (ride.frame.seconds - last) / 6.6
   assert.ok(Math.abs(ride.motion.drinkPhase! - (phase < 1 ? phase : 0)) < 1e-6)
 }
 
@@ -100,6 +100,10 @@ async function simulate(route: RouteId, source: Source) {
   let bpm = 90
 
   let tick = 0
+  let waiting = false
+  let autoSaves = 0
+  let restarts = 0
+  let lastDrink = -Infinity
   // Expected journal: written on a pause, on a 5 km mark and 5 s after the last write.
   let savedTick = 0,
     revision = 0,
@@ -127,8 +131,9 @@ async function simulate(route: RouteId, source: Source) {
     assert.equal(entry.revision, revision)
     assert.equal(entry.updatedAt, Date.now())
     assert.deepEqual(entry.state.frame, frames[tick])
-    assert.equal(completeSeconds(entry.state), Math.floor(tick / 4))
-    assert.equal(entry.state.partial === null, tick % 4 === 0)
+    const active = frames[tick].seconds
+    assert.equal(completeSeconds(entry.state), Math.floor(active))
+    assert.equal(entry.state.partial === null, Number.isInteger(active))
     assert.deepEqual(entry.pauses, pauses)
     assert.deepEqual(entry.bottleMovesMs ?? [], bottles)
   }
@@ -147,19 +152,52 @@ async function simulate(route: RouteId, source: Source) {
   async function restart(seconds: number) {
     const lostMs = msAt(tick) - msAt(savedTick)
     // Drinks after the last write are gone as well, all others have to survive.
-    bottles = bottles.filter((ms) => ms <= msAt(savedTick))
+    bottles = bottles.filter((ms) => ms <= Math.round(1000 * frames[savedTick].seconds))
     assert.ok(bottles.length > 0)
-    drinkDue = nextDrink(bottles.at(-1)! / 1000)
+    lastDrink = bottles.at(-1)! / 1000
+    drinkDue = nextDrink(lastDrink)
     ride = await reload(ride, 1000 * seconds, frames[savedTick], revision, bottles)
     if (!trainer) assert.equal(ride.demoPower, frames[savedTick].powerW)
     bike = await connect(ride, 'trainer', name)
     if (belt) belt = await connect(ride, 'heart')
     // Seconds after the last write are gone. They count as part of the break.
     tick = savedTick
-    restoredMs = msAt(tick)
+    restoredMs = Math.round(1000 * frames[tick].seconds)
     pauses.push({ at: frames[tick].seconds, duration: (lostMs + 1000 * seconds) / 1000 })
     awayMs += lostMs + 1000 * seconds
     reloads.push(lostMs)
+  }
+
+  const pausedMs = () => pauses.reduce((total, pause) => total + Math.round(1000 * pause.duration), 0)
+
+  // A sensor second can straddle two recorded seconds after a fractional
+  // stop. Integrate the overlap from the input schedule, not the app's samples.
+  function checkSample() {
+    const { samples } = ride.session!.engine
+    const end = samples.length
+    const sample = samples[end - 1]
+    assert.equal(sample.seconds, end)
+    let watts = 0,
+      heart = 0,
+      cadence = 0
+    for (let t = tick; t > 0 && frames[t].seconds > end - 1; t--) {
+      const dt = Math.min(end, frames[t].seconds) - Math.max(end - 1, frames[t - 1].seconds)
+      const input = inputs[Math.floor((t - 1) / 4)]
+      watts += input.power * dt
+      heart += input.bpm * dt
+      cadence += input.rpm * dt
+    }
+    assert.ok(Math.abs(sample.powerW - watts) < 1e-8)
+    if (trainer && route !== 'city') assert.ok(Math.abs(sample.heartRateBpm! - heart) < 1e-8)
+    else assert.equal(sample.heartRateBpm, undefined)
+    if (trainer && route === 'north') assert.ok(Math.abs(sample.cadenceRpm! - cadence) < 1e-8)
+    else if (trainer) assert.equal(sample.cadenceRpm, undefined)
+    const previous = samples[end - 2]
+    const metres = sample.distanceM - (previous?.distanceM ?? 0)
+    assert.ok(metres >= 0 && metres < 30)
+    assert.ok(sample.ascentM >= (previous?.ascentM ?? 0))
+    assert.ok(sample.speedMps >= 0 && sample.speedMps < 30)
+    assert.equal(sample.gradePercent, course.gradeAt(startM + sample.distanceM))
   }
 
   while (ride.frame.distanceM < goal || tick % 4) {
@@ -176,6 +214,14 @@ async function simulate(route: RouteId, source: Source) {
     }
     const input = inputs[second]
     const { power, rpm } = input
+    if (waiting && power > 0) {
+      assert.equal(tick % 4, 0)
+      const idle = msAt(tick) + awayMs - pausedMs() - Math.round(1000 * before.seconds)
+      assert.ok(idle >= 0 && idle <= 20_000)
+      pauses.push({ at: before.seconds, duration: idle / 1000 })
+      waiting = false
+      restarts++
+    }
     const pulse = trainer && route !== 'city' ? input.bpm : undefined
     const speed = Math.round(100 * input.speed) / 100
     if (tick % 4 === 0 || ride.phase === 'paused') {
@@ -206,35 +252,47 @@ async function simulate(route: RouteId, source: Source) {
     // As in the browser, a write takes its snapshot before the next display update.
     await ride.write
     tick++
-    if (tick === frames.length) frames.push(reference.advance(ms / 1000, reading))
+    if (tick === frames.length) {
+      frames.push(
+        waiting
+          ? reference.frame
+          : reference.advance(ms / 1000, reading, trainer ? 'moving' : 'continuous'),
+      )
+    }
+    const stopped = !waiting && trainer && !power && frames[tick].speedMps === 0
+    if (waiting) assert.deepEqual(ride.frame, before)
+    if (stopped) waiting = true
     const { frame } = ride
     assert.equal(ride.warning, '')
-    assert.equal(ride.phase, 'riding')
+    assert.equal(ride.phase, waiting ? 'waiting' : 'riding')
+    assert.equal(ride.autoPaused, waiting)
     assert.deepEqual(frame, frames[tick])
-    assert.ok(Math.abs(1000 * frame.seconds - msAt(tick)) < 1e-6)
+    if (!waiting) assert.equal(Math.round(1000 * frame.seconds) + pausedMs(), msAt(tick) + awayMs)
     assert.equal(Date.now() - startedAt, msAt(tick) + awayMs)
     assert.deepEqual(ride.session!.session.pauses, pauses)
     assert.equal(ride.motion.distanceM, startM + frame.distanceM)
-    if (frames[tick].seconds >= drinkDue) {
+    if ((!waiting || stopped) && frames[tick].seconds >= drinkDue) {
       if (mayDrink(frames[tick], rider.ftp, startM + frames[tick].distanceM, course)) {
-        bottles.push(msAt(tick))
+        lastDrink = frames[tick].seconds
+        bottles.push(Math.round(1000 * lastDrink))
         drinkDue = nextDrink(frames[tick].seconds)
       } else drinkDue = frames[tick].seconds + 2
     }
-    verifyBottles(ride, bottles)
+    verifyBottles(ride, bottles, lastDrink)
 
     const km = markAt(frame.distanceM)
     const marked = km > markAt(before.distanceM)
     // Same subtraction as in the app: 2051.173 - 2046.173 is just below 5, and the write
     // then follows on the next tick.
     const due = frame.seconds - frames[savedTick].seconds >= 5
-    if (marked || due) {
-      if (!marked) gridSaves++
+    if (marked || due || stopped) {
+      if (stopped && !marked) autoSaves++
+      else if (!marked) gridSaves++
       await verifySave()
     }
     // One write per reason and never a second one, also when mark and interval coincide.
     assert.equal(ride.session!.revision, revision)
-    assert.ok(msAt(tick) - msAt(savedTick) <= 5000)
+    assert.ok(frame.seconds - frames[savedTick].seconds <= 5)
 
     const completed = Math.floor(frame.distanceM / course.length)
     const lap = completed > Math.floor(before.distanceM / course.length)
@@ -261,36 +319,28 @@ async function simulate(route: RouteId, source: Source) {
       assert.deepEqual(restoreEngine(stored).frame, frame)
     } else assert.equal(announced?.km, undefined)
 
-    if (tick % 4 === 0) {
-      const { samples } = ride.session!.engine
-      assert.equal(samples.length, tick / 4)
-      const sample = samples[second]
-      assert.equal(sample.seconds, second + 1)
-      assert.equal(sample.powerW, power)
-      assert.equal(sample.heartRateBpm, pulse)
-      if (trainer) assert.equal(sample.cadenceRpm, route === 'north' ? rpm : undefined)
-      const metres = sample.distanceM - (samples[second - 1]?.distanceM ?? 0)
-      assert.ok(metres >= 0 && metres < 30)
-      assert.ok(sample.ascentM >= (samples[second - 1]?.ascentM ?? 0))
-      assert.ok(sample.speedMps >= 0 && sample.speedMps < 30)
-      assert.equal(sample.gradePercent, course.gradeAt(ride.distance))
-    }
+    assert.equal(ride.session!.engine.samples.length, Math.floor(frame.seconds))
+    if (Math.floor(frame.seconds) > Math.floor(before.seconds)) checkSample()
 
     if (tick === 1200) await rest(30)
     else if (marked && km === 5) await restart(97)
     else if (marked && km === 10) await rest(45)
     // Once more in the second lap, in the middle of an interval between two writes.
-    else if (completed && reloads.length === 1 && msAt(tick) - msAt(savedTick) >= 3000) await restart(61)
+    else if (completed && !waiting && reloads.length === 1 && msAt(tick) - msAt(savedTick) >= 3000)
+      await restart(61)
   }
 
-  const seconds = tick / 4
-  assert.equal(inputs.length, seconds)
+  const seconds = frames[tick].seconds
+  assert.equal(inputs.length, tick / 4)
+  assert.equal(waiting, false)
+  assert.equal(restarts, autoSaves)
+  if (trainer && ['city', 'havel', 'haxterberg'].includes(route)) assert.ok(restarts > 0)
   assert.equal(Math.floor(ride.frame.distanceM / course.length), laps)
   assert.deepEqual(
     marks,
     Array.from({ length: Math.floor(ride.frame.distanceM / 5000) }, (_, i) => 5 * (i + 1)),
   )
-  assert.equal(pauses.length, 4)
+  assert.equal(pauses.length, 4 + restarts)
   assert.equal(reloads[0], 0)
   assert.ok(reloads[1] >= 3000 && reloads[1] < 5000)
   const finished = await ride.finish()
@@ -310,7 +360,7 @@ async function simulate(route: RouteId, source: Source) {
   assert.ok(bottles[0] >= 1000 * firstDrink)
   bottles.slice(1).forEach((ms, i) => assert.ok(ms - bottles[i] >= 325000))
   assert.ok(bottles.at(-1)! > restoredMs)
-  assert.equal(entry.revision, gridSaves + marks.length + 3) // two manual pauses and the finish
+  assert.equal(entry.revision, gridSaves + autoSaves + marks.length + 3) // two manual pauses and the finish
   assert.equal(entry.revision, revision + 1)
   assert.deepEqual(loaded.samples, reference.samples)
   const frame = entry.state.frame
@@ -321,26 +371,32 @@ async function simulate(route: RouteId, source: Source) {
 
   // Totals from the generated input alone, independent of both engines.
   const joules = inputs.reduce((sum, { power }) => sum + power, 0)
-  const freewheel = inputs.filter(({ power }) => !power).length
-  const zone = inputs.filter(({ bpm }) => bpm >= target.min && bpm <= target.max).length
+  const freewheel = seconds - inputs.filter(({ power }) => power).length
+  const zone = inputs.reduce(
+    (sum, { bpm }, i) =>
+      bpm >= target.min && bpm <= target.max
+        ? sum + (frames[4 * (i + 1)].seconds - frames[4 * i].seconds)
+        : sum,
+    0,
+  )
   assert.ok(Math.abs(1000 * frame.workKj - joules) < 1e-5)
   assert.ok(Math.abs(frame.avgPowerW - joules / seconds) < 1e-8)
   assert.equal(frame.maxPowerW, Math.max(...inputs.map(({ power }) => power)))
   assert.ok(freewheel > 0)
-  assert.equal(frame.zoneSeconds[0], freewheel)
-  assert.equal(
-    frame.zoneSeconds.reduce((a, b) => a + b),
-    seconds,
-  )
+  assert.ok(Math.abs(frame.zoneSeconds[0] - freewheel) < 1e-8)
+  assert.ok(Math.abs(frame.zoneSeconds.reduce((a, b) => a + b) - seconds) < 1e-8)
   assert.ok(Math.abs(frame.ascentM / (laps * course.ascent) - 1) < 0.05)
   if (trainer && route !== 'city') {
     assert.ok(zone > 0 && zone < seconds)
-    assert.deepEqual(recordedPulseZone(entry), { target, measuredSeconds: seconds, inZoneSeconds: zone })
+    const recorded = recordedPulseZone(entry)!
+    assert.deepEqual(recorded.target, target)
+    assert.ok(Math.abs(recorded.measuredSeconds - seconds) < 1e-8)
+    assert.ok(Math.abs(recorded.inZoneSeconds - zone) < 1e-8)
   } else assert.equal(recordedPulseZone(entry), undefined)
   await verifyDownloads(loaded)
-  const heart = recordedPulseZone(entry) ? `${zone} s in HR zone` : 'no HR'
+  const heart = recordedPulseZone(entry) ? `${zone.toFixed(3)} s in HR zone` : 'no HR'
   console.info(
-    `${route} ${source}: ${laps} laps, ${(frame.distanceM / 1000).toFixed(3)} km, ${frame.ascentM.toFixed(1)} m up, ${seconds} s active, ${frame.avgPowerW.toFixed(1)} W, ${frame.workKj.toFixed(3)} kJ, ${heart}, ${entry.revision} writes, ${marks.length} at marks, ${bottles.length} drinks, ${reloads[1]} ms lost in reload`,
+    `${route} ${source}: ${laps} laps, ${(frame.distanceM / 1000).toFixed(3)} km, ${frame.ascentM.toFixed(1)} m up, ${seconds.toFixed(3)} s active, ${restarts} auto-resumes, ${frame.avgPowerW.toFixed(1)} W, ${frame.workKj.toFixed(3)} kJ, ${heart}, ${entry.revision} writes, ${marks.length} at marks, ${bottles.length} drinks, ${reloads[1]} ms lost in reload`,
   )
 }
 

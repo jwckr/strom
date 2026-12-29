@@ -50,7 +50,7 @@ const runden = [
   },
 ]
 
-copyFileSync(join(project, 'produkt/README.md'), join(ausgabe, 'README.md'))
+copyFileSync(join(project, 'README.md'), join(ausgabe, 'README.md'))
 
 const { module } = await runnerImport(join(project, 'src/world/course.ts'), {
   configFile: false,
@@ -87,11 +87,14 @@ for (const runde of runden) {
 }
 const angaben = runden.map(({ id: _id, ...rest }) => rest)
 const github = 'https://github.com/jwckr/strom'
-// A direct link, because /releases/latest skips pre-releases.
-const { version } = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'))
+// The signed build can lag behind main. /releases/latest skips pre-releases.
+const { version } = JSON.parse(readFileSync(join(project, 'produkt/download.json'), 'utf8'))
+if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Ungültige Downloadversion.')
 const texte = {
   ziel: `${github}/releases/download/v${version}/Strom-${version}.dmg`,
   github,
+  version,
+  haxterberg: zweisprachig(module.circuits.haxterberg.length / 1000),
 }
 const quellen = (name) =>
   `<source media="(max-width:760px)" src="medien/${name}-klein.mp4" type="video/mp4"><source src="medien/${name}-gross.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="medien/${name}.mp4" type="video/mp4">`

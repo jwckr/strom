@@ -2,6 +2,10 @@
 
 Strom ist eine lokale Web-App für Trainingsfahrten durch Düsseldorf, Berlin und Paderborn. Die Fahrt läuft in 3D auf dem eigenen Rechner. Man kann per Bluetooth echte Leistungsdaten verwenden oder die Welt mit simulierter Leistung erkunden. Für Fahrten und Auswertung ist kein Konto erforderlich.
 
+## Im Projekt mitarbeiten
+
+Die Entwicklung läuft auf [GitHub](https://github.com/jwckr/strom). Unter macOS und Linux beginnt eine neue Aufgabe mit einem eigenen Branch und Worktree vom aktuellen `origin/main`. Die [Hinweise für Beiträge](../CONTRIBUTING.md) beschreiben den Ablauf und die Prüfung vor einer Veröffentlichung. Ein neuer Entwicklungsstand kann dem Mac-Download voraus sein.
+
 ## Auf dem Mac starten
 
 **Strom.app** braucht nur Google Chrome. Für die Arbeit im Projekt wird zusätzlich Node.js ab 22.12 benötigt. Auf einem Apple-Silicon-Mac öffnet ein Doppelklick auf **Strom.app** das Training in Chrome. Das Fahrrad in der Menüleiste öffnet es erneut oder beendet den selbst gestarteten Server nach Rückfrage. Zuerst die Fahrt speichern. [Das Mac-Paket](../native/mac-app/README.md) enthält den jeweiligen Web-Build inklusive aller darin vorhandenen 3D-Daten. Es startet keine Hintergrunddienste bei der Anmeldung.
@@ -15,21 +19,21 @@ npm ci
 npm start
 ```
 
-Die Basisversion funktioniert ohne die separat erzeugten Stadtdateien. Für die vollständige Welt **vor dem Start** `npm run assets:sync` ausführen. Das lädt das Datenpaket der letzten Version, rund 340 MB. Alternativ ein vorhandenes, entpacktes Datenpaket oder eine rsync-Adresse angeben.
+Alle fünf Runden funktionieren auch ohne zusätzliche Dateien. Für die veröffentlichten Geländedaten, Stadtmodelle und Filme vor dem Start `npm run assets:sync` und `npm run assets:check` ausführen. Das öffentliche Paket umfasst rund 344 MB. Für die detaillierten Häuser von Paderborn und die überarbeiteten Filme gibt es eine eigene Prüfliste. Wer das vollständige Entwicklungspaket bereits hat, kann es aus einem entpackten Verzeichnis oder von einer rsync-Adresse übernehmen.
 
 ```sh
 STROM_ASSETS=/Pfad/zum/Datenpaket npm run assets:sync
-npm run assets:check
+npm run assets:check -- --current
 npm start
 ```
 
-Die Synchronisation prüft die Dateien gegen [das Verzeichnis der Prüfsummen](../scripts/assets.sha256). Bei einem bereits aktiven Server derselben Fassung öffnet `npm start` die laufende App. Nach Änderungen an der Web-App erst mit `npm run build` den Stand aktualisieren und die Seite neu laden. Bei einer laufenden Fahrt vorher speichern.
+Die Synchronisation prüft die Dateien gegen die Liste für das [öffentliche Paket](../scripts/assets-release.sha256) oder die [Entwicklung](../scripts/assets.sha256). Bei gleicher Fassung und gleichen Daten öffnet `npm start` die laufende App. Erst wenn der lokale Port frei ist und Strom ihn selbst belegt, darf es die Web-App neu bauen. Das schützt eine laufende Fahrt auch bei langsamer Antwort oder einem Doppelklick. Wer die Streckendaten erst nach dem Start ergänzt oder aktualisiert, speichert die Fahrt, beendet den bisherigen Server und startet mit `npm start` erneut. Ein Neuladen allein übernimmt die neuen Dateien nicht. Auch nach Änderungen am Quelltext zuerst die Fahrt speichern und dann neu bauen.
 
-Die Streckenfilme für Düsseldorf und Berlin gehören zum Datenpaket. Die [Aufnahmen für Paderborn](../tools/welcome/README.md) lassen sich separat ergänzen. Beim Blättern bleibt die 3D-Welt geschlossen. Die Aufnahme zeigt eine charakteristische Stelle der Runde mit einem Beispieloutfit. Dein Startpunkt und deine Ausrüstung gelten in der echten 3D-Fahrt. Bei reduzierter Bewegung bleibt das erste Bild stehen.
+Das vollständige Entwicklungspaket enthält für alle fünf Strecken [Aufnahmen bei drei Lichtstimmungen](../tools/welcome/README.md). Beim Blättern bleibt die 3D-Welt geschlossen. Ohne Film zeigt Strom das erste Bild oder eine verfügbare Aufnahme der Strecke. Fehlen auch die Fotos, erscheint eine Illustration mit dem Höhenprofil der Runde. Die Aufnahme zeigt eine charakteristische Stelle der Runde mit einem Beispieloutfit. Dein Startpunkt und deine Ausrüstung gelten in der echten 3D-Fahrt. Bei reduzierter Bewegung bleibt das erste Bild stehen. Für Paderborn sind auch die [ursprünglichen Vorschauen](../tools/welcome/README.md#paderborn) separat erhältlich.
 
 ## Städte entdecken
 
-Unter [Strom entdecken](http://localhost:5190/entdecken/) wechseln beim Scrollen vier Ansichten zwischen Düsseldorf und Berlin. Die Fahrerin tritt an derselben Stelle weiter. Die Pfeiltasten wechseln den Ort, die Pause hält die Pedale an. **App öffnen** führt zur Startseite. Die [Aufnahmen und ihre Prüfung](../tools/entdecken/README.md) sind Teil der lokalen Ausgabe.
+Auf [Strom entdecken](http://localhost:5190/entdecken/) fährt eine Radfahrerin durch vier Ansichten von Düsseldorf und Berlin. Beim Scrollen wechseln die Orte unter ihr. Weiter unten kannst du vier Strecken in Düsseldorf und Berlin auf der Karte ansehen und ein Stück mitfahren. **App öffnen** führt zur Startseite. Für die [Ausgabe mit bewegter Umgebung und Film](../tools/entdecken/README.md) gibt es ein separates Medienpaket.
 
 ## Die erste Fahrt
 
@@ -78,6 +82,12 @@ Im Menü **Gemeinsam fahren** wählst du einen Rufnamen. Du kannst auch während
 | --------- | -------------------------------------------------- |
 | Leertaste | Pause oder weiter                                  |
 | ↑ und ↓   | Simulierte Leistung in 10-Watt-Schritten verändern |
+| + und −   | Wattziel im Hauptteil um 1 Watt ändern             |
+| T         | Training einrichten oder anpassen                  |
+| X         | Rollensteuerung stoppen                            |
+| G         | In der freien Probefahrt zur Gangwahl wechseln     |
+| ← und →   | In der Gangwahl leichter oder schwerer schalten    |
+| 0         | In der freien Probefahrt ausrollen                 |
 | C         | Kamera wechseln                                    |
 | P         | Streckenfoto ohne Anzeigen als PNG speichern       |
 | R         | In der Pause den 3D-Rückblick öffnen               |
@@ -86,6 +96,8 @@ Im Menü **Gemeinsam fahren** wählst du einen Rufnamen. Du kannst auch während
 | D         | Im Rollen nach der Flasche greifen                 |
 | S         | Ton aktivieren oder stummschalten                  |
 | F         | Vollbild wechseln                                  |
+
+Die 13 [virtuellen Gänge](../src/freeride/README.md) der Probefahrt verändern die Trittfrequenz der Figur. Mit **G** wechselst du zurück zur Wattwahl. Die Gangwahl gibt es nur in der Probefahrt ohne Trainingsplan. An einer echten Rolle bleibt die Schaltung bei dir.
 
 Unter **Einstellungen → Darstellung → Bildrate der Fahrt** siehst du die Bildrate der letzten 60 sichtbaren Fahrsekunden, den Durchschnitt der gesamten Messung und den längsten Bildabstand mit Streckenabschnitt und gefahrenem Kilometer. Pausen, ausgeblendete Tabs, Umkleide und Rückblick sind ausgenommen. Der Verlauf bleibt nur bis zum nächsten Training oder Neuladen im Arbeitsspeicher. Er beschreibt die Abstände der gezeichneten Browserbilder. Ob jedes Bild auf dem Bildschirm ankommt, kann der Browser hier nicht messen.
 
@@ -107,11 +119,24 @@ Der Rückblick verwendet die aufgezeichnete Strecke und aktive Fahrzeit mit der 
 
 ## Trainingsplan und Rollensteuerung
 
-Über **Training** wählst du freie Fahrt, ein Wattziel oder deinen eigenen Pulsbereich. Warm-up und Cooldown sind optional. Mit **T** kannst du unterwegs einen Plan beginnen, das Ziel ändern oder den Abschnitt wechseln. Ohne Zeitvorgabe wechselst du selbst. Am Ende des Plans läuft die Aufzeichnung weiter.
+Auf der Startseite öffnet **Freie Fahrt** oder das eingestellte Ziel die Trainingsauswahl. Auch **T** bringt dich dorthin. Wenn du einfach losfahren möchtest, kannst du einen vorhandenen Trainingsplan mit dem Kreuz daneben entfernen. Dein Startpunkt und dein Zeit- oder Distanzziel bleiben erhalten.
 
-Ein Ziel allein ändert den Widerstand nicht. Eine kompatible FTMS-Rolle lässt sich während der Fahrt in **Training** steuern. Prüfe Obergrenze und Startwert und bestätige mit **Mit … W regeln**. Bei einem Pulsziel gilt die Obergrenze auch für automatische Anpassungen. Der große Wert im Cockpit ist deine Leistung. „Soll“ ist die von der Rolle bestätigte Vorgabe.
+Für ein Training mit Vorgabe wählst du ein Wattziel oder einen Pulsbereich. Unter **Einstellungen → Training → Alle Pulszonen** kannst du deine eigenen Grenzen für die Zonen 1 bis 5 speichern. Für die Pulsregelung braucht Strom ein aktuelles Pulssignal. Warm-up und Cooldown sind optional.
 
-**X** oder **Regelung stoppen** schaltet die Steuerung aus. Nach einer Pause, einer Unterbrechung oder einem Neustart musst du erneut freigeben. Wenn die Rolle die Rückgabe nicht bestätigt, zeigt Strom den möglichen Restwiderstand an. In diesem Fall den Widerstand an der Rolle prüfen. Die [Steuerung](../src/sensors/Zielwatt.md) ist bisher nur an simulierten Rollen geprüft.
+### Vor dem Losfahren
+
+- **Freigeben & fahren** erlaubt Strom, für dieses Workout die Leistung auf einer kompatiblen FTMS-Rolle zu regeln. Prüfe vorher die Wattgrenze und den Startwert. Strom gibt die erste Wattzahl vor, sobald du trittst und die nötigen Messwerte vorliegen.
+- **Ohne Regelung fahren** lässt deinen Plan mitlaufen. Du behältst die Kontrolle über den Widerstand.
+
+### Während der Fahrt
+
+Deine gemessene Leistung steht groß im Cockpit. **Soll** zeigt die von der Rolle bestätigte Vorgabe. Bei einem festen Wattziel änderst du die Vorgabe im Hauptteil mit **+** und **−** um jeweils 1 W. Unterstützt die Rolle nur größere Schritte, steht neben deinem Wunsch unter **Rolle** der bestätigte Wert. Bei einem Pulsziel hält Strom im Hauptteil die Leistungsvorgabe, solange dein Puls im Zielbereich liegt. Eine ausdrücklich gewählte Absenkung oder eine niedrigere Wattgrenze gilt trotzdem.
+
+Im Cockpit springst du mit **Zum Hauptteil** oder **Zum Cooldown** direkt in den nächsten Abschnitt. **T** öffnet das Trainingsziel. Dort kannst du das Ziel ändern, den nächsten Abschnitt starten oder über **Mit … W regeln** die Steuerung einschalten. Mit **X** oder **Regelung stoppen** gibst du die Steuerung zurück. Du kannst nach dem letzten Abschnitt weiterfahren und die ganze Fahrt speichern.
+
+Hast du vor dem Losfahren freigegeben, kann Strom nach einem kurzen Halt mit niedrigerer Vorgabe wieder einsteigen. Die Rolle muss die Entlastung und die Rückgabe bestätigen. Strom wartet höchstens 90 Sekunden auf den Wiederantritt. Bei einem Pulsziel endet das Warten schon nach 15 Sekunden ohne brauchbaren Puls. Nach einer manuellen Pause, einem Verbindungsabbruch oder einem Neustart musst du die Steuerung erneut freigeben.
+
+Falls die Rückgabe unklar bleibt, prüfe den Widerstand an der Rolle. Eine Bestätigung belegt nur, dass die Rolle den Befehl angenommen hat. Die [Rollensteuerung](../src/sensors/Zielwatt.md) haben wir bisher mit simulierten Geräten geprüft. Zum Nachvollziehen der Befehle kannst du unter **Sensoren → Smarttrainer → Signal prüfen** ein Protokoll starten und lokal speichern.
 
 ## Messwerte und lokale Daten
 
@@ -121,7 +146,7 @@ Unter **Sensoren → Smarttrainer → Signal prüfen** lässt sich vor der Fahrt
 
 Für **WHOOP** zuerst in der WHOOP-App [HR Broadcast](https://support.whoop.com/s/article/Heart-Rate-Broadcast?language=en_US) einschalten. In Strom **Sensoren → Pulssensor → Verbinden** wählen und das Band freigeben. Ein aktueller Wert trägt dort den Hinweis **Live**. Nach dem Schließen des Fensters zeigt ein Herz neben dem Bluetooth-Symbol den Puls schon vor dem Losfahren. Nach sieben Sekunden ohne Messung erscheint ein Strich anstelle der letzten Zahl. Beim Trennen des Bands verschwindet die Anzeige, sofern auch die Rolle keinen Puls sendet. Die Kopplung mit einem echten Band wurde am Mac bestätigt. Gleichzeitige Aufzeichnung von Rolle und Band, Ausfall und Rückkehr wurden mit simulierten Geräten geprüft. Die [Testplanung für WHOOP und Apple Watch](Apple-Watch.md) beschreibt den nächsten Gerätetest.
 
-Verliert die Rolle die Verbindung, pausiert das Training. **Neu verbinden** versucht in diesem Chrome-Tab die zuletzt gewählte Rolle einmal zu erreichen. Beim Start und beim Fortsetzen läuft die Zeit erst mit einem positiven Wattwert. Beim Ausrollen während der Fahrt zählen auch 0 Watt. Über **Sensoren** kannst du weiterhin ein anderes Gerät auswählen. Wer dort einen Sensor erneut verbindet, entscheidet anschließend im Cockpit selbst, wann es weitergeht. Nach einem Neuladen oder bei der Mac-Suche ist die Auswahl erneut erforderlich. Die Steigung beeinflusst das virtuelle Tempo. Die [Voraussetzungen für eine spätere Steigungssteuerung](Trainer-Simulation.md) sind separat beschrieben.
+Verliert die Rolle die Verbindung, pausiert das Training. **Neu verbinden** versucht in diesem Chrome-Tab die zuletzt gewählte Rolle einmal zu erreichen. Beim Start und beim Fortsetzen läuft die Zeit erst mit einem positiven Wattwert. Beim Ausrollen zählt die Fahrzeit weiter. Steht das Rad und du trittst nicht mehr, pausieren Uhr und Workout. Trittst du wieder, geht es von selbst weiter. Bleiben die Messwerte aus, musst du die Fahrt selbst fortsetzen. Über **Sensoren** kannst du weiterhin ein anderes Gerät auswählen. Wer dort einen Sensor erneut verbindet, entscheidet anschließend im Cockpit selbst, wann es weitergeht. Nach einem Neuladen oder bei der Mac-Suche ist die Auswahl erneut erforderlich. Die Steigung beeinflusst das virtuelle Tempo. Die [Voraussetzungen für eine spätere Steigungssteuerung](Trainer-Simulation.md) sind separat beschrieben.
 
 Die [Bluetooth-Anleitung](../src/sensors/README.md) beschreibt Gerätesuche, Leistung, Puls und Trittfrequenz. Auf Apple Silicon kann der Start zusätzlich den lokalen Swift-Helfer bauen, wenn die Xcode-Kommandozeilenwerkzeuge vorhanden sind. Chrome bleibt auch ohne Helfer nutzbar.
 

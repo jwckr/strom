@@ -2,9 +2,11 @@ import type { Page } from '@playwright/test'
 
 /** In-browser FTMS rig. The page never sees the computer's Bluetooth adapter.
  * A target and an actual measurement are separate: an ERG trainer may be asked
- * for 120 W while its last packet still reports only 90 W. Cadence is optional. */
-export async function trainingRig(page: Page, readOnly = false) {
-  await page.addInitScript((readOnly) => {
+ * for 120 W while its last packet still reports only 90 W. Cadence is optional.
+ * `stepW` is the grid of its targets. Anything in between is refused. */
+export async function trainingRig(page: Page, readOnly = false, stepW = 5) {
+  const options = { readOnly, stepW }
+  await page.addInitScript(({ readOnly, stepW }) => {
     if (!localStorage.getItem('strom.settings.1'))
       localStorage.setItem('strom.settings.1', JSON.stringify({ quality: 'eco' }))
     const writes: number[][] = []
@@ -12,9 +14,11 @@ export async function trainingRig(page: Page, readOnly = false) {
     let power = 90,
       pulse = 127,
       cadence = 0
+    let duringReset: number[] | undefined
     let granted = false,
       rejectReset = false,
-      resetDelay = 15
+      resetDelay = 15,
+      targetDelay = 15
     const bytes = (...a: number[]) => new DataView(new Uint8Array(a).buffer)
     class Characteristic extends EventTarget {
       value = bytes()
@@ -54,13 +58,20 @@ export async function trainingRig(page: Page, readOnly = false) {
         if (op === 0) granted = true
         else if (!granted) answer = 5
         else if (op === 1) {
+          if (duringReset) {
+            status.send(...duringReset)
+            duringReset = undefined
+          }
           if (rejectReset) answer = 4
           else granted = false
         } else if (op === 5) {
           const w = new DataView(value.buffer, value.byteOffset, value.byteLength).getInt16(1, true)
-          if (w < 5 || w > 600 || w % 5) answer = 3
+          if (w < 5 || w > 600 || (w - 5) % stepW) answer = 3
         } else if (op !== 7 && op !== 8) answer = 2
-        setTimeout(() => point.send(0x80, op, answer), op === 1 ? resetDelay : 15)
+        setTimeout(
+          () => point.send(0x80, op, answer),
+          op === 1 ? resetDelay : op === 5 ? targetDelay : 15,
+        )
       },
     })
     function peripheral(name: string, service: number, characteristics: Map<number, Characteristic>) {
@@ -100,7 +111,7 @@ export async function trainingRig(page: Page, readOnly = false) {
         [0x2ada, status],
         [0x2ad9, point],
         [0x2acc, new Characteristic({}, [2, 64, 0, 0, readOnly ? 0 : 8, 0, 0, 0])],
-        [0x2ad8, new Characteristic({}, [5, 0, 88, 2, 5, 0])],
+        [0x2ad8, new Characteristic({}, [5, 0, 88, 2, stepW, 0])],
       ]),
     )
     const belt = peripheral('WHOOP-Test', 0x180d, new Map([[0x2a37, heart]]))
@@ -127,12 +138,15 @@ export async function trainingRig(page: Page, readOnly = false) {
       value: {
         calls,
         writes,
+        report: (...message: number[]) => status.send(...message),
         update(patch: {
           power?: number
           pulse?: number
           cadence?: number
           rejectReset?: boolean
           resetDelay?: number
+          targetDelay?: number
+          duringReset?: number[]
           drop?: 'bike' | 'heart'
         }) {
           power = patch.power ?? power
@@ -140,14 +154,18 @@ export async function trainingRig(page: Page, readOnly = false) {
           pulse = patch.pulse ?? pulse
           rejectReset = patch.rejectReset ?? rejectReset
           resetDelay = patch.resetDelay ?? resetDelay
+          targetDelay = patch.targetDelay ?? targetDelay
+          duringReset = patch.duringReset ?? duringReset
           if (patch.drop === 'bike') trainer.gatt.disconnect()
           if (patch.drop === 'heart') belt.gatt.disconnect()
         },
       },
     })
-  }, readOnly)
+  }, options)
   return {
     writes: (): Promise<number[][]> => page.evaluate(() => Reflect.get(window, 'rig').writes),
+    report: (...message: number[]) =>
+      page.evaluate((data) => Reflect.get(window, 'rig').report(...data), message),
     calls: (): Promise<number[]> => page.evaluate(() => Reflect.get(window, 'rig').calls),
     update: (patch: {
       power?: number
@@ -155,6 +173,8 @@ export async function trainingRig(page: Page, readOnly = false) {
       cadence?: number
       rejectReset?: boolean
       resetDelay?: number
+      targetDelay?: number
+      duringReset?: number[]
       drop?: 'bike' | 'heart'
     }) => page.evaluate((input) => Reflect.get(window, 'rig').update(input), patch),
   }

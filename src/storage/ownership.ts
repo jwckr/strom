@@ -3,6 +3,7 @@ import type { Entry } from './journal'
 
 const heldKey = (id: string) => 'strom.recording.' + id
 const lastRide = 'strom.recording'
+const openReturn = (id: string) => 'strom.return.' + id
 
 export class RecordingBusy extends Error {
   constructor() {
@@ -19,6 +20,36 @@ export function rememberRecording(id?: string) {
     else window.sessionStorage.removeItem(lastRide)
   } catch {
     // Blocked storage must not stop a ride.
+  }
+}
+
+/** What an unproven return of the trainer left to warn about: the highest target that may still
+ * apply, or `open` if none is known. */
+export type Leftover = number | 'open'
+
+/** Keeps the warning of this ride for a reload of this tab, and only that: neither the trainer nor
+ * any permission. Never part of the journal or a backup. Nothing left to warn about removes it,
+ * but never the note of another ride that is still open. */
+export function rememberLeftover(id: string, left?: Leftover) {
+  if (typeof window === 'undefined') return
+  try {
+    if (left === undefined) window.sessionStorage.removeItem(openReturn(id))
+    else window.sessionStorage.setItem(openReturn(id), String(left))
+  } catch {
+    // Without storage, the warning lasts until the reload, as long as this page.
+  }
+}
+
+/** Only for the very ride it was noted in. Anything unreadable counts as nothing. */
+export function recentLeftover(id: string): Leftover | undefined {
+  if (typeof window === 'undefined') return
+  try {
+    const left = window.sessionStorage.getItem(openReturn(id))
+    if (left === 'open') return left
+    // The trainer reports watts as a signed 16-bit number.
+    if (left && /^[1-9]\d{0,4}$/.test(left) && Number(left) <= 0x7fff) return Number(left)
+  } catch {
+    // Blocked or damaged. A warning needs a finding.
   }
 }
 

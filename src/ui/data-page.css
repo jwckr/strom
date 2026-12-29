@@ -337,6 +337,22 @@
   touch-action: pan-y;
   cursor: crosshair;
 }
+/* Focus follows the active time, clear of the legend and the time scale. */
+.data-page .lane-slider:focus-visible:has(~ .lane-cursor) {
+  outline: none;
+}
+.data-page .lane-slider:focus-visible ~ .lane-cursor {
+  background: var(--lime);
+  box-shadow: 0 0 0 1.5px #0e1019;
+}
+.data-page .lane-slider:focus-visible ~ .lane-cursor b {
+  color: var(--lime);
+}
+@media (forced-colors: active) {
+  .data-page .lane-slider:focus-visible ~ .lane-cursor {
+    outline: 2px solid Highlight;
+  }
+}
 .dash .lane-slider {
   cursor: default;
 }
@@ -701,6 +717,11 @@
   padding: 0 calc(var(--u) * 34) 0 calc(var(--u) * 30);
   font-size: max(20px, calc(var(--u) * 34));
 }
+/* Keep long replay times clear of the last split, even with translated labels. */
+.report-place .report-replay {
+  padding-inline: calc(var(--u) * 22);
+  font-size: max(20px, calc(var(--u) * 28));
+}
 .report-tools {
   display: flex;
   align-items: center;
@@ -751,6 +772,38 @@
   border-left: 2px dotted #fff;
   vertical-align: -0.15em;
 }
+/* The caption of the time in the goal may run below the name of the place. */
+.report:has(.report-pulse) .report-place p {
+  margin-bottom: calc(var(--u) * 20);
+}
+/* A longer button than for the 3D review, so the sections end earlier. */
+.report:not([data-narrow], [data-tight]):has(.report-return) .ride-sections {
+  width: calc(var(--u) * 640);
+}
+/* Tablets held sideways: the 3D button below a smaller map leaves the line of the sections free. */
+.report[data-tight] .report-map {
+  width: calc(var(--u) * 228);
+  height: calc(var(--u) * 228);
+}
+.report[data-tight] .report-place {
+  display: contents;
+}
+.report[data-tight] .report-place > * {
+  position: absolute;
+  z-index: 1;
+}
+.report[data-tight] .report-place p {
+  right: calc(var(--u) * 316);
+  top: calc(var(--u) * 260);
+  margin: 0;
+}
+.report[data-tight] .report-place .lane-button {
+  right: calc(var(--u) * 64);
+  top: calc(var(--u) * 352);
+}
+.dash[data-tight] .data-hint {
+  min-height: 0;
+}
 /* Phones and upright windows */
 .data-page[data-narrow] .data-veil {
   background: linear-gradient(180deg, #0b100ff0 0, #0b100fc2 60%, #0b100f99 100%);
@@ -784,6 +837,15 @@
   right: 0;
   overflow-x: auto;
   scrollbar-width: none;
+}
+.dash[data-upright] .lane-others {
+  right: var(--gap);
+  flex-wrap: wrap;
+  row-gap: 0;
+  overflow: visible;
+}
+.dash[data-upright] .lane-others .data-choice {
+  margin-left: auto;
 }
 .data-page[data-narrow] .lane-value {
   width: auto;
@@ -850,12 +912,16 @@
 }
 .report[data-narrow] .report-place {
   right: calc(var(--gap) + var(--u) * 30);
-  top: auto;
-  bottom: calc(100% - var(--u) * 388);
+  top: calc(var(--u) * 112);
   height: auto;
 }
+/* Beside the way back, the only line without other content on the right. */
 .report[data-narrow] .report-place .lane-button {
+  height: calc(var(--u) * 46);
+  min-height: 40px;
   margin-right: 0;
+  padding: 0 calc(var(--u) * 26);
+  font-size: max(18px, calc(var(--u) * 27));
 }
 .report[data-narrow] .lane-legend {
   left: var(--gap);

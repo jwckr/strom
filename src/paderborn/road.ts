@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Circuit } from '../world/course'
-import { bakedSurface, disposeGroup, StreetObjects, Surface } from '../world/geometry'
+import { bakedVariants, disposeGroup, StreetObjects, Surface } from '../world/geometry'
 import { offset } from '../world/path'
 import { EDGE, laneAt, lanes } from './lanes'
 import { grain } from './terrain'
@@ -23,12 +23,13 @@ export function createValleyRoad(course: Circuit, manager?: T.LoadingManager) {
   const root = new T.Group()
   root.name = 'Paderborn · Fahrbahn'
   const lane = laneAt(course.length)
+  const [asphalt, track] = bakedVariants('asphalt', manager, [0.3], [0.42])
+  const [setts, slabs] = bakedVariants('setts', manager, [0.3, 0xf6efe6], [0.16])
   const materials = {
-    // Two decades of sun leave asphalt a warm light grey, farm tracks even paler.
-    asphalt: bakedSurface('asphalt', 0.3, manager, 0xffffff),
-    track: bakedSurface('asphalt', 0.42, manager, 0xfff6e4),
-    setts: bakedSurface('setts', 0.3, manager, 0xf6efe6),
-    slabs: bakedSurface('setts', 0.16, manager, 0xffffff),
+    asphalt,
+    track,
+    setts,
+    slabs,
     granite: new T.MeshStandardMaterial({
       color: 0x9d9a92,
       map: grain(61, 0.3),
@@ -199,6 +200,8 @@ export function createValleyRoad(course: Circuit, manager?: T.LoadingManager) {
   }
   return {
     root,
+    // Crossings borrow the same asphalt until this world is retired.
+    asphalt,
     update() {},
     dispose() {
       disposeGroup(root)

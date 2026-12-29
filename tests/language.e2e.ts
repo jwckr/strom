@@ -32,6 +32,9 @@ test('switches to English in the settings and keeps it, with every page translat
   await button('Workout starten').click()
   await button('Einstellungen').click()
   await page.getByRole('radio', { name: 'Bedienung' }).or(button('Bedienung')).first().click()
+  const demo = (label: string) => page.getByRole('group', { name: label, exact: true }).locator('kbd')
+  await expect(demo('Probefahrt')).toHaveText(['↑ / ↓', 'G', '← / →', '0'])
+  await expect(demo('Fahrt')).toContainText(['+ / −'])
   await button('English').click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(button('Start workout')).toBeVisible()
@@ -52,6 +55,10 @@ test('switches to English in the settings and keeps it, with every page translat
   await button('Settings').click()
   for (const name of ['Display', 'Sound', 'Controls', 'Training']) {
     await page.getByRole('radio', { name }).or(button(name)).last().click()
+    if (name === 'Controls') {
+      await expect(demo('Demo ride')).toHaveText(['↑ / ↓', 'G', '← / →', '0'])
+      await expect(demo('Ride')).toContainText(['+ / −'])
+    }
     await expectEnglish(page)
   }
   await page.keyboard.press('Escape')
@@ -71,4 +78,48 @@ test('the kit room offers the same choices in English', async ({ page }) => {
   // The tabs use German words as keys. Without them the lanes would stay empty.
   await expect(page.getByRole('button', { name: 'Yellow jersey', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Jersey colour Lime', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Rider', exact: true }).click()
+  const builds = page.getByRole('group', { name: 'Build', exact: true })
+  await expect(builds.getByRole('button')).toHaveText(['Slim', 'Medium', 'Broad'])
+  await expect(builds.getByRole('button', { pressed: true })).toHaveText('Medium')
+  await expect(page.locator('.fitting .lane-note')).toContainText(
+    'Male rider · Medium build · Skin tone',
+  )
+  await builds.getByRole('button', { name: 'Broad' }).click()
+  await expect(page.locator('.fitting .lane-note')).toContainText('Male rider · Broad build')
+})
+
+test('keeps the complete shortcut list visible in portrait and landscape', async ({ page }) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Workout starten').click()
+  await button('Einstellungen').click()
+  await button('Bedienung').click()
+  const rows = page.locator('dialog[open] ul.lane-options')
+  await expect(rows.locator('kbd')).toHaveCount(17)
+  for (const [width, height] of [
+    [768, 1024],
+    [962, 740],
+    [1024, 600],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const clipped = () =>
+      rows.evaluateAll((lists) =>
+        lists
+          .filter((list) => {
+            if (list.scrollWidth > list.clientWidth + 2 || list.hasAttribute('data-after')) return true
+            const rect = list.getBoundingClientRect()
+            if (Math.abs(rect.right - innerWidth) > 1 || rect.bottom > innerHeight) return true
+            return [...list.children].some((item) => {
+              const label = document.createRange()
+              label.selectNodeContents(item)
+              const line = label.getBoundingClientRect()
+              return line.top < rect.top - 1 || line.bottom > rect.bottom + 1 || line.right >= innerWidth
+            })
+          })
+          .map((row) => row.textContent),
+      )
+    await expect.poll(clipped, { message: `Shortcuts at ${width} × ${height}` }).toEqual([])
+  }
 })

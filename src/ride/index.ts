@@ -169,7 +169,7 @@ export class RideEngine {
   }
 
   /** The reading applies to the entire supplied interval. Do not advance while paused. */
-  advance(dtSeconds: number, input: Reading): RideFrame {
+  advance(dtSeconds: number, input: Reading, clock: 'continuous' | 'moving' = 'continuous'): RideFrame {
     if (!nonnegative(dtSeconds) || dtSeconds > MAX_INTERVAL_SECONDS) {
       throw new RangeError('Invalid ride interval')
     }
@@ -177,6 +177,7 @@ export class RideEngine {
     const reading = readingOf(input)
     const { weightKg, bikeKg, ftp } = this.config
     const zone = powerZone(reading.powerW, ftp)
+    const coasting = clock === 'moving' && reading.powerW === 0 && !reading.cadenceRpm
     let frame = this.current
     let partial = this.partial
     // Keep fractional time local to a second, even hours into the ride.
@@ -186,11 +187,20 @@ export class RideEngine {
     const pending: RideFrame[] = []
 
     while (end > 0) {
-      const until = Math.min(end, 1)
-      const dt = until - (partial?.seconds ?? 0)
+      const start = partial?.seconds ?? 0
+      let until = Math.min(end, 1)
+      let dt = until - start
+      let stopped = false
+      const motion = move(frame, dt, reading.powerW, weightKg + bikeKg, this.gradeAt, this.limitAt, coasting ? at => {
+        stopped = true
+        if (at < dt) {
+          dt = at
+          until = start + at
+        }
+      } : undefined)
+      if (!dt) break
       const mean = partial ? meanReading(partial.mean, reading, dt / until) : reading
       const seconds = this.history.length + pending.length + until
-      const motion = move(frame, dt, reading.powerW, weightKg + bikeKg, this.gradeAt, this.limitAt)
       const totals = {
         ...motion, seconds,
         gradePercent: this.gradeAt(motion.distanceM),
@@ -208,6 +218,7 @@ export class RideEngine {
       } else {
         partial = { seconds: until, mean }
       }
+      if (stopped) break
       end -= until
     }
 

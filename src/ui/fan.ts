@@ -7,7 +7,8 @@ type Press = { pointerType: string }
 type Tap = { detail: number; stopPropagation: () => void; preventDefault: () => void }
 
 /** Side actions of the ride control. They unfold for a mouse, keyboard focus or a tap. What a finger
- * has not seen yet, it cannot trigger: the first tap beside the main button only unfolds. */
+ * has not seen yet, it cannot trigger: the first tap on a folded action only unfolds. Finishing never
+ * folds, so it only waits for the moment in which the whole control has just appeared. */
 export class Fan {
   private hovered = false
   private focused = false
@@ -16,10 +17,15 @@ export class Fan {
   private since = -Infinity
   /** Whether the current touch may trigger a side action. Decided when the finger comes down. */
   private touch?: boolean
+  /** The same for an action that is always visible. */
+  private seen = false
+  private readonly shown: number
   private timer?: ReturnType<typeof setTimeout>
   private readonly listeners = new Set<() => void>()
 
-  constructor(private readonly now: () => number = () => performance.now()) {}
+  constructor(private readonly now: () => number = () => performance.now()) {
+    this.shown = now()
+  }
 
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener)
@@ -59,6 +65,7 @@ export class Fan {
     this.change(() => (this.held = false))
   }
   press(event: Press) {
+    this.seen = this.now() - this.shown >= settleMs
     this.touch =
       event.pointerType === 'mouse'
         ? undefined
@@ -68,13 +75,13 @@ export class Fan {
     this.touch = undefined
   }
   /** Runs before the buttons see the click. The main button always works at once. */
-  click(event: Tap, main: boolean) {
+  click(event: Tap, main: boolean, visible = false) {
     const allowed = this.touch
     this.touch = undefined
     // Keyboard and assistive technology click without a preceding press.
     if (allowed === undefined || event.detail === 0) return
     this.hold()
-    if (allowed || main) return
+    if (allowed || main || (visible && this.seen)) return
     event.preventDefault()
     event.stopPropagation()
   }

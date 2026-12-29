@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import { ShaderMaterial, UniformsLib, UniformsUtils, type Texture } from 'three'
 
 // Most sites end within the terrain mesh. Long water views extend
@@ -145,8 +146,7 @@ export function foliage(atlas: Texture) {
     },
   })
   material.onBeforeCompile = (shader, renderer) => {
-    if (renderer.getContext().getContextAttributes()?.antialias)
-      shader.defines = { ...shader.defines, BANK_MSAA: 1 }
+    if (hasCoverage(renderer)) shader.defines = { ...shader.defines, BANK_MSAA: 1 }
   }
   return material
 }

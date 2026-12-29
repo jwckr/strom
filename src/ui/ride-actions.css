@@ -1,5 +1,5 @@
 /* Lower right half of the cockpit: the ride control and the ride menu.
-   Both end in the three slanted lanes of the brand. The slant matches --slant in menu-bar.css. */
+   The menu ends in the three slanted lanes of the brand. The slant matches --slant in menu-bar.css. */
 .ride-bottom {
   --slant: -14.574deg;
   --lanes: linear-gradient(
@@ -33,59 +33,61 @@
 .fan:not([data-open]) .lap-ring circle:first-child {
   stroke: #ffffff3d;
 }
-.fan :is(.transport-name, .demo-input span, .demo-input svg, .transport-finish > span) {
+.fan :is(.transport-name, .demo-input span, .demo-input svg) {
   transition:
     opacity 0.18s,
     transform 0.28s var(--smooth);
-}
-.fan .transport-finish {
-  position: relative;
-  padding-right: 32px;
-  /* The lanes reach into the free space beside the control and take no width from the place name. */
-  margin-right: -32px;
 }
 .fan .transport-finish > span {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-/* Folded, the lanes sit beside the pause button and show that there is more. */
-.fan .transport-finish::after {
-  content: '';
-  position: absolute;
-  left: calc(100% - 22px);
-  top: 50%;
-  width: 18px;
-  height: 20px;
-  transform: translateY(-50%) skewX(var(--slant));
-  background: var(--lanes);
-  transition: left 0.28s var(--smooth);
-}
 .fan:not([data-open]) :is(.transport-name, .demo-input span, .demo-input svg) {
   opacity: 0;
   transform: translateX(12px);
 }
-.fan:not([data-open]) .transport-finish > span {
-  opacity: 0;
-  transform: translateX(-12px);
-}
-.fan:not([data-open]) .transport-finish::after {
-  left: 4px;
-}
 /* A short detour of the pointer does not fold the actions away. */
-.fan:not([data-open])
-  :is(
-    .transport-name,
-    .demo-input span,
-    .demo-input svg,
-    .transport-finish > span,
-    .transport-switch span
-  ),
-.fan:not([data-open]) .transport-finish::after {
+.fan:not([data-open]) :is(.transport-name, .demo-input span, .demo-input svg, .transport-switch span) {
   transition-delay: 0.25s;
 }
 .fan .demo-input .icon-button:hover {
   background: none;
+}
+
+/* The same hit areas for watts and all thirteen gears, in either language. */
+.demo-mode {
+  width: 6.4em;
+  min-height: 44px;
+  text-shadow: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.demo-input .demo-mode span {
+  display: grid;
+  padding: 0;
+  gap: 0.12em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.demo-mode b {
+  font-weight: 610;
+}
+.demo-mode small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  font-size: 0.84em;
+  color: var(--lime);
+}
+.demo-mode:hover {
+  color: var(--lime);
+}
+@media (min-width: 768px) {
+  .demo-input:has(.demo-mode) .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 /* Ride menu. Never wider than the six symbols it replaces, so the place name keeps its room. */

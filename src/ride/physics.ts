@@ -30,6 +30,8 @@ export function move(
   massKg: number,
   gradeAt: (distanceM: number) => number,
   limitAt?: (distanceM: number) => number,
+  /** A stopped trainer can freeze its clock at the same instant as its distance. */
+  onStop?: (afterSeconds: number) => void,
 ): Motion {
   let { speedMps, distanceM, ascentM } = initial
   const steps = Math.ceil(seconds * STEPS_PER_SECOND)
@@ -62,6 +64,13 @@ export function move(
     const ds = next < 0 ? dt * speedMps ** 2 / (2 * (speedMps - next)) : dt * mean
     distanceM += ds
     ascentM += Math.max(0, ds * sin)
+    if (onStop && next <= 0) {
+      // As in ds above, velocity falls linearly in the last integration step.
+      const last = speedMps === 0 ? 0 : dt * speedMps / (speedMps - next)
+      onStop(Math.min(seconds, i * dt + last))
+      speedMps = 0
+      break
+    }
     speedMps = Math.max(0, next)
     if (speedMps === 0 && ds === 0) break
   }

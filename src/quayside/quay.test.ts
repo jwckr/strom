@@ -50,6 +50,33 @@ describe('Burgplatz and Kasematten', () => {
   // Only the two inner-city courses visit Burgplatz. The long circuit
   // starts north of this promenade and has its own dike road.
   for (const course of [circuits.city, circuits.north]) {
+    it('prepares the permanent quay surfaces before entering view on ' + course.id, () => {
+      const quay = createQuay(course)
+      try {
+        quay.update(1e5, 1e5)
+        expect(quay.root.visible).toBe(false)
+        const surfaces = quay.warmup()
+        const bank = quay.root.getObjectByName('Wellenpflaster')!.parent!
+        expect(surfaces).toHaveLength(bank.children.length)
+        for (const mesh of bank.children) {
+          expect(surfaces).toContain(mesh)
+          expect(mesh.parent).toBe(bank)
+        }
+        expect(surfaces.map((mesh) => mesh.name)).toEqual(
+          expect.arrayContaining([
+            'Wellenpflaster',
+            'Kaikante',
+            'Unteres Rheinwerft',
+            'Kaiabdeckung',
+            'Hochwassermauer',
+          ]),
+        )
+        expect(quay.root.visible).toBe(false)
+      } finally {
+        quay.dispose()
+      }
+    })
+
     it('supports every seat and both soles on ' + course.id, () => {
       const quay = createQuay(course)
       const { people, root } = quay

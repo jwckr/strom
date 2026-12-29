@@ -339,7 +339,7 @@ it('rejects broken, truncated, oversized and unrelated files without touching ex
     new Blob([corrupt]),
     blob.slice(0, -1),
     new Blob([blob, blob]),
-    await pack(' '.repeat(512 * 1024) + '\n'),
+    await pack(' '.repeat(1024 * 1024) + '\n'),
     await pack(new Uint8Array([0xc3, 0x28, 10])),
     await pack('{"format":"foreign","version":1,"count":0}\n'),
     await pack(text.replace('"version":2', '"version":3')),

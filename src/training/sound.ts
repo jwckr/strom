@@ -1,3 +1,4 @@
+import { demoGearing } from '../freeride/demo'
 import { playCue } from '../ambience/cue'
 import { createMix, volumes } from '../ambience/mix'
 import { textures, type Textures } from '../ambience/textures'
@@ -149,7 +150,8 @@ export function rideSound(ride: Workout): () => void {
         cueEnd = playCue(context, Math.max(levels.ambientVolume, levels.bikeVolume))
       }
       if (!mix) return
-      const { frontTeeth, rearTeeth, wheelMm } = ride.profile
+      const gear = ride.demoGear
+      const { frontTeeth, rearTeeth, wheelMm } = gear === undefined ? ride.profile : demoGearing(gear)
       const { speedMps, powerW } = ride.frame
       mix({
         ...levels,
@@ -158,9 +160,10 @@ export function rideSound(ride: Workout): () => void {
         wheelMm,
         seconds: ride.worldSeconds ?? ride.frame.seconds,
         speedMps,
-        powerW,
+        powerW: gear === undefined ? powerW : ride.demoPower,
         distance: ride.distance,
-        cadenceRpm: ride.frame.cadenceRpm ?? ride.motion.cadenceRpm,
+        cadenceRpm:
+          gear === undefined ? (ride.frame.cadenceRpm ?? ride.motion.cadenceRpm) : ride.demoPedaling,
       })
     } catch {
       // Keep sensor integration alive if the platform refuses audio.

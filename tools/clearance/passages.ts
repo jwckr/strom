@@ -157,7 +157,7 @@ let spare = { world: new Float64Array(0), stamps: new Uint32Array(0), pass: 0 }
 // The early exits only drop what is certain to miss every edge's bounds. The
 // order of the remaining triangles, cells and edges is part of the contract.
 export function passages(
-  path: Path,
+  path: Pick<Path, 'points' | 'distances'>,
   clearance: Corridor,
   visit?: (at: number, prism: Box3, triangle: Triangle) => void,
 ) {
@@ -174,15 +174,19 @@ export function passages(
     const bounds = new Box3()
       .setFromPoints([new Vector3().copy(a), new Vector3().copy(b)])
       .expandByVector(padding)
-    bounds.min.y += floor - 0.04
-    bounds.max.y += height + 0.04
+    // Both ends continue along the grade. On the descent into Haxtergrund
+    // even a 32 cm extension can drop more than four centimetres.
+    const rise = (b.y - a.y) / len
+    const extension = Math.max(0.04, endCap * Math.abs(rise))
+    bounds.min.y += floor - extension
+    bounds.max.y += height + extension
     // Undefined coordinates never touch anything.
     if ([...bounds.min, ...bounds.max].some(Number.isNaN)) continue
     list.push({
       a,
       dx: (b.x - a.x) / len,
       dz: (b.z - a.z) / len,
-      rise: (b.y - a.y) / len,
+      rise,
       length: len,
       at: path.distances[i],
       bounds,

@@ -3,24 +3,24 @@ import { StartActions } from './StartActions'
 import { TargetLink } from './TrainingPage'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Highlight, Workout } from '../training/session'
+import { wattTarget } from '../training/wattTarget'
+import { DemoControl } from './DemoControl'
+import { WattControl } from './WattControl'
+import { bandAt, personalBands } from '../training/pulseBands'
 import {
   ArrowRight,
   ArrowUpRight,
-  ArrowCounterClockwise,
   Bluetooth,
   BluetoothConnected,
   Camera,
   ChartLineUp,
   Check,
-  CheckCircle,
   FlagCheckered,
   GearSix,
   Heart,
   Lightning,
-  Minus,
   Pause,
   Play,
-  Plus,
   SpinnerGap,
   SpeakerHigh,
   SpeakerSlash,
@@ -34,11 +34,12 @@ import {
   Path,
 } from './icons'
 import { IconButton, Logo } from './shared'
-import { KilometreMark } from './KilometreMark'
+import { RideMessages, rideNotice } from './RideMessages'
 import { distance, elapsed, fixed, rideDistance, num } from './format'
 import { RoomButton } from './RideRoom'
 import { MiniMap, RideLocation } from './Map'
 import './hud-sensors.css'
+import './pulse-bands.css'
 import { Fan } from './fan'
 import './ride-actions.css'
 
@@ -95,6 +96,16 @@ function Sensors({ ride, open }: { ride: Workout; open: Open }) {
   const pulse = ride.pulse
   if (pulse === undefined && cadence === undefined) return null
   const target = ride.pulseTarget
+  // A resumed ride keeps the zone 2 it was recorded with, so that zone and goal never disagree.
+  const bands = personalBands({
+    pulseBands: ride.profile.pulseBands,
+    pulseTarget: ride.session?.session.pulseZone?.target ?? ride.profile.pulseTarget,
+  })
+  // With nothing but zone 2, its own cell already says whether the pulse is inside.
+  const compared = target && !ride.drive.programmed && Object.keys(bands).length === 1
+  const zoned =
+    pulse !== undefined && ride.profile.zoneGuide && !compared && Object.keys(bands).length > 0
+  const band = zoned ? bandAt(bands, pulse) : undefined
   const cells = [cadence, pulse, target].filter((cell) => cell !== undefined).length
   return (
     <button
@@ -111,9 +122,21 @@ function Sensors({ ride, open }: { ride: Workout; open: Open }) {
         </span>
       )}
       {pulse !== undefined && (
-        <span className="pulse">
+        <span className="pulse" data-zoned={zoned || undefined}>
           <Heart weight="fill" aria-hidden="true" />
           <b>{num(pulse)}</b> <small>bpm</small>
+          {band && (
+            <>
+              {' '}
+              <span
+                className="pulse-band"
+                role="img"
+                aria-label={t('Aktuell in Zone ', 'Currently in zone ') + band}
+              >
+                Z{band}
+              </span>
+            </>
+          )}
         </span>
       )}
       {pulse !== undefined && target && (
@@ -175,7 +198,6 @@ function Goals({ ride, finish }: { ride: Workout; finish?: Highlight }) {
     <div className="goal-note">
       {finish && !finish.km ? (
         <span className="goal-arrival" key={finish.id} role="status">
-          <CheckCircle weight="fill" aria-hidden="true" />
           {finish.title} <b>{finish.subtitle}</b>
         </span>
       ) : (
@@ -265,15 +287,17 @@ function Actions({
   open,
   ready,
   pair,
+  tell,
 }: {
   ride: Workout
   open: Open
   ready: boolean
   pair: () => void
+  tell?: (text: string) => void
 }) {
   const { phase } = ride
   if (phase === 'ready') return <StartActions ride={ride} ready={ready} pair={pair} />
-  if (phase === 'waiting')
+  if (phase === 'waiting' && !ride.autoPaused)
     return (
       <div className="action-dock">
         <div className="action-status" role="status">
@@ -306,32 +330,42 @@ function Actions({
         </button>
       </div>
     )
-  return <Transport ride={ride} open={open} ready={ready} pair={pair} />
+  return <Transport ride={ride} open={open} ready={ready} pair={pair} tell={tell} />
 }
 
-/** While riding only the pause button shows. The actions beside it keep their place and their
- * hit area, so that nothing moves under the pointer when they unfold. */
+/** While riding, pause and finish show. The power buttons keep their place and their hit area, so that
+ * nothing moves under the pointer when they unfold. */
 function Transport({
   ride,
   open,
   ready,
   pair,
+  tell,
 }: {
   ride: Workout
   open: Open
   ready: boolean
   pair: () => void
+  tell?: (text: string) => void
 }) {
   const paused = ride.phase === 'paused'
   const [fan] = useState(() => new Fan())
   const unfolded = useSyncExternalStore(fan.subscribe, fan.isOpen, fan.isOpen)
   const area = useRef<HTMLDivElement>(null)
-  useEffect(() => fan.setPaused(paused), [fan, paused])
+  const playPause = useRef<HTMLButtonElement>(null)
+  const keepOpen = paused || ride.autoPaused || ride.demoGear !== undefined
+  useEffect(() => fan.setPaused(keepOpen), [fan, keepOpen])
+  const target = wattTarget(ride)
+  const wish = target?.watts
+  // Show the figure after every step, also for the keys.
+  useEffect(() => {
+    if (wish !== undefined) fan.hold()
+  }, [fan, wish])
   // Chromium may disable the focused +/- button without sending blur.
   useEffect(() => {
     const focused = document.activeElement
     if (!area.current?.contains(focused) || focused?.matches(':disabled')) fan.focus(false)
-  }, [fan, paused, ride.demoPower, ready, ride.pairing.trainer])
+  }, [fan, paused, ride.demoPower, ride.demoGear, wish, ready, ride.pairing.trainer])
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       if (!area.current?.contains(event.target as Node)) fan.release()
@@ -354,13 +388,17 @@ function Transport({
     <div
       ref={area}
       className={'transport fan' + (paused ? ' paused' : '')}
-      data-open={paused || unfolded || undefined}
+      data-open={keepOpen || unfolded || undefined}
       onPointerEnter={(event) => fan.hover(event, true)}
       onPointerLeave={(event) => fan.hover(event, false)}
       onPointerDownCapture={(event) => fan.press(event)}
       onPointerCancel={() => fan.cancel()}
       onClickCapture={(event) =>
-        fan.click(event, !!(event.target as Element).closest('.transport-switch'))
+        fan.click(
+          event,
+          !!(event.target as Element).closest('.transport-switch'),
+          !!(event.target as Element).closest('.transport-finish'),
+        )
       }
       onFocus={(event) => fan.focus(event.target.matches(':focus-visible'))}
       onBlur={(event) => {
@@ -368,31 +406,9 @@ function Transport({
       }}
     >
       {demo && !paused ? (
-        <div
-          className="demo-input"
-          role="group"
-          aria-label={t('Leistung der Probefahrt einstellen', 'Set demo ride power')}
-          title={t(
-            'Mit ↑ und ↓ in 10-Watt-Schritten ändern',
-            'Change in steps of 10 watts with ↑ and ↓',
-          )}
-        >
-          <IconButton
-            label={t('10 Watt weniger', '10 watts less')}
-            disabled={ride.demoPower === 0}
-            onClick={() => ride.setDemoPower(ride.demoPower - 10)}
-          >
-            <Minus weight="bold" />
-          </IconButton>
-          <span>{t('Demo-Watt', 'Demo watts')}</span>
-          <IconButton
-            label={t('10 Watt mehr', '10 watts more')}
-            disabled={ride.demoPower === 1000}
-            onClick={() => ride.setDemoPower(ride.demoPower + 10)}
-          >
-            <Plus weight="bold" />
-          </IconButton>
-        </div>
+        <DemoControl ride={ride} />
+      ) : target ? (
+        <WattControl ride={ride} target={target} tell={tell} />
       ) : (
         <span className="transport-name" aria-hidden="true">
           {verb}
@@ -401,6 +417,7 @@ function Transport({
       <button
         type="button"
         className="transport-switch"
+        ref={playPause}
         disabled={reconnect ? ride.pairing.trainer : paused && !ready}
         aria-label={verb}
         title={
@@ -431,7 +448,9 @@ function Transport({
         type="button"
         className="transport-finish"
         onClick={() => {
-          if (ride.running) ride.pause()
+          if (ride.running || ride.autoPaused) ride.pause()
+          // The dialog restores focus here. Space after Escape should resume, not reopen Finish.
+          playPause.current?.focus({ preventScroll: true })
           open('finish')
         }}
       >
@@ -454,6 +473,7 @@ export function Hud({
   lookBack,
   pair,
   message,
+  tell,
   targetChange,
 }: {
   ride: Workout
@@ -465,13 +485,15 @@ export function Hud({
   lookBack: () => void
   pair: () => void
   message: string
+  /** Shows a short text as the next `message`. */
+  tell?: (text: string) => void
   targetChange?: TargetChange
 }) {
   const demo = ride.source === 'demo'
   const connected = ride.devices.trainer && !demo
   const minimal = ride.profile.display === 'minimal' && ride.running
   const highlight = ride.currentHighlight
-  const notice = ride.warning || message || (ride.phase === 'paused' ? ride.pauseReason : '')
+  const notice = rideNotice(ride, message)
   return (
     <div className="cockpit">
       <div className="ride-top">
@@ -495,45 +517,13 @@ export function Hud({
             )}
           </button>
           {minimal && <RoomButton place="minimal" open={() => open('together')} />}
-          {ride.session && <TargetLink ride={ride} edit={() => open('training')} />}
+          {ride.session && <TargetLink ride={ride} edit={() => open('training')} tell={tell} />}
         </div>
         <Instruments ride={ride} open={open} targetChange={targetChange} />
         {!minimal && (
           <MiniMap ride={ride} open={() => open('routes')} together={() => open('together')} />
         )}
-        {notice && (
-          <div className="notice" role="status">
-            {notice}
-            {ride.phase === 'paused' && ride.frame.seconds > 0 && (
-              <button
-                type="button"
-                className="replay-trigger"
-                onClick={() => lookBack()}
-                title={t('Rückblick (R)', 'Replay (R)')}
-              >
-                <ArrowCounterClockwise weight="bold" /> {t('Rückblick', 'Replay')}
-              </button>
-            )}
-          </div>
-        )}
-        {/* Warnings come first. The mark keeps its own place below them, because putting it back
-            after a notice would play its entrance and have it read out a second time. */}
-        {highlight?.km ? (
-          <KilometreMark key={highlight.id} km={highlight.km} note={highlight.subtitle} />
-        ) : (
-          !notice &&
-          highlight &&
-          !highlight.goal &&
-          (!highlight.requiresPulse || ride.pulseTarget) && (
-            <div key={highlight.id} className="highlight" role="status">
-              <CheckCircle weight="fill" />
-              <div>
-                <b>{highlight.title}</b>
-                <small>{highlight.subtitle}</small>
-              </div>
-            </div>
-          )
-        )}
+        <RideMessages ride={ride} message={message} lookBack={lookBack} />
       </div>
       <div className="ride-bottom">
         {minimal ? (
@@ -548,7 +538,7 @@ export function Hud({
             ride={ride}
             finish={highlight?.goal && (highlight.km || !notice) ? highlight : undefined}
           />
-          <Actions ride={ride} open={open} ready={ready} pair={pair} />
+          <Actions ride={ride} open={open} ready={ready} pair={pair} tell={tell} />
         </div>
         <nav className="tools" aria-label={t('Fahrmenü', 'Ride menu')}>
           <IconButton label={t('Live-Statistik', 'Live statistics')} onClick={() => open('history')}>

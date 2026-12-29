@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { blendWidth, rebuildStep, rhine } from './grid'
 import { groundSampler } from './field'
 import { wallReach } from './wall'
+import type { Guard } from '../golzheim/terrace'
 
 const tile = 128
 const maxTriangles = 110_000
@@ -20,7 +21,7 @@ type Point = { x: number; z: number; y: number }
  * at a distance. Below a crossing only the lower path constrains the fit.
  */
 function* protectLane(
-  radii: Uint16Array, h: Int16Array, grid: typeof rhine, route: Point[], wall: Point[],
+  radii: Uint16Array, h: Int16Array, grid: typeof rhine, route: Point[], wall: Point[], guards: Guard[],
 ) {
   const { X, Z, stride, W, H } = grid
   const diameter = Math.ceil(Math.hypot(W, H))
@@ -63,23 +64,27 @@ function* protectLane(
   }
   // Every triangle edge lies on an integer x, z, x+z or x-z line.
   // Between crossings both the wall foot and each LOD plane are linear.
-  const reach = wall.length && route.length > 1 ? wall.map(wallReach(route)) : null
-  for (let i = 1; i < wall.length; i++) {
-    const a = wall[i - 1], b = wall[i]
-    const dx = b.x - a.x, dz = b.z - a.z
-    const range = reach ? Math.max(reach[i - 1], reach[i]) : diameter
-    const at = (t: number) => probe(a.x - X + dx * t, a.z - Z + dz * t, a.y + (b.y - a.y) * t, range)
-    const crossings = (u: number, v: number) => {
-      for (let k = Math.floor(Math.min(u, v)) + 1; k < Math.max(u, v); k++) at((k - u) / (v - u))
+  function* along(line: Point[], reach: (i: number) => number) {
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i]
+      const dx = b.x - a.x, dz = b.z - a.z
+      const range = reach(i)
+      const at = (t: number) => probe(a.x - X + dx * t, a.z - Z + dz * t, a.y + (b.y - a.y) * t, range)
+      const crossings = (u: number, v: number) => {
+        for (let k = Math.floor(Math.min(u, v)) + 1; k < Math.max(u, v); k++) at((k - u) / (v - u))
+      }
+      at(0)
+      crossings(a.x, b.x)
+      crossings(a.z, b.z)
+      crossings(a.x + a.z, b.x + b.z)
+      crossings(a.x - a.z, b.x - b.z)
+      at(1)
+      yield
     }
-    at(0)
-    crossings(a.x, b.x)
-    crossings(a.z, b.z)
-    crossings(a.x + a.z, b.x + b.z)
-    crossings(a.x - a.z, b.x - b.z)
-    at(1)
-    yield
   }
+  const reach = wall.length && route.length > 1 ? wall.map(wallReach(route)) : null
+  yield* along(wall, (i) => reach ? Math.max(reach[i - 1], reach[i]) : diameter)
+  for (const guard of guards) yield* along(guard.line, () => guard.reach)
   for (let i = 0; i < route.length; i++) {
     const a = route[i], b = route[(i + 1) % route.length]
     const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz)
@@ -115,10 +120,11 @@ function fillRadii(table: Uint16Array, minimum: number, limit: number) {
  */
 export function* refine(
   h: Int16Array, grid: typeof rhine, route: Point[], wall: Point[] = [],
+  guards: Guard[] = [],
 ): Generator<void, Uint16Array, void> {
   const { W, H, stride, vertices } = grid
   const radii = new Uint16Array(vertices)
-  yield* protectLane(radii, h, grid, route, wall)
+  yield* protectLane(radii, h, grid, route, wall, guards)
   // |2m - a - b| is at most twice the full Int16 range. Reuse a single
   // temporary table for all levels, with no clamp in the inner loops.
   const table = new Uint16Array(2 * 65535 + 1)
@@ -185,8 +191,8 @@ export function* refine(
   return radii
 }
 
-function splitRadii(h: Int16Array, grid: typeof rhine, route: Point[], wall: Point[]) {
-  const work = refine(h, grid, route, wall)
+function splitRadii(h: Int16Array, grid: typeof rhine, route: Point[], wall: Point[], guards: Guard[]) {
+  const work = refine(h, grid, route, wall, guards)
   let next = work.next()
   while (!next.done) next = work.next()
   return next.value
@@ -213,8 +219,9 @@ function allocate(capacity: number) {
 
 export function buildMesh(
   heights: Int16Array, material: THREE.Material, grid = rhine, route: Point[] = [], wall: Point[] = [],
+  guards: Guard[] = [],
 ) {
-  const radii = splitRadii(heights, grid, route, wall)
+  const radii = splitRadii(heights, grid, route, wall, guards)
   return meshFromRadii(heights, radii, material, grid)
 }
 

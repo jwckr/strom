@@ -16,7 +16,7 @@ const city = await createPaderbornCity(course, field.ground, exclusions, signal)
 4a5eb9fda7f71aedf637d5d4eb38cb210019ecffe58f0f18184886c83f450725  paderborn/stadt.bin
 ```
 
-Die Datei gehört nicht in Git und steht noch nicht in `scripts/assets.sha256`. Fehlt sie oder ist sie beschädigt, baut [town.ts](../../src/paderborn/town.ts) einfachere Häuser aus [buildings.json](../../src/paderborn/buildings.json) mit denselben gemessenen Höhen.
+Die Binärdatei bleibt außerhalb von Git. Ihre Prüfsumme steht im [Entwicklungsverzeichnis](../../scripts/assets.sha256). Im [veröffentlichten Paket](../../scripts/assets-release.sha256) fehlt sie noch. Fehlt sie oder ist sie beschädigt, baut [town.ts](../../src/paderborn/town.ts) einfachere Häuser aus [buildings.json](../../src/paderborn/buildings.json) mit denselben gemessenen Höhen.
 
 ## Gemessen und angenähert
 
@@ -85,7 +85,7 @@ Abweichung der Firsthöhe zum LoD2, absolut in NHN, für Gebäude ab 32 m² bis 
 
 Verglichen wird mit dem korrigierten und ergänzten Modell. Die Tabelle zeigt deshalb nur, dass beim Umrechnen nichts verloren geht. Unabhängig davon ist der Vergleich mit dem Oberflächenmodell DOM1 (97. Perzentil je Dach, Gebäude ab 60 m² bis 60 m von der Linie, Daten ohne Paket, Stand vor den Korrekturen): Der Median fällt von 2,14 m auf 0,17 m, der Anteil über 3 m von 34 % auf 6,2 %. In diesem Rest stecken auch Bäume, die über Dächer ragen. Vorher waren 48 % der im LoD2 flachen Dächer geneigt, jetzt keines mehr.
 
-Die ganze Runde bei Tag in der Verfolgerkamera, 1440 × 820, auf einer GTX 750 Ti mit Vulkan:
+Die ganze Runde bei Tag in der Verfolgerkamera, 1440 × 820, auf einer NVIDIA-Karte mit Vulkan:
 
 | Ganze Szene, alles auf der Strecke | Voriges Paket | Dieses Paket |
 | ---------------------------------- | ------------: | -----------: |

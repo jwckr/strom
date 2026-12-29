@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three'
 import { type Alignment, Frame } from './alignment'
 import type { Fixtures } from './dusk'
 import type { Batch, Spans } from './geometry'
@@ -7,6 +8,9 @@ const fascia = 0xe7e5d9
 const joint = 0x33363a
 const paint = 0xdcdad0
 const margin = 2.62
+
+// Railings of the free ramps in world/road.ts, right and left of the lane.
+const ramp = { side: 2.15, bars: [0.23, 0.54, 0.82, 1.1] }
 
 export const detailLength = 24
 
@@ -159,6 +163,76 @@ function deckExtension(line: Alignment, g: Batch, spans: Spans, fixtures: Fixtur
   }
 }
 
+/** Whether the ramp leaves the deck beside the outer railing, not at an abutment. */
+function open(line: Alignment, s: number, d: number) {
+  const { side, width } = line.profile
+  return s > 0 && s < line.length && side * d - margin > width - 0.22
+}
+
+/** Open corners of the Theodor-Heuss-Brücke and the Rheinkniebrücke. The outer railing of the bridge
+ * stops where the cycle ramp leaves the deck, several metres beside the ramp and 8 to 13 m above the ground. */
+function corners(line: Alignment) {
+  const { side, width, roadway } = line.profile
+  const [first, last] = [line.ride[0], line.ride.at(-1)]
+  if (!first || !last || first === last) return []
+  const rail = width - 0.22
+  return [first, last]
+    .filter(({ s, d }) => open(line, s, d))
+    .map(({ s, frame }) => {
+      const deck = line.at(s)
+      const curb = deck.at(side * roadway, -0.18),
+        slab = frame.at(-2.68, -0.18)
+      // Both posts stand on the front edge of the cantilever between curb and slab.
+      const a = deck.at(side * rail, 1.08),
+        b = frame.at(-margin, 1.1)
+      const t = Math.hypot(a.x - curb.x, a.z - curb.z) / Math.hypot(slab.x - curb.x, slab.z - curb.z)
+      const foot = (p: Vector3, y: number) => p.clone().setY(y)
+      return {
+        s,
+        top: [a, b],
+        foot: [foot(a, curb.y + (slab.y - curb.y) * Math.min(1, t)), foot(b, slab.y)],
+      }
+    })
+}
+
+/** Joins the bridge railing to both railings of the ramp. Nothing reaches over the lane. */
+function closeCorners(line: Alignment, spans: Spans, fixtures: Fixtures) {
+  for (const { s, top, foot } of corners(line)) {
+    const medium = spans.at(s)
+    const rail = (a: Vector3, b: Vector3, w: number, h: number) =>
+      medium.box(new Frame(a, a, b), new Frame(b, a, b), 0, 0, w, h, metal, true)
+    const raised = foot.map((p) => p.clone().setY(p.y + 0.16))
+    medium.light.use(fixtures.road, () => rail(top[0], top[1], 0.15, 0.09), true)
+    rail(raised[0], raised[1], 0.078, 0.064)
+    for (const i of [0, 1]) medium.rod(foot[i], top[i], 0.068, metal, 4)
+  }
+  const [first, last] = [line.ride[0], line.ride.at(-1)]
+  if (!first || !last || first === last) return
+  for (const { s, d, frame } of [first, last]) {
+    const medium = spans.at(s)
+    // Stations run eastward. The ride crosses the Rheinkniebrücke westward.
+    const entry = s === (line.profile.side > 0 ? first : last).s
+    // At an abutment no corner post stands beside the traffic, as on the Löricker Runde.
+    if (!open(line, s, d)) medium.rod(frame.at(-margin, -0.18), frame.at(-margin, 1.1), 0.036, metal)
+    for (const sign of [-1, 1]) {
+      // The ramp has a post at the start of each of its edges, so only its last one ends open.
+      if (entry)
+        medium.rod(frame.at(sign * ramp.side, -0.17), frame.at(sign * ramp.side, 1.1), 0.036, metal)
+      for (const h of ramp.bars) {
+        const end = h < 1 ? h : sign > 0 ? 0.99 : h
+        // The impact barrier already fills the lowest gap on the left.
+        if (sign < 0 && h < 0.3) continue
+        medium.rod(
+          frame.at(sign * ramp.side, h),
+          frame.at(sign * margin, end),
+          h < 1 ? 0.018 : 0.04,
+          metal,
+        )
+      }
+    }
+  }
+}
+
 function markings(g: Batch, line: Alignment, a: Frame, b: Frame) {
   const { roadway, median } = line.profile
   for (const sign of [-1, 1]) {
@@ -207,6 +281,7 @@ export function deck(g: Batch, spans: Spans, line: Alignment, fixtures: Fixtures
     medium.light.use(fixtures.road, () => markings(medium, line, a, b), true)
   }
   g.light.use(fixtures.road, () => deckExtension(line, g, spans, fixtures), true)
+  closeCorners(line, spans, fixtures)
   const laneWidth = ((tram ? 12.2 : roadway) - median) / lanes
   for (let s = 4; s < line.length - 6; s += 18) {
     for (const sign of [-1, 1]) {
@@ -253,6 +328,15 @@ export function detail(g: Batch, line: Alignment, s0: number, s1: number) {
       // Recessed amber reflector and zinc mounting plate.
       g.block(a.frame, -2.509, 0.145, 0.25, 0.05, 0.105, 0x393e40)
       g.block(a.frame, -2.479, 0.145, 0.17, 0.019, 0.064, 0xe99d47)
+    }
+  }
+  for (const { s, top, foot } of corners(line)) {
+    if (s < s0 || s >= s1) continue
+    const count = Math.ceil(Math.hypot(top[1].x - top[0].x, top[1].z - top[0].z) / 0.148)
+    for (let i = 1; i < count; i++) {
+      const bottom = foot[0].clone().lerp(foot[1], i / count)
+      bottom.y += 0.16
+      g.rod(bottom, top[0].clone().lerp(top[1], i / count), 0.018, metal, 4)
     }
   }
   for (let s = s0; s < s1; s += 4) {

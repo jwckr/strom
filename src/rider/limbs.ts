@@ -6,7 +6,7 @@ import type { Finishes } from './finishes'
 import { axle, crankLength, pedalWidth } from './bicycle'
 import { sleeve } from './sleeve'
 import { glove } from './glove'
-import { shoe } from './shoe'
+import { shoe, soleHeight } from './shoe'
 import { armScale, legScale } from './fit'
 import { ink, white } from './kit'
 import { shorts } from './shorts'
@@ -240,18 +240,17 @@ function bind(
 
 // Left foot flat on the road, beside the bottom bracket and turned out a little.
 // The cleat and the heel tread share the load, so the toe points up slightly.
-const planted = v(-0.255, -0.007, -0.09)
+const planted = v(-0.255, 0, -0.065)
 const plantedPitch = 0.072
-const plantedYaw = 0.2
+const plantedYaw = 0.12
 // From the saddle only the toes reach the road. The shoe tips over this point.
 const tiptoe = -0.58
-const toe = { y: 0.0253, z: -0.08 }
 const saddled = haltStages(0)
 
 export function leg(parent: Group, side: number, style: RiderStyle, hips: Group, materials: Finishes) {
   const scale = legScale(style)
   const foot = shoe(parent, side, materials, style.shoes)
-  const pole = v(side * 0.049, 0, -1)
+  const pole = v(0, 0, -1)
   const { pose, solve } = limb(0.445, 0.433, pole)
   const ankle = v(),
     hip = v(),
@@ -266,33 +265,48 @@ export function leg(parent: Group, side: number, style: RiderStyle, hips: Group,
     )
     const pitch = -0.168 + side * (0.102 * Math.cos(phase) + 0.066 * Math.sin(phase))
     foot.rotation.set(pitch, 0, 0)
+    pole.x = side * 0.049
     if (side > 0) {
-      // Forward of the saddle the clipped foot hangs from its toes, with the
-      // knee open to pass the thigh beside the top tube.
-      // Seated with the bottle, the knee stays in, clear of the reaching forearm.
-      pole.x = 0.049 + 0.16 * halt.forward - 0.08 * halt.lower - 0.18 * halt.perch
+      // Clear the top tube but keep the knee inside the handlebar drop
+      // when the right crank points forward and up (about 315 degrees).
+      const opening = 0.24 - 0.08 * Math.cos(phase + Math.PI / 4)
+      pole.x += opening * halt.forward - 0.22 * halt.lower
+      // With the bottle, drop the heel to keep the knee behind the reaching hand.
       foot.rotation.x -= (0.42 - 0.14 * Math.sin(phase)) * halt.forward
+      foot.rotation.x += 0.28 * halt.perch
     } else if (halt.unclip > 0) {
       // Heel out to release the cleat, sideways clear of the pedal, down beside
       // the crank, then from the ball of the foot onto the heel. The road is
       // level in the root frame while the bike leans. Setting off, the foot
       // stays with the road and falls behind the bike.
       const { unclip, lift, aside, swing, roll: heel, free } = halt
+      // Only open the knee as the empty pedal passes the loaded calf.
+      // Once the crank is ready for take-off, settle back over the shoe.
+      const besideCalf = 0.5 + 0.5 * Math.cos(phase - 2.13)
+      // The calf only gets there late in the swing. Any earlier the leg is still
+      // bent and the knee would flare out. Off the saddle, most of the opening
+      // waits for the heel, when the leg is almost straight.
+      const late = swing ** 12 * (1 - 0.6 * free * (1 - heel))
+      pole.x -= 0.9 * late * besideCalf ** 2
       // The heel stays up while the foot is behind, or the leg would be too short.
-      const loaded = -0.24 + (plantedPitch + 0.24) * Math.min(heel, 1 - 0.9 * smooth(trail / 0.1))
+      const loaded = -0.23 + (plantedPitch + 0.23) * Math.min(heel, 1 - smooth(trail / 0.1))
       const landing = tiptoe + (loaded - tiptoe) * free
       ground.copy(planted)
-      ground.y = Math.max(ground.y, toe.z * Math.sin(landing) - toe.y * Math.cos(landing))
+      ground.y = soleHeight(landing)
       ground.z += trail
       ground.applyAxisAngle(Z, -roll)
-      const x = foot.position.x + (ground.x - foot.position.x) * aside
+      // Keep the cleat centred to within 2 mm while engaged. Most of the
+      // heel turn and lateral travel comes with the 14 mm lift.
+      const release = 0.001 * unclip + 0.009 * lift
+      const yaw = -0.01 * unclip - 0.11 * lift
+      const x = foot.position.x - release
       foot.position.lerp(ground, swing)
-      foot.position.x = x
+      foot.position.x = x + (ground.x - x) * aside
       const clear = Math.sin(Math.PI * swing)
       foot.position.y += 0.05 * clear + 0.014 * lift * (1 - swing)
       foot.quaternion
         .setFromAxisAngle(Z, -roll * swing)
-        .multiply(turn.setFromAxisAngle(Y, -0.3 * unclip * (1 - swing) + plantedYaw * swing))
+        .multiply(turn.setFromAxisAngle(Y, yaw * (1 - swing) + plantedYaw * swing))
         .multiply(turn.setFromAxisAngle(X, pitch + (landing - pitch) * swing))
     }
     ankle.set(0, 0.099, 0.116).applyQuaternion(foot.quaternion).add(foot.position)

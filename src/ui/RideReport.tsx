@@ -1,6 +1,15 @@
-import { routePicture } from './routeMedia'
+import { scenes } from './routeMedia'
 import { t } from '../i18n'
-import { lazy, Suspense, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { activitySeries, average, sensorSummary } from '../training/analysis'
 import { completedAscents } from '../training/ascents'
 import { rideTargets } from '../training/sectionTargets'
@@ -56,13 +65,6 @@ const fields = {
   cadenceRpm: { name: t('Kadenz', 'Cadence'), unit: 'rpm', digits: 0 },
 } as const
 type Field = keyof typeof fields
-const views = {
-  city: 'burg-abend',
-  long: 'kaiserswerth',
-  north: 'heuss',
-  haxterberg: 'haxterberg-sunset',
-  havel: 'steinlanke',
-}
 /** Resolution of the lanes. About one value every three pixels. */
 const resolution = 360
 
@@ -107,6 +109,14 @@ export function RideReport(props: Props) {
   const { entry } = activity
   const course = circuits[entry.route]
   const f = entry.state.frame
+  const replayButton = useRef<HTMLButtonElement>(null)
+  const reviewed = useRef(false)
+  // The page is only hidden during the 3D review, see Preserve in Dashboard.tsx. Its effects run again
+  // on the way back, after the dialog has focused its first button.
+  useEffect(() => {
+    if (reviewed.current) replayButton.current?.focus({ preventScroll: true })
+    reviewed.current = false
+  }, [])
   const canReplay = !inRide && !sample && f.seconds > 0 && entry.status === 'saved'
   const total = f.seconds || 1
   const demo = entry.source === 'demo'
@@ -273,6 +283,7 @@ export function RideReport(props: Props) {
       aria-label={t('Fahrt · ', 'Ride · ') + course.title}
       data-narrow={narrow || undefined}
       data-flat={layout.flat || undefined}
+      data-tight={layout.tight || undefined}
       style={{ '--u': u + 'px' } as CSSProperties}
       onCancel={(e) => {
         e.preventDefault()
@@ -282,7 +293,7 @@ export function RideReport(props: Props) {
       }}
     >
       <div className="report-sheet" style={{ height }}>
-        <img className="data-ground" src={routePicture(views[entry.route] + '.webp')} alt="" />
+        <img className="data-ground" src={scenes.report(entry.route)} alt="" />
         <div className="data-veil" aria-hidden="true" />
         <canvas ref={canvas} className="data-lanes" aria-hidden="true" />
         <MenuBar
@@ -421,7 +432,12 @@ export function RideReport(props: Props) {
             {course.progress(entry.startM + spot.distanceM).segment}
           </p>
           {resume || inRide ? (
-            <button type="button" className="lane-button" disabled={busy} onClick={resume ?? close}>
+            <button
+              type="button"
+              className="lane-button report-return"
+              disabled={busy}
+              onClick={resume ?? close}
+            >
               {resume
                 ? t('Fahrt wieder aufnehmen', 'Resume ride')
                 : t('Zurück zur Fahrt', 'Back to the ride')}
@@ -436,9 +452,15 @@ export function RideReport(props: Props) {
                   t('3D-Rückblick', '3D replay') +
                   (anchor === null && chosen ? ' · ' + chosen.title : '')
                 }
-                onClick={() => review(activity, replayAt)}
+                ref={replayButton}
+                onClick={() => {
+                  reviewed.current = true
+                  review(activity, replayAt)
+                }}
               >
-                {replayAt ? '3D ab ' + elapsed(Math.round(replayAt)) : t('3D-Rückblick', '3D replay')}
+                {replayAt
+                  ? t('3D ab ', '3D from ') + elapsed(Math.round(replayAt))
+                  : t('3D-Rückblick', '3D replay')}
               </button>
             )
           )}
@@ -498,7 +520,10 @@ export function RideReport(props: Props) {
             />
           ))}
           {ticks.map(({ x, text }) => (
-            <span key={x} style={{ left: across(x), top: rows.base + 12 * u }}>
+            <span
+              key={x}
+              style={{ left: clamp(across(x), 40 * u, width - 40 * u), top: rows.base + 12 * u }}
+            >
               {text}
             </span>
           ))}
@@ -628,7 +653,9 @@ export function RideReport(props: Props) {
             aria-hidden="true"
             style={{ left: at, top, height: rows.base - top + 6 * u }}
           >
-            <b>{pulseTime(point.seconds)}</b>
+            <b style={{ marginLeft: Math.min(0, rows.to - at - Math.max(26, 42 * u)) }}>
+              {pulseTime(point.seconds)}
+            </b>
           </i>
         )}
       </div>

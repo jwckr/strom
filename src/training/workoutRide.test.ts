@@ -97,6 +97,34 @@ async function rig(plan?: Plan, pulseTarget = { min: 140, max: 160 }) {
 }
 
 describe('one ride, one journal and a separate, revocable trainer permission', () => {
+  it.for([14999, 15000, 15001].flatMap((gap) => [0, 750].map((sleep) => ({ gap, sleep }))))(
+    'checks a $gap ms heart sensor gap with $sleep ms asleep even when control began in the ride',
+    async ({ gap: gapMs, sleep }, { onTestFinished }) => {
+      let wall = Date.now()
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => wall)
+      onTestFinished(() => {
+        clock.mockRestore()
+      })
+      const { ride, start, step, activate, release } = await rig({ main: pulse })
+      await start(105)
+      for (let second = 1; second <= 14; second++) {
+        wall += 1000
+        step(1, false)
+        ride.receive('trainer', { powerW: 105 })
+      }
+      expect(ride.drive.enabled).toBe(true)
+      wall += gapMs - 14000
+      step((gapMs - 14000 - sleep) / 1000, false)
+      ride.receive('heart', { heartRateBpm: 120 })
+      await settle()
+      expect(ride.drive.enabled).toBe(gapMs < 15000)
+      if (gapMs >= 15000) {
+        expect(ride.drive.view?.control).toEqual({ on: false, reason: 'pulse-lost' })
+        expect(release).toHaveBeenCalledOnce()
+      } else expect(release).not.toHaveBeenCalled()
+      expect(activate).toHaveBeenCalledOnce()
+    },
+  )
   it('keeps the first 5 s outside the pulse target, including when a packet spans the transition', async () => {
     const { ride, start, step, packet, activate, send, release, journal } = await rig(interval)
     expect(activate).not.toHaveBeenCalled()
@@ -109,7 +137,8 @@ describe('one ride, one journal and a separate, revocable trainer permission', (
     await settle()
     expect(ride.drive.view?.phase).toBe('main')
     expect(ride.pulseTarget).toEqual(zone)
-    expect(send.mock.calls).toEqual([[105]])
+    expect(ride.drive.view?.requested).toMatchObject({ answer: 'confirmed', watts: 95 })
+    expect(send).not.toHaveBeenCalled()
     packet()
     step(2)
     const here = ride.drive.view!.section
@@ -118,7 +147,7 @@ describe('one ride, one journal and a separate, revocable trainer permission', (
     expect(ride.changeGoal({ type: 'next', at: here })).toBe('outdated')
     await settle()
     step(1)
-    expect(send.mock.calls).toEqual([[105], [80]])
+    expect(send.mock.calls).toEqual([[80]])
     const before = ride.currentActivity()!
     expect(before.entry.workout?.clock).toBeCloseTo(9)
     expect(rideTargets(before)).toMatchObject({
@@ -129,6 +158,7 @@ describe('one ride, one journal and a separate, revocable trainer permission', (
     expect(release).toHaveBeenCalledOnce()
     const saved = await journal.load(result!.entry.id)
     expect(saved.entry.workout?.sections.map((s) => s.from)).toEqual([0, 5, 8])
+    expect(saved.entry.workout?.requests.map((r) => r.watts)).toEqual([95, 80, null])
     expect(saved.entry.workout?.requests.at(-1)?.watts).toBeNull()
     expect(Reflect.get(saved.entry, 'pulseZone')).toBeUndefined()
     expect(rideTargets(saved)).toMatchObject({

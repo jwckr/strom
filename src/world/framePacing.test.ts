@@ -114,6 +114,126 @@ describe('frame pacing on a 60 Hz display', () => {
     expect(missed).toBeLessThan(22000)
   })
 
+  /** Without a frame queue a frame that just misses a refresh waits for the next
+   * one. During `limit` the display shows 30 Hz regardless of the frame cost. */
+  function limited(p: FramePacing, duration: number, ms: number, limit: [number, number], fixed = 0.25) {
+    const changes: { at: number; scale: number }[] = []
+    let streak = 0,
+      longest = 0
+    for (let t = 0; t < duration;) {
+      const capped = t >= limit[0] && t < limit[1]
+      const cost = ms * (fixed + (1 - fixed) * p.scale ** 2)
+      const gap = Math.max(capped ? 2 : 1, Math.ceil(cost / FRAME - 1e-9)) * FRAME
+      t += gap
+      streak = gap > 20 && t > limit[1] ? streak + gap : 0
+      longest = Math.max(longest, streak)
+      if (p.record(gap, 5, 1.24)) changes.push({ at: t, scale: p.scale })
+    }
+    return { changes, longest }
+  }
+
+  it.each([20, 21, 22])('tries a lower level after a smooth stretch turns into %i ms frames', (ms) => {
+    const p = windowed(1920, 1080, 2)
+    // An unbuffered 60 Hz display misses every other refresh. At the old
+    // level this looks exactly like a display that is limited to 30 Hz.
+    const uncapped: [number, number] = [0, 0]
+    limited(p, 40000, 17.5, uncapped)
+    expect(p.scale).toBeCloseTo(0.91)
+    const { longest, changes } = limited(p, 120000, ms, uncapped)
+    expect(changes[0]?.scale).toBeCloseTo(0.82)
+    expect(longest).toBeLessThan(4500)
+  })
+
+  it.each([0, 1300])('resumes an inconclusive reduction after a menu at %i ms', (offset) => {
+    const p = windowed(1920, 1080, 2)
+    // A hard 30 Hz display mode starts during a ride. A smaller frame cannot help.
+    const capped = 1000 / 30
+    drive(p, 3000 + offset, capped, 5)
+    expect(p.scale).toBeCloseTo(0.91)
+    p.restart()
+    drive(p, 5000, FRAME, 3, 0)
+    p.restart()
+    drive(p, 3100, capped, 5)
+    expect(p.scale).toBeCloseTo(1)
+    drive(p, 12000, capped, 5)
+    expect(p.scale).toBeCloseTo(1)
+  })
+  it('keeps the lower resolution if it makes the first seconds after a menu fluent', () => {
+    const p = windowed(1920, 1080, 2)
+    drive(p, 3200, 1000 / 30, 5)
+    expect(p.scale).toBeCloseTo(0.91)
+    p.restart()
+    drive(p, 3500, FRAME, 5)
+    expect(p.scale).toBeCloseTo(0.91)
+  })
+  it('never restores an old display trial in a smaller drawing budget', () => {
+    const p = windowed(1920, 1080, 2)
+    drive(p, 3200, 1000 / 30, 5)
+    p.changeDisplay(3840, 2160, 2)
+    const limit = autoLimit(3840, 2160, 2)
+    drive(p, 12000, 1000 / 30, 5, limit)
+    expect(p.scale).toBeLessThanOrEqual(limit)
+  })
+
+  it.each([5, 6, 7])('can undo a raise after a brief %i s display limit', (seconds) => {
+    const p = windowed(1920, 1080, 2)
+    const start = 60000,
+      end = start + seconds * 1000
+    // A lower level cannot help during the limit. Once it ends, the usual
+    // higher-resolution trial can fail again for a different reason.
+    const { longest, changes } = limited(p, end + 180000, 17.5, [start, end])
+    expect(changes.some(({ at, scale }) => at > end && scale > 0.95)).toBe(true)
+    expect(longest).toBeLessThan(4500)
+  })
+
+  it('rides smoothly again long before a temporary 30 Hz limit has lasted twice as long', () => {
+    const streaks: number[] = []
+    for (let duration = 60000; duration < 480000; duration += 45000) {
+      for (let start = 21000; start < 100000; start += 19000) {
+        const p = windowed(1920, 1080, 2)
+        const end = start + duration
+        const { changes, longest } = limited(p, end + 215000, 17.5, [start, end])
+        const run = `limit of ${duration} ms from ${start} ms`
+        // Full detail is back during the limit, the smaller smooth level after it.
+        expect(
+          changes.some(({ at, scale }) => at > start && at < end && scale === 1),
+          run,
+        ).toBe(true)
+        expect(longest, run).toBeLessThan(35000 + 0.25 * duration)
+        streaks.push(longest)
+      }
+    }
+    // How long it takes depends on when the limit ends between two trials.
+    expect(streaks.reduce((sum, ms) => sum + ms, 0) / streaks.length).toBeLessThan(45000)
+  })
+
+  it('still tries less and less often if the 30 Hz limit stays after a smooth smaller level', () => {
+    const p = windowed(1920, 1080, 2)
+    const { changes } = limited(p, 2400000, 17.5, [65000, Infinity])
+    const cuts = changes.filter(({ at, scale }) => at > 100000 && scale < 1).map(({ at }) => at)
+    const waits = cuts.slice(1).map((at, i) => at - cuts[i])
+    for (let i = 1; i < waits.length; i++) expect(waits[i]).toBeGreaterThan(waits[i - 1] * 0.99)
+    expect(waits.at(-1)).toBeGreaterThan(200000)
+    expect(changes.filter(({ at }) => at > 65000 && at < 1265000).length).toBeLessThanOrEqual(26)
+    expect(p.scale).toBe(1)
+  })
+
+  it('keeps the longer waits if full detail or another window was the smooth one', () => {
+    const count = (p: FramePacing) => limited(p, 1200000, 17.5, [0, Infinity]).changes.length
+    const fresh = count(windowed(1920, 1080, 2))
+    const sharp = windowed(1920, 1080, 2)
+    limited(sharp, 60000, 17.5, [Infinity, Infinity])
+    expect(sharp.scale).toBeLessThan(1)
+    drive(sharp, 60000, FRAME, 5, 1)
+    expect(sharp.scale).toBe(1)
+    expect(count(sharp)).toBeLessThanOrEqual(fresh)
+    const resized = windowed(1920, 1080, 2)
+    limited(resized, 60000, 17.5, [Infinity, Infinity])
+    resized.changeDisplay(1280, 720, 2)
+    expect(resized.scale).toBe(1)
+    expect(count(resized)).toBeLessThanOrEqual(fresh)
+  })
+
   it('does not reallocate on every short stretch of a ride capped at 30 Hz', () => {
     const p = windowed(1920, 1080, 2)
     let debt = 0,

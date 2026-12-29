@@ -287,7 +287,7 @@ export function RideSections(props: Props) {
         ))}
       </ol>
       <div className="section-facts" aria-live="polite">
-        {chosen ? (
+        {chosen && (
           <p
             title={t(
               'Ohne Pausen. Zwischen Messpunkten sind die Zeiten geschätzt.',
@@ -295,13 +295,6 @@ export function RideSections(props: Props) {
             )}
           >
             {chosen.facts}
-          </p>
-        ) : (
-          <p>
-            {t(
-              'Antippen, um den Abschnitt in der Kurve zu sehen.',
-              'Tap to see the section on the chart.',
-            )}
           </p>
         )}
         {chosen?.climb !== undefined && journal && (!times || times === 'error') && (

@@ -24,6 +24,7 @@ export function reflection(sun: THREE.Vector3) {
   let previousTime = -Infinity,
     previousRate = 0,
     previousFocal = 0,
+    previousLights = 0,
     frames = 0
 
   function capture(
@@ -108,15 +109,19 @@ export function reflection(sun: THREE.Vector3) {
         previousRate !== rate ||
         !previousSun.equals(sun) ||
         time < previousTime
-      // At rest only the ships move. In motion, update no more often than
+      const lights = lighting?.revision ?? 0
+      // At rest only the ships move, or a lamp fades in. In motion, update no more often than
       // the selected frame interval; large jumps or a sky change bypass it.
       frames++
-      const due = visible && (moved > 0.09 || alignment < 0.99993 || time - previousTime >= 0.08)
+      const due =
+        visible &&
+        (moved > 0.09 || alignment < 0.99993 || time - previousTime >= 0.08 || lights !== previousLights)
       if (cut || (frames >= rate && due)) {
         capture(renderer, world, view, rate)
         previousTime = time
         previousFocal = view.projectionMatrix.elements[5]
         previousRate = rate
+        previousLights = lights
         previousSun.copy(sun)
         frames = 0
       }

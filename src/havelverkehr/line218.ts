@@ -88,7 +88,7 @@ export function createLine218(course: Circuit, model: BusModel): Stage {
     root.visible = !!trip
     // A wide bus passes just left of the side camera. Ease behind the
     // bicycle until the rear of the bus has cleared the lens.
-    passage = trip ? ease((58 - Math.abs(trip.gap + 3)) / 44) : 0
+    passage = trip ? ease((68 - Math.abs(trip.gap + 3)) / 54) : 0
     if (!trip) return
     const { station, lateral, wheelTravel, open } = trip
     // Travel south. Sample both axles so the rigid chassis follows both

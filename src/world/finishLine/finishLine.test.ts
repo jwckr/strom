@@ -5,7 +5,7 @@ import { createDikeRoad } from '../../deichweg'
 import { createHavelweg } from '../../havelweg'
 import * as northern from '../../long-course'
 import { circuits, type Circuit } from '../course'
-import { offset, type XYZ } from '../path'
+import { horizontal, offset, type XYZ } from '../path'
 import { photoRoom } from '../photoCamera'
 import { rideCamera } from '../rideCamera'
 import { createRoad } from '../road'
@@ -95,6 +95,22 @@ function views(course: Circuit) {
       }
   return eyes
 }
+
+it('reserves the full side camera and pole margins on the two long bridge approaches', async () => {
+  const course = circuits.long
+  const ground = await basic(course)
+  for (const s of [4668, 17797]) {
+    const mast = placement(course, s, ground).masts.find((m) => m.side === -1)!
+    const pole = offset(mast.section, mast.pole)
+    let gap = Infinity
+    for (let i = 0; i <= 80; i++) {
+      const { eye } = rideCamera(course, mast.section.distance + i / 10, 'side')
+      gap = Math.min(gap, horizontal(eye, pole))
+    }
+    // Same reservations as the full survey in mounts.test.ts, without a data package.
+    expect(gap, `${s} m`).toBeGreaterThan(0.18 + 0.05)
+  }
+})
 
 describe.each(courses)('finish on $title', (course) => {
   it('leaves the road, the traffic beside it and every camera free, wherever the target lands', async () => {

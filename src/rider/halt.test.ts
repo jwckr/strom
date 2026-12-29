@@ -64,7 +64,7 @@ function setup(athlete: 'man' | 'woman' = 'man', build: RiderStyle['build'] = 'r
   function insidePedal() {
     let deepest = 0
     shoePoints('Left', get('Crank'), ({ x, y, z }) => {
-      const radius = x < -0.089 && x > -0.114 ? 0.013 : x < -0.085 && x > -0.123 ? 0.009 : 0
+      const radius = x < -0.125 && x > -0.151 ? 0.009 : x < -0.084 && x > -0.148 ? 0.006 : 0
       deepest = Math.max(deepest, radius - Math.hypot(y, z - crankLength))
     })
     return deepest
@@ -523,6 +523,17 @@ describe('stopping and setting off', () => {
     rig.dispose()
   })
 
+  it('rolls from toe to cleat to heel without lifting or sinking through the road', () => {
+    const rig = setup()
+    for (const g of [TOUCHDOWN, 0.84, 0.88, 0.92, 0.96, 1]) {
+      for (const drink of [0, 0.025, 0.05, 0.075, 0.1]) {
+        rig.pose(g, 0, drink)
+        expect(Math.abs(rig.sole('Left'))).toBeLessThan(0.00001)
+      }
+    }
+    rig.dispose()
+  })
+
   it('settles the crank independently of the frame rate and never past its rest', () => {
     for (const from of [0.6, 2, 4, 6]) {
       const run = (fps: number) => {
@@ -554,6 +565,16 @@ describe('stopping and setting off', () => {
         const nozzle = v(0, 0.214).applyQuaternion(bottle.quaternion).add(bottle.position)
         expect(gap(bottle.position, nozzle)).toBeGreaterThan(0.102)
         expect(gap(wrist, elbow)).toBeGreaterThan(0.107)
+      }
+    }
+    // With a nearly raised pedal the closest point lies between the usual
+    // 30° crank samples and before full contact with the road.
+    for (const pedal of [338, 340, 344, 346]) {
+      for (const grounded of [0.7, 0.85, 1]) {
+        for (let milliphase = 112; milliphase <= 138; milliphase += 2) {
+          rig.pose(grounded, (pedal * tau) / 360, milliphase / 1000)
+          expect(gap(wrist, elbow)).toBeGreaterThan(0.107)
+        }
       }
     }
     rig.dispose()

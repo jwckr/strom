@@ -9,10 +9,18 @@ import {
   type SensorReading,
 } from './measurements'
 
+import { logLink, type LinkLog } from './controlLog'
 import { featureReader, type TrainerFeatures } from './features'
 import { createPowerControl, type PowerControl } from './power'
+export { controlLog } from './controlLog'
 export type { TrainerFeatures } from './features'
-export { FIRST_TARGET_LIMIT_W, fitTargetPower, PowerControlError } from './power'
+export {
+  FIRST_TARGET_LIMIT_W,
+  interruptedStroke,
+  pedalWindowMs,
+  fitTargetPower,
+  PowerControlError,
+} from './power'
 export type {
   ActivationOptions,
   EndReason,
@@ -22,6 +30,7 @@ export type {
   PowerRange,
   PowerSession,
   PowerSessionStatus,
+  WorkoutPermission,
   PowerSupport,
   ReadOnlyReason,
   TargetOutcome,
@@ -32,7 +41,7 @@ export interface SensorConnection {
   name: string
   protocol: string
   readFeatures?: () => Promise<TrainerFeatures | undefined>
-  /** Returns active power control first, for at most three seconds. */
+  /** Returns active power control first. Up to five seconds including a late Reset reply. */
   disconnect(): Promise<void>
   /** FTMS over Web Bluetooth only. Its presence does not mean that the trainer supports it.
    * Closes this connection if the trainer does not confirm the end of control. */
@@ -176,6 +185,7 @@ async function openDevice(
   const { signal } = session
   let ready = false
   let leaving = false
+  let log: LinkLog | undefined
   const interruptedError = new Error(
     t(
       `Verbindung zum ${kind} beim Aufbau unterbrochen. Versuche es erneut.`,
@@ -193,11 +203,13 @@ async function openDevice(
     if (signal.aborted) return
     session.abort() // Remove device and characteristic listeners, including any fallback.
     inUse.delete(device)
+    log?.closed()
     if (ready) onDisconnect()
   }
 
   const disconnect = () => {
     if (signal.aborted) return
+    log?.cut()
     try {
       // Ends all GATT subscriptions. Older Chrome versions ignore it during a pending connect.
       server.disconnect()
@@ -293,8 +305,10 @@ async function openDevice(
     ready = true
     const read = protocol === 'FTMS' ? featureReader(server, signal) : undefined
     const readFeatures = read && (() => auxiliary(read))
-    if (readFeatures)
-      power = createPowerControl({ server, signal, gatt: auxiliary, readFeatures, disconnect })
+    if (readFeatures) {
+      log = logLink(server)
+      power = createPowerControl({ server, signal, gatt: auxiliary, readFeatures, disconnect, log })
+    }
     return {
       name: device.name?.trim() || kind,
       protocol,

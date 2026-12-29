@@ -1,10 +1,5 @@
-import { existsSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { enter } from './start'
-
-const paderbornFilms = ['day', 'sunset', 'dusk'].every((light) =>
-  ['jpg', 'mp4', 'webp'].every((ext) => existsSync(`dist/scenes/haxterberg-${light}.${ext}`)),
-)
 
 test('plays only the chosen route and leaves the terrain and WebGL cold while browsing', async ({
   page,
@@ -13,7 +8,9 @@ test('plays only the chosen route and leaves the terrain and WebGL cold while br
   const loads: string[] = []
   page.on('request', (req) => {
     if (
-      /\/(terrain|havel-terrain|twin|facades)\/|\/assets\/paderborn-(relief|umgebung)-/.test(req.url())
+      /\/(terrain|havel-terrain|twin|facades|paderborn)\/|\/assets\/paderborn-(relief|umgebung)-/.test(
+        req.url(),
+      )
     )
       loads.push(req.url())
   })
@@ -46,20 +43,17 @@ test('plays only the chosen route and leaves the terrain and WebGL cold while br
       const selector = page.locator('.route-shapes button').nth(index)
       if ((await selector.getAttribute('aria-pressed')) !== 'true') await selector.click()
       await expect(page.getByRole('button', { name: 'Losfahren', exact: true })).toBeEnabled()
-      if (id === 'haxterberg' && !paderbornFilms) {
-        const image = page.locator('.scene[data-current] img')
-        await expect(image).toHaveAttribute('src', /^data:image\/svg\+xml,/)
-        await expect(image).toHaveCSS('opacity', '1')
-        await expect(film).toHaveCount(0)
-        await expect(main).toHaveAttribute('data-world', 'idle')
-        continue
-      }
       await expect(film).toHaveAttribute('src', '/scenes/' + id + '-' + light + '.mp4')
       await expect
         .poll(() =>
           film.evaluate(
             (v: HTMLVideoElement) =>
-              !v.paused && v.currentTime > 0.15 && v.videoWidth > 0 && v.muted && v.loop,
+              !v.paused &&
+              v.currentTime > 0.15 &&
+              v.videoWidth === 1600 &&
+              v.videoHeight === 900 &&
+              v.muted &&
+              v.loop,
           ),
         )
         .toBe(true)

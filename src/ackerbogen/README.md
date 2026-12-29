@@ -27,6 +27,8 @@ stages.push(createFields(course, ground))
 
 [atlas.ts](atlas.ts) erzeugt Ähren mit Grannen, Blattpflanzen, Weidenzweige und Gräser in einem Atlas. Die zweite Textur moduliert Boden, Fell, Rinde und Stroh. Die 16 Rundballen haben gewölbte Mäntel und spiralige Stirnflächen. Die Pferde sind eigene, aus Körperquerschnitten aufgebaute Modelle mit verschiedenen Haltungen, Größen, Fellfarben und Abzeichen. Alle Varianten sind deterministisch.
 
+Teilweise gedeckte Pixel setzt eine Grafikkarte mit Kantenglättung unter Umständen als festes Punktmuster um. Auf dichtem Gras und in den auslaufenden Säumen stand dadurch ein Schachbrett am Bildschirm still. Der Shader rundet die Deckung der Ebenen `close` und `stands` deshalb auf ganze Abtastpunkte (`fieldSamples`). Die Formen und die Ausblendung bleiben erhalten, Sortierung und Geometrie ändern sich nicht. Das gilt auch für die Ackerstreifen und den Graben in [Lohausen](../lohausen/index.ts), die dasselbe Material verwenden. Feldränder und Baumkronen behalten ihre eigene Deckung. Ohne Kantenglättung bleibt der harte Ausschnitt.
+
 ### Bewegung auf den Koppeln
 
 [stock.ts](stock.ts) setzt die Hufe beim Aufbau einzeln auf das Gelände. Die vier Beine und die Position jedes Pferds bleiben fest. [grazing.ts](grazing.ts) berechnet die Pose direkt aus `seconds`. Jedes Tier hat sein eigenes Tempo und eine feste Phasenverschiebung. Vier grasen und heben zwischendurch den Kopf, zwei schauen sich um. Hals und Mähne bewegen sich am Schulteransatz gemeinsam. Am Genick dreht sich der Kopf mit den Ohren, die einzeln zucken. Die Flanken bewegen sich mit der Atmung. Beim Schweif folgen die äußeren Abschnitte mit einer kurzen Verzögerung.
@@ -43,6 +45,12 @@ Ausgangspunkt sind immer die lokalen Koordinaten und Normalen der Ruheform. Dadu
 - Zur Auswahl der Motive dienten der [Landschaftsplan Duisburg, S. 72](https://www.duisburg.de/microsites/umwelt-natur-klima/natur/landschaftspflege/landschaftsplan/landschaftsplan.php.media/37875/lp_du_gesamttext_mit-1_aenderung.pdf#page=72) für die offene Flur und Gehölze, der [Jahresbericht der Biologischen Station Westliches Ruhrgebiet 2021, S. 35](https://bswr.de/fileadmin/user_upload/BSWR_Jahresbericht_2021.pdf#page=35) für Ackerwildblumen sowie der [Ellerhof](https://rheinbogen-ellerhof.de/wissenswertes.html) für Landwirtschaft und Pferdehaltung.
 
 Der normale Build bündelt die 6.513 Byte große CSV über Vite. Nur für einen Neubau aus dem lokalen Kartenbestand braucht [survey.py](../../tools/ackerbogen/survey.py) Python mit NumPy, Shapely 2 und osmium sowie die installierten npm-Abhängigkeiten. Vom Projektstamm aus `python3 -B tools/ackerbogen/survey.py` ausführen. Die Eingaben sind `~/.cache/fernkurs/local.pbf`, `~/.cache/strom-assets/nordgruen/groves.csv`, [sites.csv](../nordgruen/sites.csv) und die von [route.mjs](../../tools/ackerbogen/route.mjs) abgetastete Route mit ihren Abzweigen. Die CSV wurde unter Linux bytegleich reproduziert. Bei Änderungen der Linienführung auch die handgesetzten Ausschlüsse, Stationen und Koppeln erneut prüfen.
+
+## Baumkronen in der Ferne
+
+Ab rund 325 m blenden Baumkronen bis zur Sichtgrenze bei 492 m aus. Zwischen zwei Deckungsstufen kann die Grafikkarte ein feststehendes Punktraster erzeugen. Das fällt besonders vor hellem Himmel in Bewegung auf. Deshalb rundet das Blattmaterial bei mehrfacher Kantenglättung die Deckung auf ganze Abtastpunkte. Breitere Blattränder gleichen feine Lücken in der Ferne aus. Bei zunehmender Sichtbarkeit mischt der Shader ab 76 % die normale Blattform und ab 91 % die ursprüngliche Kantenglättung ein. Nahe Kronen behalten ihre bisherige Darstellung.
+
+Film und Fahrt können verschiedene Bildpuffer verwenden. Die Abtastzahl wird beim ersten Zeichnen pro Ausgabe gelesen und beim Wechsel der Ausgabe erneut zugeordnet, auch wenn dasselbe Shaderprogramm aktiv bleibt. Für die Kontrolle eignen sich die Baumreihen am gegenüberliegenden Ufer bei Wittlaer, besonders um km 30,30 der großen Schleife, im Tageslicht und in der Dämmerung.
 
 ## Aufwand und Prüfung
 

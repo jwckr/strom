@@ -1,9 +1,13 @@
 import { Vector3 } from 'three'
 import type { Section, XYZ } from './path'
 
+const FOLLOW_RATE = 15
+
 /** Carry the camera along with the rider. Only damp changes of composition.
  * A world-space spring instead has a trailing error proportional to playback speed. */
 export class TrackingShot {
+  /** After four time constants, less than 2% of the initial offset remains. */
+  static readonly settleSeconds = 4 / FOLLOW_RATE
   readonly position = new Vector3()
   readonly aim = new Vector3()
   private readonly origin = new Vector3()
@@ -14,7 +18,7 @@ export class TrackingShot {
       this.position.copy(eye)
       this.aim.copy(target)
     } else {
-      let decay = dt * 15
+      let decay = dt * FOLLOW_RATE
       if (orbit) {
         // Photo and fitting views turn around their chosen focus, even when panning vertically.
         this.position.sub(this.aim).add(target)

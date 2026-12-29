@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
+const full = process.env.STROM_FILM === '1'
+const lake = full ? 'Stößensee' : 'Bahnhof Grunewald'
+const fair = full ? 'Messe Süd' : 'Messedamm'
 const place = (p: Page) => p.locator('.place span')
 const pause = (p: Page) => p.locator('.motion')
 const step = (p: Page) => p.locator('.next')
@@ -18,19 +21,19 @@ test('a change of city keeps the same rider, even when scrolling backwards or ro
   const rider = page.locator('.cyclist')
   const box = await rider.boundingBox()
   await step(page).click()
-  await expect(place(page)).toHaveText('Bahnhof Grunewald')
+  await expect(place(page)).toHaveText(lake)
   expect(await rider.boundingBox()).toEqual(box)
   await page.setViewportSize(quarterTurn)
   await expect(page.locator('.plate img').first()).toHaveAttribute('src', /rhein-wide.webp/)
   await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBe(390)
-  await expect(place(page)).toHaveText('Bahnhof Grunewald')
+  await expect(place(page)).toHaveText(lake)
   await page.keyboard.press('ArrowRight')
   await expect(place(page)).toHaveText('Oberkasseler Brücke')
   await page.setViewportSize(format)
   await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBe(1688)
   await expect(place(page)).toHaveText('Oberkasseler Brücke')
   await page.keyboard.press('ArrowLeft')
-  await expect(place(page)).toHaveText('Bahnhof Grunewald')
+  await expect(place(page)).toHaveText(lake)
   expect(await rider.boundingBox()).toEqual(box)
   await pause(page).click()
   await expect(pause(page)).toHaveAttribute('aria-label', 'Animation anhalten')
@@ -58,7 +61,7 @@ test('missing plates are skipped in both directions and return in the other form
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(780)
   await expect(place(page)).toHaveText('Oberkasseler Brücke')
   await page.keyboard.press('ArrowLeft')
-  await expect(place(page)).toHaveText('Bahnhof Grunewald')
+  await expect(place(page)).toHaveText(lake)
 })
 
 test('the first scene can fail on a device with no 3D, without hiding the rider or app link', async ({
@@ -72,7 +75,7 @@ test('the first scene can fail on a device with no 3D, without hiding the rider 
   await page.goto('/entdecken/')
   await expect(page.locator('.cyclist img')).toBeVisible()
   await expect(pause(page)).toBeHidden()
-  await expect(place(page)).toHaveText('Bahnhof Grunewald', { timeout: 2000 })
+  await expect(place(page)).toHaveText(lake, { timeout: 2000 })
   await step(page).click()
   await expect(place(page)).toHaveText('Oberkasseler Brücke')
   await expect(page.getByRole('link', { name: 'App öffnen' })).toHaveAttribute('href', '/')
@@ -87,15 +90,18 @@ test('single surviving scene stays usable when a second plate disappears at a di
   )
   await page.goto('/entdecken/')
   await expect(page.locator('.cyclist.live')).toBeVisible()
-  await expect(place(page)).toHaveText('Messedamm')
+  await expect(place(page)).toHaveText(fair)
   await expect(step(page)).toBeHidden()
   await expect(page.getByRole('navigation')).toBeHidden()
   await page.setViewportSize(format)
   await expect(page.locator('.plate img').last()).toHaveAttribute('src', /messedamm-tall.webp/)
   await expect(step(page)).toBeVisible()
-  await expect(place(page)).toHaveText('Messedamm')
-  await expect(step(page)).toHaveText('Zum Anfang')
+  await expect(place(page)).toHaveText(fair)
+  await expect(step(page)).toHaveText('Strom entdecken')
   await step(page).click()
+  await expect(page.locator('#story-title')).toBeInViewport()
+  await expect(page.locator('#story-title')).toBeFocused()
+  await page.getByRole('link', { name: 'Zum Anfang' }).click()
   await expect(place(page)).toHaveText('Rheinuferpromenade')
 })
 
@@ -122,14 +128,17 @@ test('paused rider stays put and no workout is opened during a scroll or a resiz
   await expect(pause(page)).toHaveAttribute('aria-label', 'Animation abspielen')
   expect(
     requests.filter(
-      (url) => url.includes('/local/ble') || url.includes('/scenes/') || url.includes('/terrain/'),
+      (url) =>
+        url.includes('/local/ble') ||
+        (url.includes('/scenes/') && !/\/scenes\/(auftakt\.webp|city-day\.jpg)$/.test(url)) ||
+        url.includes('/terrain/'),
     ),
   ).toEqual([])
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0])
   expect(errors).toEqual([])
 })
 
-test('two failed wide plates keep Messedamm selected through scrolling and repeated turns', async ({
+test('two failed wide plates keep the fairgrounds selected through scrolling and repeated turns', async ({
   page,
 }) => {
   await page.setViewportSize(format)
@@ -137,21 +146,47 @@ test('two failed wide plates keep Messedamm selected through scrolling and repea
   await page.route(/\/(grunewald|bruecke)-wide\.webp$/, (r) => r.fulfill({ status: 404 }))
   await page.goto('/entdecken/')
   await expect(page.locator('.cyclist.live')).toBeVisible()
+  // The footer is visible before a native End animation finishes. Wait for
+  // its last tick so the next scroll does not inherit keyboard momentum.
   await page.keyboard.press('End')
-  await expect(place(page)).toHaveText('Messedamm')
+  await expect(page.locator('.end')).toBeInViewport()
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY))
+    .toBe(0)
+  await page.evaluate(() => scrollTo(0, innerHeight * 3))
+  await expect(place(page)).toHaveText(fair)
   for (const size of [quarterTurn, { width: 640, height: 360 }, format, quarterTurn]) {
     const stops = size === format ? 4 : 2
     await page.setViewportSize(size)
     await expect(page.locator('nav button:visible')).toHaveCount(stops)
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(size.height * (stops - 1))
-    await expect(page.locator('[aria-current=step]')).toHaveAccessibleName('Berlin, Messedamm')
-    await expect(place(page)).toHaveText('Messedamm')
-    await expect(step(page)).toHaveText('Zum Anfang')
+    await expect(page.locator('[aria-current=step]')).toHaveAccessibleName('Berlin, ' + fair)
+    await expect(place(page)).toHaveText(fair)
+    await expect(step(page)).toHaveText('Strom entdecken')
   }
   await page.keyboard.press('ArrowLeft')
   await expect(place(page)).toHaveText('Rheinuferpromenade')
   await page.keyboard.press('ArrowRight')
-  await expect(place(page)).toHaveText('Messedamm')
+  await expect(place(page)).toHaveText(fair)
+})
+
+test('rotating inside the article keeps the offset past the last available scene', async ({ page }) => {
+  await page.setViewportSize(format)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route(/\/(grunewald|bruecke)-wide\.webp$/, (r) => r.fulfill({ status: 404 }))
+  await page.goto('/entdecken/')
+  await expect(page.locator('.cyclist.live')).toBeVisible()
+  // Stay a little past the last image. Discarding the offset would make
+  // the article jump on rotation, even when both remaining images load.
+  await page.evaluate(() => scrollTo(0, innerHeight * 3 + 93))
+  await expect(place(page)).toHaveText(fair)
+  for (const size of [quarterTurn, format]) {
+    const stops = size === format ? 4 : 2
+    await page.setViewportSize(size)
+    await expect(page.locator('nav button:visible')).toHaveCount(stops)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(size.height * (stops - 1) + 93)
+    await expect(place(page)).toHaveText(fair)
+  }
 })
 
 test('a panorama outage leaves a static title and a working local app link', async ({ page }) => {
@@ -160,11 +195,14 @@ test('a panorama outage leaves a static title and a working local app link', asy
   await page.goto('/entdecken/')
   await expect(page.locator('.caption')).toBeHidden()
   await expect(page.locator('.cyclist')).toBeHidden()
-  await expect(page.getByRole('button')).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: /Strom Indoor Cycling/i })).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(format.height)
+  await expect(page.locator('.stage footer button:visible')).toHaveCount(0)
+  await expect(page.locator('.stage .locale')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Strom Urban Indoor Cycling/i })).toBeVisible()
+  expect(await page.evaluate(() => document.querySelector('.journey')!.clientHeight)).toBe(format.height)
   const open = page.getByRole('link', { name: 'App öffnen' })
   await expect(open).toHaveAttribute('href', '/')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.locale')).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(open).toBeFocused()
   await page.keyboard.press('Enter')
@@ -191,6 +229,15 @@ test('a failed orientation stops rendering until the same place can be shown aga
       count++
       return frame(cb)
     }
+    // Reproduce a final scroll/viewport notification arriving after the failed
+    // image. Neither one needs a drawing callback until a stop can be shown.
+    await new Promise<void>((done) =>
+      frame(() => {
+        window.dispatchEvent(new Event('scroll'))
+        window.dispatchEvent(new Event('resize'))
+        done()
+      }),
+    )
     await new Promise<void>((done) => frame(() => frame(() => frame(() => done()))))
     window.requestAnimationFrame = frame
     return count
@@ -229,7 +276,7 @@ test('a missing bridge light direction cannot interrupt scrolling or the live ri
   })
   await page.goto('/entdecken/')
   await expect(page.locator('.cyclist.live')).toBeVisible()
-  for (const name of ['Bahnhof Grunewald', 'Oberkasseler Brücke', 'Messedamm']) {
+  for (const name of [lake, 'Oberkasseler Brücke', fair]) {
     await page.keyboard.press('ArrowRight')
     await expect(place(page)).toHaveText(name)
   }
@@ -265,7 +312,7 @@ test('short landscape captions and app link clear the front wheel and helmet', a
   await page.goto('/entdecken/')
   await page.evaluate(() => document.fonts.ready)
   await page.locator('nav button').nth(1).click()
-  await expect(place(page)).toHaveText('Bahnhof Grunewald')
+  await expect(place(page)).toHaveText(lake)
   for (const [width, height] of [
     [320, 280],
     [360, 320],
@@ -311,7 +358,7 @@ test('the next stop is named when only views of the same city remain', async ({ 
   await expect(step(page)).toHaveAccessibleName('Oberkasseler Brücke')
   await step(page).click()
   await expect(place(page)).toHaveText('Oberkasseler Brücke')
-  await expect(step(page)).toHaveAccessibleName('Zum Anfang')
+  await expect(step(page)).toHaveAccessibleName('Strom entdecken')
 })
 
 test('two quick reduced-motion steps are counted before the next paint', async ({ page }) => {
@@ -336,12 +383,12 @@ test('a turn between scrolling and painting uses the latest position, even on a 
   await expect(page.locator('.cyclist.live')).toBeVisible()
   await pause(page).click()
   await page.evaluate(() => scrollTo(0, innerHeight * 2.7))
-  await expect(place(page)).toHaveText('Messedamm')
+  await expect(place(page)).toHaveText(fair)
 
   for (const [pos, size, label] of [
-    [1.4, format, 'Bahnhof Grunewald'],
-    [2.7, quarterTurn, 'Messedamm'],
-    [1.25, format, 'Bahnhof Grunewald'],
+    [1.4, format, lake],
+    [2.7, quarterTurn, fair],
+    [1.25, format, lake],
   ] as const) {
     // Defer one paint so the viewport definitely changes before the rider redraws.
     const from = await page.evaluate((target) => {
@@ -368,4 +415,45 @@ test('a turn between scrolling and painting uses the latest position, even on a 
     await expect(place(page)).toHaveText(label)
     await expect(pause(page)).toHaveAttribute('aria-label', 'Animation abspielen')
   }
+})
+
+test('the local app uses its own four previews and makes no requests for extra media', async ({
+  page,
+}) => {
+  test.skip(full, 'Only the bundled edition uses the smaller set of ten files.')
+  const missing: string[] = []
+  const extra: string[] = []
+  page.on('response', (r) => {
+    if (r.status() >= 400) missing.push(new URL(r.url()).pathname)
+  })
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname
+    if (
+      path.startsWith('/panorama/') &&
+      !/^\/panorama\/(?:rider\.webp|lights\.json|(?:rhein|bruecke|grunewald|messedamm)-(?:wide|tall)\.webp)$/.test(
+        path,
+      )
+    )
+      extra.push(path)
+  })
+  await page.goto('/entdecken/')
+  await expect(page.locator('.cyclist.live')).toBeVisible()
+  await page.locator('.discover').click()
+  await page.locator('.cinema').scrollIntoViewIfNeeded()
+  await expect(page.locator('.feature')).toHaveAttribute('src', '/scenes/auftakt.mp4')
+  await expect(page.locator('.watch')).toBeHidden()
+  await expect(page.locator('.training')).toBeHidden()
+  await page.locator('.cover').scrollIntoViewIfNeeded()
+  const choices = page.locator('.courses button')
+  await expect(choices).toHaveCount(4)
+  for (const [i, name] of ['city-day', 'north-sunset', 'long-dusk', 'havel-day'].entries()) {
+    await choices.nth(i).click()
+    await expect(page.locator('.cover img')).toHaveAttribute('src', '/scenes/' + name + '.jpg')
+    await expect(page.locator('.route-film')).toHaveAttribute('src', '/scenes/' + name + '.mp4')
+    await expect
+      .poll(() => page.locator('.route-film').evaluate((v: HTMLVideoElement) => v.readyState))
+      .toBeGreaterThanOrEqual(2)
+  }
+  expect(missing).toEqual([])
+  expect(extra).toEqual([])
 })

@@ -1,8 +1,9 @@
 import { t } from '../i18n'
 import { useEffect, useState } from 'react'
-import type { SensorConnection } from '../sensors'
+import { controlLog, type SensorConnection } from '../sensors'
 import type { Workout } from '../training/session'
 import { signalWindowMs } from '../training/signal'
+import { downloadBlob } from './download'
 import { fixed, num } from './format'
 import { trainerClaims, type FeatureAnswer } from './trainerClaims'
 
@@ -77,6 +78,51 @@ function SignalChart({ ride }: { ride: Workout }) {
   )
 }
 
+/** Outlives the link in the memory of the page, so it can still be saved after a reconnect. */
+export function ControlLog({ canStart = false }: { canStart?: boolean }) {
+  const [guard, setGuard] = useState(false)
+  useEffect(() => {
+    if (!guard) return
+    const id = window.setTimeout(() => setGuard(false), 650)
+    return () => window.clearTimeout(id)
+  }, [guard])
+  const button = (text: string, act: () => void) => (
+    <button
+      type="button"
+      className="scan-all"
+      key={text}
+      disabled={guard}
+      onClick={(event) => {
+        if (event.detail > 1) return
+        act()
+        // The next action appears under the finger. A second tap after
+        // Stop must never discard the only copy of the log.
+        if (act !== save) setGuard(true)
+      }}
+    >
+      {text}
+    </button>
+  )
+  const { recording, filled } = controlLog
+  if (!canStart && !recording && !filled) return null
+  // No date in the name or the text.
+  const save = () =>
+    downloadBlob(
+      new Blob([controlLog.text()], { type: 'text/plain;charset=utf-8' }),
+      t('Strom-Rollenprotokoll.txt', 'Strom-trainer-log.txt'),
+    )
+  return (
+    <div className="scan-options">
+      {recording || filled
+        ? button(t('Protokoll speichern', 'Save log'), save)
+        : button(t('Protokoll starten', 'Start log'), controlLog.start)}
+      {recording
+        ? button(t('Protokoll beenden', 'Stop log'), controlLog.stop)
+        : filled && button(t('Protokoll verwerfen', 'Discard log'), controlLog.clear)}
+    </div>
+  )
+}
+
 function Details({ ride, device }: { ride: Workout; device: SensorConnection }) {
   const [answer, setAnswer] = useState<FeatureAnswer>()
   const features = answer?.device === device ? answer.features : undefined
@@ -124,6 +170,7 @@ function Details({ ride, device }: { ride: Workout; device: SensorConnection }) 
       <p className="trainer-claims" role="status">
         {trainerClaims(device, answer)}
       </p>
+      <ControlLog canStart={!!device.powerControl} />
     </>
   )
 }

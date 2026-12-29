@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh } from 'three'
 import { sections, spans } from '../havel-course'
-import { offset, type Path, type Section } from '../world/path'
+import { bendSteps, mix, offset, type Path, type Section } from '../world/path'
 import type { Stage } from '../world/renderer'
 import { roadWidth, type Width } from './profile'
 import { forestAsphalt } from './material'
@@ -14,7 +14,13 @@ const stride = 8
  * The shoulder folds to a two-millimetre reveal on a bridge. The deck,
  * parapets, abutments and approach walls belong to the bridge stage.
  */
-function piece(path: Path, ground: Ground, measure: (s: number) => Width, first: number, last: number) {
+function piece(
+  rows: Section[],
+  ground: Ground,
+  measure: (s: number) => Width,
+  first: number,
+  last: number,
+) {
   const pos: number[] = [],
     uv: number[] = [],
     layer: number[] = [],
@@ -60,16 +66,16 @@ function piece(path: Path, ground: Ground, measure: (s: number) => Width, first:
   }
   // One extra row on each side keeps lighting continuous at the joint
   // even when the next draw call is culled. Share exact positions at s=0.
+  const end = rows.length - 1,
+    lap = rows[end].distance
   for (let i = first - 1; i <= last + 1; i++) {
-    const s =
+    const p =
       i < 0
-        ? path.distances.at(-2)! - path.length
-        : i > path.points.length
-          ? path.length + path.distances[1]
-          : path.distances[i]
-    const axis = path.at(i === path.points.length ? 0 : s, 3.8)
-    axis.distance = s
-    row(axis, measure(s))
+        ? { ...rows[end - 1], distance: rows[end - 1].distance - lap }
+        : i > end
+          ? { ...rows[1], distance: rows[1].distance + lap }
+          : rows[i]
+    row(p, measure(p.distance))
   }
   const geo = new BufferGeometry()
   geo.setAttribute('position', new Float32BufferAttribute(pos, 3))
@@ -82,14 +88,40 @@ function piece(path: Path, ground: Ground, measure: (s: number) => Width, first:
   return geo
 }
 
+/** Every surveyed station plus the ones that carry the lane along the riding
+ * line in bends. `starts` holds the row of each surveyed station. */
+function stations(path: Path) {
+  const nodes = path.distances.map((s, i) => ({
+    ...path.at(i === path.points.length ? 0 : s, 3.8),
+    distance: s,
+  }))
+  const rows = [nodes[0]],
+    starts = [0]
+  for (let i = 1; i < nodes.length; i++) {
+    const p = nodes[i - 1],
+      q = nodes[i]
+    const steps = bendSteps(p, q)
+    for (let k = 1; k < steps; k++) rows.push(path.ride(mix(p.distance, q.distance, k / steps), 3.8))
+    starts.push(rows.push(q) - 1)
+  }
+  return { rows, starts }
+}
+
 export function createHavelweg(path: Path, ground: Ground): Stage {
   const root = new Group()
   root.name = 'Grunewald · Fahrbahn'
   const material = forestAsphalt()
   const profile = roadWidth(sections, spans)
+  const { rows, starts } = stations(path)
   const blocks: { mesh: Mesh; x: number; z: number; r2: number }[] = []
   for (let first = 0; first < path.points.length; first += 84) {
-    const geo = piece(path, ground, profile, first, Math.min(first + 84, path.points.length))
+    const geo = piece(
+      rows,
+      ground,
+      profile,
+      starts[first],
+      starts[Math.min(first + 84, path.points.length)],
+    )
     const mesh = new Mesh(geo, material)
     const { center, radius } = geo.boundingSphere!
     mesh.receiveShadow = true

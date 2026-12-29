@@ -1,10 +1,12 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, type Object3D } from 'three'
 import { cycleMark } from '../deichweg/cycleMark'
 import { pavement } from '../deichweg/material'
+import { gravelWeight } from '../golzheim/profile'
 import type { Circuit } from './course'
 import { clamp, offset, type Section } from './path'
 
-type Widths = { left: number; right: number }
+/** Shoulders left and right. `deck` is 1 on a bridge and blends its finish into the next edge. */
+export type Widths = { left: number; right: number; deck: number }
 
 // Hand-placed pairs at connections and access ramps. The rider can approach a
 // symbol from either side. Both circuits share most stations near the Rhine.
@@ -46,41 +48,53 @@ export function citySurface(course: Circuit) {
     indices: number[] = []
   const marks = cyclingSymbols(course)
   let current = 0
-  function vertex(p: Section, r: number, y: number, u: number, width: number, mark: number) {
+  function vertex(
+    p: Section,
+    r: number,
+    y: number,
+    u: number,
+    width: number,
+    mark: number,
+    deck: number,
+  ) {
     const v = offset(p, r, y)
     positions.push(v.x, v.y, v.z)
     uv.push(u, p.distance)
-    finish.push(width, vergeWeight(course, p.distance), mark, +course.viaduct(p.distance))
+    // Negative values stand for compacted gravel, see deichweg/material.ts.
+    const gravel = course.downtownRhine ? gravelWeight(course.length - p.distance) : 0
+    finish.push(width, vergeWeight(course, p.distance) - gravel, mark, deck)
   }
   function quad() {
     const i = positions.length / 3 - 4
     indices.push(i, i + 1, i + 2, i + 2, i + 3, i)
   }
-  function add(p: Section, q: Section, a: Widths, b: Widths) {
+  /** `apron` holds for the whole surveyed edge, also when a bend divides it. */
+  function add(p: Section, q: Section, a: Widths, b: Widths, apron: boolean) {
     while (current < marks.length && marks[current] < p.distance - 2) current++
     const mark = marks[current] <= q.distance + 2 ? marks[current] : 0
-    vertex(p, -2, 0, -2, 2, mark)
-    vertex(p, 2, 0, 2, 2, mark)
-    vertex(q, 2, 0, 2, 2, mark)
-    vertex(q, -2, 0, -2, 2, mark)
+    vertex(p, -2, 0, -2, 2, mark, a.deck)
+    vertex(p, 2, 0, 2, 2, mark, a.deck)
+    vertex(q, 2, 0, 2, 2, mark, b.deck)
+    vertex(q, -2, 0, -2, 2, mark, b.deck)
     quad()
-    const apron = course.quayside(p.distance)
     for (const sign of [-1, 1]) {
       const left = sign === -1
       const first = left ? q : p,
         last = left ? p : q
-      vertex(first, sign * 2, 0, 0, -1, 0)
-      vertex(first, sign * 2.15, 0.014, 0.15, -1, 0)
-      vertex(last, sign * 2.15, 0.014, 0.15, -1, 0)
-      vertex(last, sign * 2, 0, 0, -1, 0)
+      const near = left ? b.deck : a.deck,
+        far = left ? a.deck : b.deck
+      vertex(first, sign * 2, 0, 0, -1, 0, near)
+      vertex(first, sign * 2.15, 0.014, 0.15, -1, 0, near)
+      vertex(last, sign * 2.15, 0.014, 0.15, -1, 0, far)
+      vertex(last, sign * 2, 0, 0, -1, 0, far)
       quad()
       if (apron) continue
       const start = left ? b.left : a.right,
         end = left ? a.left : b.right
-      vertex(first, sign * 2.15, 0.014, 0.15, -1, 0)
-      vertex(first, sign * start, -0.035, start - 2, -1, 0)
-      vertex(last, sign * end, -0.035, end - 2, -1, 0)
-      vertex(last, sign * 2.15, 0.014, 0.15, -1, 0)
+      vertex(first, sign * 2.15, 0.014, 0.15, -1, 0, near)
+      vertex(first, sign * start, -0.035, start - 2, -1, 0, near)
+      vertex(last, sign * end, -0.035, end - 2, -1, 0, far)
+      vertex(last, sign * 2.15, 0.014, 0.15, -1, 0, far)
       quad()
     }
   }

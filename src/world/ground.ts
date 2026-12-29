@@ -7,7 +7,10 @@ import { disposeGroup } from './geometry'
 export interface Terrain {
   root: THREE.Group
   update(x: number, z: number): void
+  /** What feet, posts and trunks stand on, built walks included. */
   ground(x: number, z: number): number
+  /** The drawn terrain alone, where a built walk lies above it. */
+  relief?(x: number, z: number): number
   dispose(): void
 }
 

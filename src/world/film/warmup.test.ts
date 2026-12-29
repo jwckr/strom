@@ -2,6 +2,40 @@ import * as THREE from 'three'
 import { expect, it } from 'vitest'
 import { warmDraw } from './warmup'
 
+it('prepares hidden instances without changing live visibility, bounds or buffers', () => {
+  const parent = new THREE.Group()
+  const crowd = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial(), 8)
+  const contact = new THREE.Mesh()
+  parent.add(crowd, contact)
+  parent.visible = crowd.visible = contact.visible = false
+  crowd.count = 0
+  contact.frustumCulled = false
+  const matrices = crowd.instanceMatrix
+  const renderer = {
+    getRenderTarget: () => ({}),
+    getScissorTest: () => false,
+    compile: () => {},
+    render: (pass: THREE.Scene) => {
+      expect(pass.children).toEqual([crowd, contact])
+      expect(parent.visible).toBe(false)
+      expect(crowd.visible && contact.visible).toBe(true)
+      expect(crowd.frustumCulled).toBe(false)
+      expect(crowd.instanceMatrix).toBe(matrices)
+      expect(crowd.parent).toBe(parent)
+      throw Error('cancelled')
+    },
+  } as unknown as THREE.WebGLRenderer
+  expect(() =>
+    warmDraw(renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), [crowd, contact]),
+  ).toThrow('cancelled')
+  expect(crowd.count).toBe(0)
+  expect(crowd.visible || contact.visible).toBe(false)
+  expect(crowd.frustumCulled).toBe(true)
+  expect(contact.frustumCulled).toBe(false)
+  expect(matrices.version).toBe(0)
+  expect(parent.children).toEqual([crowd, contact])
+})
+
 it.each([true, false])(
   'borrows the existing lights and restores the target after a failed warmup (HDR %s)',
   (hdr) => {

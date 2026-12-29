@@ -12,6 +12,7 @@ export function mapPennants(
   finish: Point | undefined,
   {
     width,
+    left = 0,
     u,
     top,
     bottom,
@@ -20,6 +21,7 @@ export function mapPennants(
     picker,
   }: {
     width: number
+    left?: number
     u: number
     top: number
     bottom: number
@@ -35,7 +37,8 @@ export function mapPennants(
   const ring = ({ x, y }: Point): PinObstacle => [x - radius, y - radius, x + radius, y + radius]
   function sign(p: Point, below: boolean, halfEm: number) {
     const half = halfEm * em
-    const x = clamp(p.x, half + 8, width - half - 8)
+    const right = width - half - 8
+    const x = clamp(p.x, Math.min(left + half + 8, right), right)
     const y = p.y + (below ? pole : -pole - height)
     const label: PinObstacle = [x - half, y, x + half, y + height]
     const stem: PinObstacle = [p.x - 2, Math.min(p.y, y), p.x + 2, Math.max(p.y, y + height)]
@@ -51,7 +54,10 @@ export function mapPennants(
   const a = starts.find((s) => s.fits) ?? starts[Number(starts[0].label[1] < top)]
   if (!finish) return { start: a, finish: undefined, obstacles: [startRing, a.label, a.stem] }
   const endRing = ring(finish)
-  const ends = slots.map((b) => sign(finish, b, 3))
+  // Overlapping rings read as one point. Keep the actual distance on its
+  // sign, even when there would be room for two opposing poles.
+  const together = !live && Math.hypot(start.x - finish.x, start.y - finish.y) < 2 * radius
+  const ends = together ? [] : slots.map((b) => sign(finish, b, 3))
   for (const s of starts) {
     if (!s.fits || overlap(s.label, endRing)) continue
     for (const e of ends) {

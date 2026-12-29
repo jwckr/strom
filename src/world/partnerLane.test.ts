@@ -1,11 +1,11 @@
-import { Mesh, Vector3 } from 'three'
+import { Euler, Matrix4, Mesh, Vector3 } from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { fleet, footprint, separation } from '../../tools/encounters/bikes'
+import { fleet, footprint, player as envelope, separation } from '../../tools/encounters/bikes'
 import { groundFor } from '../../tools/encounters/ground'
 import { createTraffic } from '../cycling-life/traffic'
-import { createRider } from '../rider'
+import { createRider, LiveHalt } from '../rider'
 import { circuits, type Circuit } from './course'
-import { bankAngle, bendAt } from './cornering'
+import { bankAngle, bendAt, MAX_BANK, orientRider } from './cornering'
 import { placement } from './finishLine/placement'
 import { carriageway } from './finishLine/profile'
 import {
@@ -54,44 +54,147 @@ function gapBetween(a: Box, b: Box) {
   return gap
 }
 
-it('knows the reach of both riders at full effort and with the bottle', () => {
+/** Posed vertices around the origin of the bike, x y z in turn. */
+type Pose = Float32Array
+const maxTilt = Math.sin(MAX_BANK)
+const nobody = () => ({ left: 0, right: 0, half: 0, height: 0, bankedRight: 0 })
+
+function reachOf(pose: Pose) {
+  const reach = nobody()
+  for (let i = 0; i < pose.length; i += 3) {
+    reach.left = Math.max(reach.left, -pose[i])
+    reach.right = Math.max(reach.right, pose[i])
+    reach.height = Math.max(reach.height, pose[i + 1])
+    // Pitch in YXZ leaves the lateral projection unchanged. Bound all rolls
+    // using each vertex's own height, even for the foot-down and restart poses.
+    const tilted = Math.max(0, pose[i]) + Math.abs(pose[i + 1]) * maxTilt
+    reach.bankedRight = Math.max(reach.bankedRight, tilted)
+    reach.half = Math.max(reach.half, Math.abs(pose[i + 2]))
+  }
+  return reach
+}
+
+/** Both athletes of one side of the pair, with the widest pose of each towards the other side. */
+const side = (towards: 'left' | 'right') => {
+  const reach = nobody()
+  const riding: Pose[] = [],
+    widest: Pose[] = []
+  return {
+    reach,
+    riding,
+    widest,
+    watch() {
+      let most = 0
+      const index = widest.length
+      return (pose: Pose) => {
+        const now = reachOf(pose)
+        for (const key of Object.keys(reach) as (keyof typeof reach)[])
+          reach[key] = Math.max(reach[key], now[key])
+        if (now[towards] <= most) return
+        most = now[towards]
+        widest[index] = pose
+      }
+    },
+  }
+}
+/** The player drinks. The partner passes on the right of the player and never has a bottle in hand. */
+const player = side('right'),
+  partner = side('left')
+
+/** Run the animation instead of picking poses, so that a new way to stop or drink is measured too. */
+function measure(athlete: 'woman' | 'man') {
+  const rider = createRider({
+    athlete,
+    build: 'strong',
+    wheels: 'aero',
+    jersey: '#ff4824',
+    bike: '#f5efdf',
+    helmet: '#1c2028',
+    skin: '#bd7855',
+  })
+  const meshes: Mesh[] = []
+  rider.root.traverse((node) => {
+    if (node instanceof Mesh) meshes.push(node)
+  })
+  const count = meshes.reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count, 0)
   const v = new Vector3()
-  const reach = { left: 0, right: 0, half: 0, height: 0 }
-  for (const athlete of ['woman', 'man'] as const) {
-    const rider = createRider({
-      athlete,
-      build: 'strong',
-      wheels: 'aero',
-      jersey: '#ff4824',
-      bike: '#f5efdf',
-      helmet: '#1c2028',
-      skin: '#bd7855',
-    })
-    // One revolution, then a reach for the bottle, a sip and back.
-    for (let frame = 0; frame < 32; frame++) {
-      rider.update(1 / 12, 12, 90, 1, Math.max(0, frame - 8) / 24)
-      rider.root.updateMatrixWorld(true)
-      rider.root.traverse((mesh) => {
-        if (!(mesh instanceof Mesh)) return
-        for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
-          mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld)
-          reach.left = Math.max(reach.left, -v.x)
-          reach.right = Math.max(reach.right, v.x)
-          reach.half = Math.max(reach.half, Math.abs(v.z))
-          reach.height = Math.max(reach.height, v.y)
-        }
-      })
+  function posed(): Pose {
+    const pose = new Float32Array(3 * count)
+    let next = 0
+    rider.root.updateMatrixWorld(true)
+    for (const mesh of meshes)
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++, next += 3)
+        mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).toArray(pose, next)
+    return pose
+  }
+  const own = player.watch(),
+    other = partner.watch()
+  const turn = 2 * Math.PI
+  // One revolution in a sprint, with the bars turned as far as the sharpest bend and beyond.
+  for (let i = 0; i < 12; i++) {
+    const at = { seconds: i / 18, along: 0, phase: (i * turn) / 12 }
+    rider.seek(at, 12, 90, 1, 0.08 * ((i % 3) - 1), 0)
+    const pose = posed()
+    own(pose)
+    other(pose)
+    if (i % 3 === 0) partner.riding.push(pose)
+  }
+  // The whole way of the bottle, each time with the crank in four places.
+  for (let i = 1; i < 40; i++)
+    for (let k = 0; k < 4; k++) {
+      const phase = ((k + (i % 3) / 3) * turn) / 4
+      rider.seek({ seconds: i / 6, along: 0, phase }, 12, 90, 1, 0, 0, i / 40)
+      own(posed())
     }
-    rider.dispose()
-  }
-  for (const side of ['left', 'right', 'half', 'height'] as const) {
-    expect(reach[side], side).toBeLessThanOrEqual(figure[side])
-    expect(reach[side], side).toBeGreaterThan(figure[side] - 0.04)
-  }
-  // The suggested 0.7 m would let the drinking hand touch the other bar, even upright.
-  expect(reach.left + reach.right).toBeGreaterThan(0.7)
-  expect(figure.left + figure.right + BODY_GAP).toBeLessThan(COMFORT)
+  // Put the foot down, set off by one push that stalls, then ride away. After the
+  // push the bike stands ahead of the foot, which spreads the leg a little more.
+  const dt = 0.1
+  const speedAt = (frame: number) => (frame === 21 || frame >= 28 ? 1.2 : 0)
+  for (const bottle of [false, true])
+    for (let k = 0; k < (bottle ? 2 : 4); k++) {
+      const halt = new LiveHalt()
+      let along = 0
+      rider.update(k / 4, 12, 60, 0) // A quarter turn of the crank further each time.
+      halt.step(0, along, 1, { powerW: 0, gradePercent: 0 })
+      for (let frame = 1; frame <= 38; frame++) {
+        const speed = speedAt(frame)
+        along += speed * dt
+        halt.step(frame * dt * 1000, along, speed, { powerW: speed * 80, gradePercent: 0 })
+        const drink = bottle ? frame / 60 : 0
+        rider.update(halt.seconds, speed, speed * 23, 0, drink, 0, 0, halt.grounded, halt.metres, false)
+        if (bottle) own(posed())
+        else other(posed())
+      }
+    }
+  rider.dispose()
+}
+beforeAll(() => {
+  measure('woman')
+  measure('man')
 }, 60_000)
+
+it('reserves the space both riders need while drinking, stopping and setting off, and little more', () => {
+  console.info('player', player.reach, 'partner', partner.reach)
+  expect(player.reach.bankedRight).toBeLessThan(envelope.right)
+  expect(partner.reach.bankedRight).toBeLessThan(envelope.right)
+  const need = {
+    left: partner.reach.left,
+    right: Math.max(player.reach.right, partner.reach.right),
+    half: Math.max(player.reach.half, partner.reach.half),
+    height: Math.max(player.reach.height, partner.reach.height),
+  }
+  for (const key of Object.keys(need) as (keyof typeof need)[])
+    expect(need[key], key).toBeLessThanOrEqual(figure[key])
+  // A change in scale or a missing wheel must not make the checks for clearance pass.
+  for (const key of ['half', 'height'] as const)
+    expect(need[key], key).toBeGreaterThan(figure[key] - 0.04)
+  // The animation may become narrower. Only measure the figure again once
+  // the spare space between both adds up to a second gap.
+  expect(figure.left + figure.right - need.left - need.right).toBeLessThan(BODY_GAP)
+  // The suggested 0.7 m would let the drinking hand touch the other bar, even upright.
+  expect(need.left + need.right).toBeGreaterThan(0.7)
+  expect(figure.left + figure.right + BODY_GAP).toBeLessThan(COMFORT)
+})
 
 let models: ReturnType<typeof fleet>
 beforeAll(() => {
@@ -141,6 +244,48 @@ describe.each(courses)('partner on $title', (course) => {
     }
     console.info(course.id, 'smallest gap', least.toFixed(3), 'at', where)
     expect(least, where).toBeGreaterThan(0.05)
+  }, 60_000)
+
+  it('keeps the planned gap between the two real figures where they ride closest and lean furthest', () => {
+    const { right, clear } = preparePartnerLane(course)
+    const at = (i: number) => (i * course.length) / right.length
+    const places = Array.from(right.keys()).filter((i) => clear[i] === 1)
+    const first = (score: (i: number) => number) =>
+      at(places.reduce((best, i) => (score(i) < score(best) ? i : best)))
+    const rotation = new Euler(),
+      turned = new Matrix4()
+    let least = Infinity,
+      where = ''
+    for (const s of [
+      first((i) => right[i]),
+      first((i) => bendAt(course, at(i))),
+      first((i) => -bendAt(course, at(i))),
+    ]) {
+      const p = course.at(s, 3.8)
+      const lane = partnerLane(course, s, s)
+      expect(lane.opacity, `${s}`).toBeCloseTo(1, 6)
+      /** Furthest point of a figure on the player's right (1) or left (-1), in metres from the bike. */
+      const furthest = (poses: Pose[], towards: 1 | -1, speed: number) => {
+        orientRider(rotation, p, course.grade(s), bendAt(course, s), speed)
+        const m = turned.makeRotationFromEuler(rotation).elements
+        const [x, y, z] = [0, 4, 8].map((c) => towards * (m[c + 2] * p.dx - m[c] * p.dz))
+        let most = -Infinity
+        for (const pose of poses)
+          for (let i = 0; i < pose.length; i += 3)
+            most = Math.max(most, x * pose[i] + y * pose[i + 1] + z * pose[i + 2])
+        return most
+      }
+      // Either bike may stand upright while the other one corners at full speed.
+      const own = Math.max(furthest(player.widest, 1, 0), furthest(player.widest, 1, FASTEST))
+      const other = Math.max(furthest(partner.widest, -1, 0), furthest(partner.riding, -1, FASTEST))
+      const air = lane.right - own - other
+      if (air < least) {
+        least = air
+        where = `${s.toFixed(0)} ${lane.right.toFixed(2)}`
+      }
+    }
+    console.info(course.id, 'free air', least.toFixed(3), 'at', where)
+    expect(least, where).toBeGreaterThan(BODY_GAP)
   }, 60_000)
 
   it('stays on the pavement and inside the surveyed room, and finds enough places', () => {

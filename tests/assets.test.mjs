@@ -30,6 +30,8 @@ describe('verified local asset import', () => {
         'ride.tcx',
         '/tmp/abc',
         'users/fahrt.gpx',
+        'paderborn/other.bin',
+        'paderborn/../stadt.bin',
         'panorama/secret.json',
         'panorama/other.png',
         'panorama/../lights.json',
@@ -44,6 +46,80 @@ describe('verified local asset import', () => {
     expect(expected).toHaveLength(10)
     expect(parseIndex(data).filter((record) => record.name.startsWith('panorama/'))).toEqual(expected)
   })
+  it('checks the actual film copy after bundling and identifies the separate film edition', async () => {
+    // A real Vite build with a two-byte stand-in for a route film. The swap
+    // occurs after config resolution but before Vite copies the public tree.
+    await mkdir(join(dir, 'scripts'))
+    await mkdir(join(dir, 'entdecken'))
+    await mkdir(join(dest, 'scenes'), { recursive: true })
+    await symlink(new URL('../node_modules', import.meta.url), join(dir, 'node_modules'), 'junction')
+    for (const file of ['vite.config.ts', 'scripts/asset-id.mjs'])
+      await writeFile(join(dir, file), await readFile(new URL('../' + file, import.meta.url)))
+    await writeFile(join(dir, 'package.json'), '{"type":"module"}')
+    await writeFile(join(dir, 'scripts/assets.sha256'), sha('AA') + '  scenes/city-day.mp4\n')
+    await writeFile(join(dest, 'scenes/city-day.mp4'), 'AA')
+    for (const entry of ['index.html', 'entdecken/index.html'])
+      await writeFile(
+        join(dir, entry),
+        '<html><head></head><body><script type="module" src="/main.js"></script></body></html>',
+      )
+    await writeFile(
+      join(dir, 'main.js'),
+      `
+      import './style.css'
+      import('./renderer.js')
+      new Worker(new URL('./city.worker.js', import.meta.url))
+    `,
+    )
+    await writeFile(join(dir, 'renderer.js'), 'console.log("render")')
+    await writeFile(join(dir, 'city.worker.js'), 'postMessage("city")')
+    await writeFile(join(dir, 'style.css'), 'body { color: red }')
+    const script = `
+      import assert from 'node:assert/strict'
+      import { build } from 'vite'
+      import { copyFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+      import { verifyWebAssets } from './scripts/asset-id.mjs'
+      const film = 'scenes/city-day.mp4'
+      await assert.rejects(build({ logLevel:'silent', plugins:[{
+        name:'change-film',
+        async configResolved(){ await writeFile('public/' + film, 'BB') }
+      }]}), /Streckendaten passen nicht/)
+      assert.equal(await readFile('dist/' + film,'utf8'), 'BB')
+      await build({ logLevel:'silent' })
+      await verifyWebAssets('.', 'dist')
+      const assets = await readdir('dist/assets')
+      for (const part of ['renderer-', 'city.worker-', '.css'])
+        assert.ok(assets.some(name => name.includes(part)), part)
+      for (const name of ['index.html', 'entdecken/index.html', ...assets.map(x => 'assets/' + x)]) {
+        const file = 'dist/' + name
+        const original = await readFile(file)
+        await rename(file, 'original')
+        await assert.rejects(verifyWebAssets('.', 'dist'))
+        for (const damaged of [original.subarray(1), Buffer.alloc(original.length, 65)]) {
+          await writeFile(file, damaged)
+          await assert.rejects(verifyWebAssets('.', 'dist'))
+        }
+        await rename('original', file)
+        await verifyWebAssets('.', 'dist')
+      }
+      await build({ logLevel:'silent', build:{ outDir:'clone', copyPublicDir:false } })
+      await assert.rejects(verifyWebAssets('.', 'clone'), /Streckendaten/)
+      await mkdir('clone/scenes')
+      await copyFile('public/' + film, 'clone/' + film)
+      await verifyWebAssets('.', 'clone')
+      await mkdir('edition/scenes', { recursive:true })
+      await writeFile('edition/' + film, 'CC')
+      await build({ logLevel:'silent', mode:'film', build:{ outDir:'edition', copyPublicDir:false, emptyOutDir:false } })
+      await verifyWebAssets('.', 'edition')
+      assert.equal(await readFile('public/' + film,'utf8'), 'BB')
+    `
+    execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: dir,
+      env: { ...process.env, VITEST: '' },
+      stdio: 'pipe',
+    })
+  }, 30_000)
+
   it('skips verified files and leaves unrelated files intact', async () => {
     const list = parseIndex(line)
     expect(await inspect(dest, list)).toEqual(list)

@@ -59,8 +59,11 @@ export function frameRider(camera: PerspectiveCamera) {
 
 const focal = (fov: number) => 0.5 / Math.tan((fov * Math.PI) / 360)
 
-export function placement(width: number, height: number) {
-  const format: Format = width / height <= 1.12 ? 'tall' : 'wide'
+export function placement(
+  width: number,
+  height: number,
+  format: Format = width / height <= 1.12 ? 'tall' : 'wide',
+) {
   const f = formats[format]
   const h = Math.min(1.22 * height, 2.45 * width, Math.max(height, (width * f.height) / f.width))
   const w = (h * f.width) / f.height

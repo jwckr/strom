@@ -6,8 +6,12 @@ Das Modul baut, was an zwei Stellen direkt neben dem Radweg liegt: den Heinz-Nix
 
 ```ts
 import { createCrossings, exclusions } from '../paderborn/crossings'
+import { createValleyRoad } from '../paderborn/road'
 
-stages.push(createCrossings(course, field, manager))
+const road = createValleyRoad(course, manager)
+stages.push(road)
+// Die Brücken verwenden denselben Asphalt. Nur die Fahrbahn gibt diese Texturen frei.
+stages.push(createCrossings(course, field, road.asphalt))
 ```
 
 - [field.ts](../field.ts) nimmt in 219 Zellen das Gelände aus `terrain` statt des groben Reliefs.

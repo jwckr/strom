@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import {
   Color,
   CustomBlending,
@@ -174,8 +175,7 @@ export function finish() {
   // Negative V clamps to white and identifies the handful of live signal
   // lenses. They stay legible at dusk without another material or lights.
   material.onBeforeCompile = (shader, renderer) => {
-    if (renderer.getContext().getContextAttributes()?.antialias)
-      shader.defines = { ...shader.defines, SPRAY_MSAA: 1 }
+    if (hasCoverage(renderer)) shader.defines = { ...shader.defines, SPRAY_MSAA: 1 }
     // Let crossed leaf sprays gather skylight on both sides, so their
     // lighting does not flip when viewed from the opposite direction.
     shader.fragmentShader = shader.fragmentShader

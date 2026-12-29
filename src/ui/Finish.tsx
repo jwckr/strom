@@ -55,6 +55,7 @@ function FinishPage({
       />
       <div className="lane-copy" style={{ bottom: height - ground.top + 40 * u }}>
         <h1>{title}</h1>
+        <div className="finish-alerts" />
         {children}
         <div className="lane-actions">{actions}</div>
       </div>
@@ -218,7 +219,7 @@ export function Finish({
         )
       }
     >
-      <p className="lane-note">
+      <p className="lane-note" data-storage={(!confirm && ride.source !== 'demo') || undefined}>
         {confirm
           ? t(
               'Damit löschst du auch die lokale Zwischenaufzeichnung.',

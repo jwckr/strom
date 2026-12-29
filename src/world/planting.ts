@@ -5,6 +5,7 @@ import {fork} from '../trees/forms'
 import {type Circuit,riverEast,riverWest} from './course'
 import {Path,clamp,offset,seeded,type XYZ} from './path'
 import {segments} from './fallback/segments'
+import {promenadeClear} from '../golzheim'
 
 export function plantBanks(course:Circuit,ground:(x:number,z:number)=>number) {
   const rand=seeded(167)
@@ -14,6 +15,7 @@ export function plantBanks(course:Circuit,ground:(x:number,z:number)=>number) {
   // At most 22 m tall here. Bound the two 3D crowns including the
   // 1.16 horizontal scale, fixed lean and wind, with 3.1 m to the line.
   const nearby = segments(course.points, 19)
+  const paved = promenadeClear(course, ground)
   // Keep the avenue in the approach. One tree from the fallback seed row
   // would grow directly through the tip of the Parlamentsufer crane.
   const craneTip = offset(course.at(1285), 7.8)
@@ -41,7 +43,7 @@ export function plantBanks(course:Circuit,ground:(x:number,z:number)=>number) {
       const a=water[i],b=water[j]
       if((a.z>z)!==(b.z>z) && x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)river=!river
     }
-    if (river) return
+    if (river || paved(x,z)) return
     if(crossings.some(bridge=>bridge.project(p).separation<21))return
     const y=ground(x,z)
     if(y<.55)return

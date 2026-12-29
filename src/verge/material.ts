@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import {
   ShaderMaterial,
   CustomBlending,
@@ -63,6 +64,16 @@ const normal = /* glsl */ `
                   - habit.zw * .67 + sway * .105;
 `
 
+// Some graphics cards dither a partial alpha over neighbouring pixels. Across
+// a dense sward that shows as a dot pattern fixed to the screen. Whole
+// samples leave nothing to dither. Zero keeps the alpha as it is.
+const wholeSamples = /* glsl */ `
+  uniform float vergeSamples;
+  float wholeSamples(const in float alpha) {
+    return vergeSamples > 1. ? floor(min(1., alpha) * vergeSamples + .5) / vergeSamples : alpha;
+  }
+`
+
 export function foliage(viewer: Vector3, map: Texture | null) {
   if (map) map.wrapS = map.wrapT = RepeatWrapping
   const material = new MeshLambertMaterial({
@@ -80,9 +91,27 @@ export function foliage(viewer: Vector3, map: Texture | null) {
     material.blendSrcAlpha = ZeroFactor
     material.blendDstAlpha = OneFactor
   }
+  const samples = { value: 0 }
+  if (map) {
+    // The film and the canvas may differ in their sample counts, even with
+    // the same shader. Query each output only once, while it is bound.
+    const counts = new WeakMap<object, number>()
+    material.onBeforeRender = (renderer) => {
+      const gl = renderer.getContext()
+      const output = renderer.getRenderTarget() ?? gl
+      let count = counts.get(output)
+      if (count === undefined) {
+        const n = hasCoverage(renderer) ? Number(gl.getParameter(gl.SAMPLES)) : 0
+        count = n > 1 ? n : 0
+        counts.set(output, count)
+      }
+      samples.value = count
+    }
+  }
   material.name = map ? 'Rheinwiesen · Untergras' : 'Rheinwiesen · Rispen und Blüten'
   material.onBeforeCompile = (shader, renderer) => {
     shader.uniforms.vergeViewer = { value: viewer }
+    if (map) shader.uniforms.vergeSamples = samples
     shader.vertexShader =
       vertex +
       shader.vertexShader
@@ -90,9 +119,10 @@ export function foliage(viewer: Vector3, map: Texture | null) {
         .replace('#include <begin_vertex>', begin)
     // Let MSAA resolve partial coverage in depth. A conventional cutout is
     // needed on contexts without multisampling. No sorted, blended layers.
-    const msaa = renderer.getContext().getContextAttributes()?.antialias
+    const msaa = hasCoverage(renderer)
     shader.fragmentShader =
       varyings +
+      (map ? wholeSamples : '') +
       shader.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -102,6 +132,7 @@ export function foliage(viewer: Vector3, map: Texture | null) {
              clamp(dFdx(vMapUv), -.027, .027), clamp(dFdy(vMapUv), -.027, .027));
           float coverage = texel.a * mix(${msaa ? '0.09' : '0.32'}, 1.23, smoothstep(-.012,.051,density.x));
           coverage *= density.y;
+          ${msaa ? 'coverage = wholeSamples(coverage);' : ''}
           if (coverage < ${msaa ? '0.055' : '0.36'}) discard;
           diffuseColor.rgb *= texel.rgb / max(texel.a, .14);
           diffuseColor.a = min(1., coverage);

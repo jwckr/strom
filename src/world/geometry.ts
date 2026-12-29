@@ -152,26 +152,49 @@ export function surfaceMaterial(name:string,color:number,manager?:THREE.LoadingM
   return material
 }
 
-export function bakedSurface(asset:'asphalt'|'basalt'|'setts'|'masonry',strength:number,manager?:THREE.LoadingManager,color=0xffffff) {
-  const mat=new THREE.MeshStandardMaterial({roughness:.89,vertexColors:true,side:THREE.DoubleSide,color})
-  const loader=new THREE.TextureLoader(manager)
-  for(const normal of [false,true]) {
-    const path='/quay/'+asset+(normal?'-normal':'')
-    const apply=(map:THREE.Texture)=>{
-      map.wrapS=map.wrapT=THREE.RepeatWrapping
-      map.anisotropy=normal?4:8
-      if(normal){
-        mat.normalMap=map
-        mat.normalScale.setScalar(strength)
-      } else {
-        map.colorSpace=THREE.SRGBColorSpace
-        mat.map=map
+type BakedAsset = 'asphalt' | 'basalt' | 'setts' | 'masonry'
+
+export function bakedSurface(asset: BakedAsset, strength: number, manager?: THREE.LoadingManager, color = 0xffffff) {
+  return bakedVariants(asset, manager, [strength, color])[0]
+}
+
+/** Variants in one disposal group share one upload. Tint and relief belong to
+ * the material, and each mesh already carries its own repeat in its UVs. */
+export function bakedVariants(
+  asset: BakedAsset,
+  manager: THREE.LoadingManager | undefined,
+  ...variants: [strength: number, color?: number][]
+) {
+  const materials = variants.map(([strength, color = 0xffffff]) =>
+    new THREE.MeshStandardMaterial({
+      roughness: 0.89,
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      normalScale: new THREE.Vector2(strength, strength),
+      color,
+    }),
+  )
+  const loader = new THREE.TextureLoader(manager)
+  for (const normal of [false, true]) {
+    const path = '/quay/' + asset + (normal ? '-normal' : '')
+    const apply = (map: THREE.Texture) => {
+      map.wrapS = map.wrapT = THREE.RepeatWrapping
+      map.anisotropy = normal ? 4 : 8
+      if (!normal) map.colorSpace = THREE.SRGBColorSpace
+      for (const mat of materials) {
+        if (normal) mat.normalMap = map
+        else mat.map = map
+        mat.needsUpdate = true
       }
-      mat.needsUpdate=true
     }
-    loadSurface(manager,path,normal,apply,()=>loader.load(path+'.webp',apply,undefined,()=>{
-      if (!normal)mat.color.multiply(new THREE.Color({asphalt:0x5e5e5d,basalt:0x666d77,setts:0x868179,masonry:0x89857d}[asset]))
-    }))
+    loadSurface(manager, path, normal, apply, () =>
+      loader.load(path + '.webp', apply, undefined, () => {
+        if (normal) return
+        const base = { asphalt: 0x5e5e5d, basalt: 0x666d77, setts: 0x868179, masonry: 0x89857d }
+        const tint = new THREE.Color(base[asset])
+        for (const mat of materials) mat.color.multiply(tint)
+      }),
+    )
   }
-  return mat
+  return materials
 }

@@ -20,7 +20,21 @@ export function warmDraw(
   const direct = mode === 'draw' && !renderer.getRenderTarget()
   const clip = direct ? renderer.getScissor(new THREE.Vector4()) : undefined
   const clipped = renderer.getScissorTest()
+  // The scene may start far from the crowd. Submit its real buffers,
+  // including zero-count batches, without populating or advancing them.
+  const borrowed =
+    mode === 'draw'
+      ? objects.map((object) => ({
+          object,
+          visible: object.visible,
+          frustumCulled: object.frustumCulled,
+        }))
+      : []
   try {
+    for (const { object } of borrowed) {
+      object.visible = true
+      object.frustumCulled = false
+    }
     // HDR already has a private 1×1 surface. With direct display, protect
     // the whole visible surface, including its previous contents.
     if (direct) {
@@ -30,6 +44,10 @@ export function warmDraw(
     renderer.compile(pass, camera)
     if (mode === 'draw') renderer.render(pass, camera)
   } finally {
+    for (const { object, visible, frustumCulled } of borrowed) {
+      object.visible = visible
+      object.frustumCulled = frustumCulled
+    }
     pass.children.length = 0
     if (clip) {
       renderer.setScissor(clip)

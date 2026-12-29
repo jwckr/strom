@@ -1,45 +1,59 @@
 # Strom entdecken
 
-Die [lokale Seite](http://localhost:5190/entdecken/) ist ein eigener Einstieg im Web-Build und in der Mac-App. **App öffnen** führt auf demselben Server zur Startseite. Der Aufruf der Vorschau lädt weder Streckendaten der 3D-Welt noch die Sensoren oder das Fahrtenbuch. Es gibt keinen externen Dienst.
+[Strom entdecken](http://localhost:5190/entdecken/) ist ein eigener Einstieg in die lokale App. Beim Scrollen wechseln vier Orte am Rhein und an der Havel. Die Fahrerin bleibt an derselben Stelle im Bild. Unter der Fahrt zeigt die Seite die vier Strecken mit Karte, Länge, Aufstieg und einer kurzen Fahrt. **App öffnen** führt auf demselben Server zur Startseite. Der Aufruf der Vorschau lädt weder die 3D-Stadt noch Sensoren oder das Fahrtenbuch. Die Spracheinstellung gilt für beide Einstiege.
 
-## Vorschau mit geprüften Bildern
-
-Mit den installierten npm-Abhängigkeiten im Projektverzeichnis übernimmt der normale Abgleich die acht Hintergrundbilder, das Standbild der Fahrerin und die vier Lichtsituationen. Unter Linux für den Abgleich `STROM_ASSETS="$HOME/.cache/strom-assets/"` setzen.
+## Lokale Ausgabe
 
 ```sh
 npm run assets:sync
-npm run dev
+npm run build
 ```
 
-[Entwicklungsansicht](http://localhost:5187/entdecken/). Die Bilder und Lichtwerte in `public/panorama/` bleiben außerhalb von Git. Fehlt eine Aufnahme, überspringt die Seite diese Station bis zum nächsten Formatwechsel. Beim Drehen des Displays bleibt der Ort unter der Fahrerin erhalten.
+Der normale Abgleich liefert die zehn Bilder und Lichtdaten in `public/panorama`. Für die Fahrt durch die Städte genügen diese Hintergründe und die animierte Fahrerin. Für die Strecken und den Vorspann verwendet die Seite die vorhandenen Filme der App. Die [Entwicklungsansicht](http://localhost:5187/entdecken/) verwendet dieselben Dateien. Die Medien liegen außerhalb von Git. Fehlt eine Aufnahme, überspringt die Seite diese Station bis zum nächsten Formatwechsel. Beim Drehen des Displays bleibt der Ort unter der Fahrerin erhalten.
 
-Scrollen bewegt den Bildwechsel in beide Richtungen. Die Pfeiltasten links und rechts wechseln die Szene, die vier Markierungen wählen sie direkt. Die übrigen Scrolltasten bleiben beim Browser. Die Pause hält die Trittbewegung an. Bei reduzierter Bewegung beginnt die Seite im Stand und schaltet die Szenen ohne Wischeffekt um. Ohne WebGL 2 übernimmt das freigestellte Standbild dieselbe Fläche.
+## Ausgabe mit bewegter Umgebung
 
-Fehlen alle Aufnahmen für ein Format, zeigt Strom eine ruhende Titelseite mit **App öffnen**. Beim Zurückdrehen erscheint wieder der letzte sichtbare Ort. Die Auswahl folgt der Szene, auch wenn mehrere Bilder vor dem nächsten Browser-Frame ausfallen. Bei einem beschädigten Lichteintrag übernimmt die andere Aufnahme derselben Tageszeit die Beleuchtung. Fehlt auch diese oder ist die Lichtdatei unlesbar, bleibt die Fahrerin als Standbild sichtbar, sofern es geladen werden konnte. Ohne Fahrerin und Standbild erscheint ebenfalls die Titelseite.
+Die 36 Dateien der [Filmliste](film.sha256) bilden einen eigenen Satz. Diese Fassung enthält zusätzlich acht bewegte Hintergründe für Querformat und Hochformat, die Kamerafahrten, einen Film mit Ton sowie sechs Ansichten aus der App auf Deutsch und Englisch. Die gezeigten Trainingsdaten sind simuliert. Alle Aufnahmen stammen aus Strom. Sie bleiben außerhalb von Git.
 
-## Aufnahme unter Linux
-
-Mit Google Chrome, Vulkan und dem geprüften lokalen Datenpaket. Vorab die GPU-Nutzung wie für die anderen Fahrten abstimmen. Jeder Aufruf erzeugt ein neues Verzeichnis in `.cache/` dieses Worktrees und gibt es aus.
+Für einen gleichmäßigen Übergang zum Anfang verwenden alle acht Hintergründe die letzten 20 ihrer 450 Bilder als Blende. Die [Aufnahmewerkzeuge](motion/README.md) erzeugen dafür einen Vorlauf mit derselben Kamerabewegung und Kurbelstellung. `motion-lights.json` und die acht zugehörigen Filme müssen im selben Durchgang erzeugt und gemeinsam geprüft werden. Die [Messwerte](motion/BERICHT.md#schleifenende) zeigen den Übergang in beiden Bildformaten.
 
 ```sh
-STROM_ASSETS="$HOME/.cache/strom-assets/" nice -n18 node scripts/assets.mjs sync
-bash tools/entdecken/run.sh render
+# Im Projektverzeichnis mit dem Entwicklungspaket und den 36 Filmdateien
+npm run assets:check -- --current
+MEDIEN="/pfad/zur/filmausgabe/panorama"
+node tools/entdecken/build.mjs "$MEDIEN"
 ```
 
-`draft` rendert die Hintergrundpaare in halber Breite und Höhe. Für eine neue Ausgabe immer den vollständigen Lauf `render` ausführen. Erzeugt werden acht Referenzaufnahmen mit Rad als JPEG, der Ordner `media/` für die Seite, `media.sha256` und der GPU-Bericht. Die Prüfsummen im Repository identifizieren die freigegebene Ausgabe. Chrome, Treiber und Änderungen an den Szenen können neue Pixel und damit andere Prüfsummen liefern. Die Liste erst nach gemeinsamer Prüfung aller Bilder und der Vorschau ersetzen.
-
-Die [Aufnahmeliste](shots.mjs) enthält Meter ab Rundenstart und die Szenenzeit in Sekunden. [render.mjs](render.mjs) ergänzt die Kamera und den Zugriff auf das Licht über einen Vite-Transform ausschließlich im Aufnahmeprozess. [drive.mjs](drive.mjs) setzt die Kamera nach `orientRider` in das lokale Koordinatensystem des Rads. Die Straßensteigung bleibt erhalten, die Geschwindigkeit ist für die Ausrichtung null. Zwischen Referenz und Hintergrund bleibt die Schattenkarte der Referenz stehen. Kontaktfläche und Lichtkegel bleiben auf der Fahrbahn, die Fahrerin und die zwei Lichtpunkte am Rad verschwinden.
-
-Im Browser zeichnet nur [rider.ts](../../entdecken/rider.ts) mit WebGL. Ein einziger Aufruf von `createRider` liefert die Fahrerin für alle Szenen. [frame.ts](../../entdecken/frame.ts) bestimmt für Bild, Standbild und Canvas die gleiche Perspektive. Die Zeit für `seek` läuft unabhängig vom Scrollen. Das Sonnenlicht und die Beleuchtung durch Straßenlampen kommen in Radkoordinaten aus der Aufnahme. Die Seite nähert den Himmelsreflex ohne HDR-Panorama an. Der Schlagschatten auf der Straße bewegt sich mit den Pedalen nicht mit.
-
-## Prüfen
+Die letzte Zeile ist der absolute Pfad eines neuen Ausgabeordners. Das Skript prüft Namen und SHA-256 aller Eingaben und Kopien, baut mit dem Vite-Modus `film` und kopiert nur die benötigten Dateien. Der Ordner `dist`, die öffentliche Anlagenliste und die installierte App bleiben unverändert. Der Pfad muss direkt auf den Ausgabeordner zeigen, da der lokale Server aus Sicherheitsgründen keine Verweise aus dem Verzeichnis verfolgt.
 
 ```sh
-nice -n18 node_modules/.bin/tsc -p tools/entdecken
-nice -n18 node_modules/.bin/vitest run --maxWorkers=1 tools/entdecken
-bash tools/entdecken/run.sh review
+# Den soeben ausgegebenen Pfad einsetzen
+export STROM_DIST="/absoluter/Pfad/zur/Ausgabe"
+STROM_FILM=1 npx playwright test tests/produktseite.e2e.ts tests/entdecken.e2e.ts tests/entdecken-wechsel.e2e.ts tests/streckenbild.e2e.ts tests/filmfarben.e2e.ts --workers=1
 ```
 
-Der letzte Befehl startet Vite vorübergehend auf der Loopback-Adresse. `review` prüft die lokale Seite in Headless Chrome. Die PNGs zeigen die vier Szenen, Zwischenstände, Pedalstellungen, weitere Bildschirmformate und das Verhalten bei fehlendem oder verlorenem WebGL. Der Test vergleicht den Bildausschnitt vor und nach dem Zurückscrollen bei angehaltener Bewegung pixelgenau. Die Sichtbarkeit des Tabs wird im Test simuliert. `stats.json` enthält Canvas-Maße und die Abstände von 120 Animationsframes während eines Scrolllaufs je Hauptformat. Das ist eine Browser-Stichprobe unter Linux. Die Leistung auf dem M1 muss dort gemessen werden. `sample` verkürzt die Prüfung für die Arbeit am Layout.
+Der Testserver öffnet die Vorschau auf Port 5189. **App öffnen** bleibt auf diesem Port. Das Fahrtenbuch ist dort separat, die Bluetooth-Brücke des Mac ist deaktiviert. Für das Training die lokale App auf Port 5190 starten. Für den Test der lokalen Ausgabe die beiden Variablen weglassen. Die Bildkontrolle der lokalen Ausgabe unter Linux läuft über `bash tools/entdecken/run.sh review`. Sie schreibt die Ansichten verschiedener Fenstergrößen und eine Stichprobe der Bildabstände in einen neuen Ordner unter `.cache`.
+
+## Wiedergabe
+
+- Die Tasten ← und → wechseln den Ort. Die vier Markierungen wählen ihn direkt. Die Pause hält die Pedale und die bewegte Straße an. Bei reduzierter Bewegung beginnt die Seite im Stand.
+- Zwei Filme sind nur während einer Blende nötig. Eine Fahrt dauert 15 Sekunden und umfasst 19 Kurbelumdrehungen. Beim Wechsel orientiert sich der Tritt an der nächstgelegenen entsprechenden Pedalstellung des neuen Films. Die Kamerahöhe und das Licht sind pro Ort hinterlegt.
+- Beim Drehen des Displays bleibt der Ort unter der Fahrerin erhalten. Fehlt ein Film, übernimmt sein Standbild. Fehlen alle Aufnahmen eines Formats, bleibt **App öffnen** erreichbar. Ohne WebGL 2 übernimmt das freigestellte Bild der Fahrerin.
+- Außerhalb des sichtbaren Bereichs pausiert die jeweilige Vorschau. Die automatischen Filme sind stumm. Erst **Film ansehen** öffnet die 52 Sekunden mit Stadt, Fahrtwind und Fahrradgeräuschen.
+
+## Aufnahmen und Streckendaten erneuern
+
+[Die Streckenübersicht](../../entdecken/routes.json) leitet ihre vereinfachten Linien und Messwerte aus den vier befahrbaren Runden ab. Bei Änderungen `node tools/entdecken/update-routes.mjs` im Projektverzeichnis ausführen und die Differenz prüfen. Die Tests vergleichen sie mit den tatsächlichen Strecken.
+
+[Der Schnitt](deliver.mjs) verarbeitet die 1440p-Aufnahmen mit FFmpeg 8 und zscale. Die Aufnahmen und die fünf stummen Vorschauen verwenden sRGB mit BT.709-Matrix. So behält das Bild beim Übergang vom WebP zum ersten Videobild seine Helligkeit. Der Hauptfilm mit Ton wird nach BT.709 umgerechnet. Der [Farbvergleich](../../tests/filmfarben.e2e.ts) misst die Ausgabe des Browsers für alle fünf Bildpaare. [Die Tonmischung](dub.mjs) erzeugt die Geräusche der Fahrt mit dem Audiomodell der App in Chrome. Sie übernimmt das komprimierte Bild unverändert. Für jeden Lauf neue Ausgabepfade wählen.
+
+```sh
+node tools/entdecken/deliver.mjs "$MASTER" "$SCHNITT" strom fahrt strecke-city strecke-long strecke-north strecke-havel
+node tools/entdecken/dub.mjs "$SCHNITT/strom.mp4" "$TON/strom.mp4"
+npx tsc -p tools/entdecken --noEmit
+npx vitest run --maxWorkers=1 tools/entdecken tests/entdecken-assets.test.mjs
+```
+
+Erst nach Prüfung von Bild und Ton das vertonte `strom.mp4` in den separaten Mediensatz aufnehmen und dessen Prüfsummen aktualisieren. Die zehn Dateien der lokalen Ausgabe behalten ihre eigene Liste [media.sha256](media.sha256).
 
 Kartendaten © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Weitere Quellen für die Szenen und verwendeten Materialien wie in der App unter **Einstellungen → Daten und Lizenzen**. Hinweise zu den bearbeiteten Daten siehe [Rhein](../../src/course/README.md) und [Havel](../../src/havel-course/README.md).

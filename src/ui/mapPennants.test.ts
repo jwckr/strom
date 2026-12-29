@@ -70,4 +70,14 @@ describe('planned routes', () => {
     expect(signs.start.label[2]).toBeLessThan(320)
     expect(signs.start.label[3]).toBeLessThan(227)
   })
+
+  it('shares a distance sign for overlapping rings and clears the controls', () => {
+    const view = { ...layout, live: false, left: 655 }
+    const start = { x: 700, y: 210 }
+    const near = mapPennants(start, { x: 703, y: 211 }, view)
+    expect(near.finish).toBeUndefined()
+    expect(near.start.label[0]).toBeGreaterThan(view.left)
+    expect(near.start.label[2] - near.start.label[0]).toBeGreaterThan(180)
+    expect(mapPennants(start, { x: 730, y: 211 }, view).finish).toBeDefined()
+  })
 })

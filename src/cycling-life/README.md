@@ -18,6 +18,19 @@ Die Zeit ist die absolute Simulationszeit in Sekunden. Das Modul braucht
 weder DOM noch Netzressourcen. `dispose()` entfernt die Gruppe und gibt ihre
 Geometrien, Skelett-Texturen, Materialien und Instanzpuffer frei.
 
+Beim freien Drehen im Rückblick, in der Umkleide auf der Strecke und bei
+fester Seitenkamera ruft der Renderer nach dem Ausrichten
+`traffic.clearView(camera.position, p)` auf. Beim Einschalten der Schwenks
+mitten in einer Begegnung bleibt der Schutz für den Kameraschwenk bis zu
+0,27 s aktiv. Eine begonnene Ausblendung läuft für das betroffene Rad
+und seinen Schatten weiter, bis der Blick wieder frei ist. Das nächste
+Rad der Gruppe kann bereits ganz normal passieren.
+Das Gegenrad vor dem Objektiv wird zusammen mit seinen Schatten ausgeblendet.
+Dafür wird die tatsächliche, geglättete Kameraposition verwendet. Die
+Begegnung läuft an der gleichen Stelle weiter. Bei zwei Rädern gilt die
+Sichtprüfung für jedes einzeln. Die normale bewegte Seitenkamera schwenkt
+weiter wie bisher vor einer Begegnung ein.
+
 ## Begegnungen
 
 Die Liste in [traffic.ts](./traffic.ts) verortet jede Anfahrt in Streckenmetern.

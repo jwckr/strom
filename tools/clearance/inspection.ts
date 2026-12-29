@@ -44,12 +44,30 @@ function cameras(course: Circuit) {
   })
 }
 
+// Preserve the course metres and all changes of grade, including the closing edge.
+// Recomputing distances from the new chords would shift hits further along the lap.
+function ridingLine(course: Circuit) {
+  const distances: number[] = []
+  for (let i = 0; i < course.points.length; i++) {
+    const from = course.distances[i]
+    const length = course.distances[i + 1] - from
+    const steps = Math.ceil(length / 0.5)
+    for (let j = 0; j < steps; j++) distances.push(from + (j * length) / steps)
+  }
+  const points = distances.map((s) => course.ride(s, 3.8))
+  distances.push(course.length)
+  return { points, distances }
+}
+
 export function inspection(course: Circuit, measureOrbit = false) {
   const room = measureOrbit ? lateralRoom(course) : undefined
+  const line = ridingLine(course)
   const inspect = passages(course, rider)
+  const ridden = passages(line, rider)
   // A hillside can swallow the entire rider. Ground above helmet height
   // is a defect too. Bridge decks are checked separately at rider height.
   const ground = passages(course, { ...rider, height: 200 })
+  const riddenGround = passages(line, { ...rider, height: 200 })
   // Upper bound from trees/material.ts at 30 m height and 1.16 horizontal
   // scale: 30 * 1.16² * (0.0026 * 1.42 + 0.0007) < 0.18 m. Allow vertical
   // flutter plus grade. This is an advisory bound, not a simultaneous pose.
@@ -82,6 +100,8 @@ export function inspection(course: Circuit, measureOrbit = false) {
     const hits = (terrain ? ground : inspect)(root, include)
     if (room) room.observe(root, include, options.foliage)
     for (const hit of hits) body.push(prefix + intervals(hit, 5))
+    for (const hit of (terrain ? riddenGround : ridden)(root, include))
+      body.push(prefix + 'ride ' + intervals(hit, 1))
     if (options.foliage) for (const hit of gust(root, include)) wind.push(prefix + intervals(hit, 5))
     for (const view of views) for (const hit of view(root, include)) camera.push(prefix + hit)
   }

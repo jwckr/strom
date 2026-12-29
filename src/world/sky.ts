@@ -180,7 +180,14 @@ export function createSky(
         uniforms.cloudAtlas.value?.dispose()
         uniforms.cloudAtlas.value = texture
         uniforms.hasAtlas.value = true
-        scene.environment = texture
+        // Sampling the sky works without float attachments. Three r188 also
+        // renders an RGBA16F cube map if we use it for environment lighting.
+        if (
+          renderer.extensions.has('EXT_color_buffer_float') ||
+          renderer.extensions.has('EXT_color_buffer_half_float')
+        ) {
+          scene.environment = texture
+        }
         loaded = panorama
       },
       () => {

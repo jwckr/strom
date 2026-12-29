@@ -80,7 +80,7 @@ export const shots = [
     'kaiserswerth',
     'long',
     'sunset',
-    28116,
+    28128,
     pose([-34, -16, 24], [30, -4, 2], 42),
     pose([-30, -12, 21], [31, -3, 2], 42),
   ),

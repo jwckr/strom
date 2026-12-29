@@ -236,14 +236,14 @@ it('stays off after every interruption the app can report', async () => {
   r.ride.resume()
   staysOff('paused')
 
-  // Pulse disappears: seven seconds in the app, fifteen here, and no step up in between.
+  // The last beat came 0.75 s ago. The seven seconds of display time count towards the 15 s gap.
   engage()
   const { length } = r.state.requests
   r.strap(false)
-  r.pass(20)
+  r.pass(14)
   expect(r.view.control.on).toBe(true)
   expect(r.state.requests).toHaveLength(length)
-  r.pass(4)
+  r.pass(0.25)
   staysOff('pulse-lost')
 
   // Coasting is real riding time for the app, but no reason to keep a target.

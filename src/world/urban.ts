@@ -6,6 +6,7 @@ import { createKaiserufer } from '../kaiserufer'
 import { createLoerickerBogen } from '../lorickerbogen'
 import { createTonhallenufer } from '../tonhalle'
 import { createParkLife } from '../rheinpark'
+import { createGolzheim } from '../golzheim'
 import { createMarina } from '../marina'
 import { createHafenferne } from '../hafenferne'
 import { createHafenmund } from '../hafenmund'
@@ -60,6 +61,8 @@ export async function urban(
     await step('buildings')
     stages.push(createKaiserufer(course, ground.ground))
     if (course.id === 'north') stages.push(createLoerickerBogen(course, ground.ground))
+    await step()
+    stages.push(createGolzheim(course, ground.ground, manager))
     await step()
     stages.push(createCity({ ...geography, exclude: twin?.covers }))
     await step()

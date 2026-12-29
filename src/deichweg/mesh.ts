@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { clamp, type XYZ } from '../world/path'
+import { clamp, mix, type XYZ } from '../world/path'
 import type { Ground, Row } from './profile'
 
 /** One indexed draw for the wearing course and its entire cross section. */
@@ -23,7 +23,7 @@ class Batch {
       Math.round((dx * slope - dz * grade * up) * scale),
     )
     this.uv.push(across, s)
-    this.finish.push(surface, surface < -1 ? 0 : urban, divider, +bridge)
+    this.finish.push(surface, surface < -1 ? 0 : urban, divider, bridge)
     return index
   }
 
@@ -32,12 +32,17 @@ class Batch {
     const base = points[sign < 0 ? 0 : points.length - 1]
     const kerb = row.urban
     const point = (r: number, h: number, slope: number, up = 1) => {
-      const d = sign * r
-      const p = { x: base.x - dz * d, y: base.y + h, z: base.z + dx * d }
-      return this.point(row, p, r, sign < 0 && row.median ? -2 : -1, slope * sign, up)
+      // On the approach the shoulder folds evenly into the face of the deck.
+      const over = r * (1 - bridge)
+      const d = sign * over
+      const y = base.y + mix(h, r > 0 ? -0.094 : 0, bridge)
+      const p = { x: base.x - dz * d, y, z: base.z + dx * d }
+      const lean = mix(slope, 1, bridge) * sign
+      return this.point(row, p, over, sign < 0 && row.median ? -2 : -1, lean, up * (1 - bridge))
     }
 
-    if (bridge) return [point(0, 0, 1, 0), point(0, -0.094, 1, 0)]
+    if (bridge === 1)
+      return [point(0, 0, 1, 0), this.point(row, { ...base, y: base.y - 0.094 }, 0, -1, sign, 0)]
     if (sign < 0 && row.median) {
       const { x, y, z } = row.median
       const gap = (x - base.x) * dz - (z - base.z) * dx

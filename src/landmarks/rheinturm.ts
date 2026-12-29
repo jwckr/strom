@@ -5,6 +5,8 @@ const concrete = shaft.color
 const rim = 0xd7d4ca
 const shadow = 0x484548
 const bearing = -1.03 // faces the Altstadt
+/** Real milliseconds from dark to full brightness after the switch to dusk. */
+export const FADE_IN_MS = 1400
 const radius = (y: number) => 8.7 - 4.4 * (y - 6) / 144
 
 export function rheinturm(b: Masonry) {
@@ -112,7 +114,8 @@ export function rheinturm(b: Masonry) {
   }
 }
 
-/** From bottom to top, ones then tens for seconds, minutes and hours. */
+/** From bottom to top, ones then tens for seconds, minutes and hours.
+ * Dark by day and at sunset. setDusk is the switch of all other city lights. */
 export function towerLights() {
   const position: number[] = []
   const color: number[] = []
@@ -148,6 +151,9 @@ export function towerLights() {
   }
   const points = new Points(geometry, material)
   points.name = 'Lichtzeitpegel'
+  points.visible = false
+  let dusk = false
+  let since = -Infinity
   let last = -1
   function update(seconds: number) {
     // Deterministic evening start for the simulator, independent of host timezone.
@@ -166,5 +172,21 @@ export function towerLights() {
     colors.needsUpdate = true
   }
   update(0)
-  return { points, update }
+  function setDusk(enabled: boolean) {
+    if (enabled === dusk) return
+    dusk = enabled
+    since = performance.now()
+    fade()
+  }
+  /** Follows real time, as the world clock stands still in a paused replay.
+   * Only the opacity changes. The digits keep their buffer and colours. */
+  function fade(settled = false) {
+    if (settled) since = -Infinity
+    const t = dusk ? Math.min(1, (performance.now() - since) / FADE_IN_MS) : 0
+    const level = t * t * (3 - 2 * t)
+    material.opacity = level
+    points.visible = level > 0
+    return level
+  }
+  return { points, update, setDusk, fade }
 }

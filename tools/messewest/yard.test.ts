@@ -243,7 +243,8 @@ describe.each(['base', 'dgm'])('Messegleise an der Jafféstraße · %s', { timeo
     expect(calls).toBeLessThanOrEqual(12)
   })
 
-  it.skipIf(missing || mode === 'base')(
+  it.skipIf(missing)(
+    // The fallback bank has a different slope. Require the same visibility on both surfaces.
     'puts fence, masts and loads into the left half of the chase view',
     () => {
       const ray = new Raycaster()

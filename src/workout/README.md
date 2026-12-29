@@ -46,6 +46,7 @@ sichtbaren Cooldown-Knopf.** Nach dem Plan folgt `free`, die Vorgabe ist dann au
 | `disengage`                                             | Vorgabe aus, Phasen laufen weiter                                                            |
 | `next`, `cooldown` mit `at`                             | Nächste Phase oder Cooldown jetzt. `cooldown.phase` ergänzt einen ungeplanten                |
 | `change` mit `at` und `now`, `main`, `cooldown`         | Änderung ab jetzt. `now` ersetzt den Rest der laufenden Phase, `cooldown: null` entfernt ihn |
+| `adjust` mit `at` und `by` (1 oder −1)                  | Festwatt-Hauptteil im Betrieb um genau 1 W korrigieren, ohne neuen Abschnitt                 |
 | `change` mit `at` und `plan`                            | Nur im freien Fahren nach dem Plan: weiterer Plan ab jetzt, immer ausgeschaltet              |
 | `free`                                                  | Plan verlassen, sofort ohne Vorgabe weiterfahren                                             |
 | `answer` mit `seq` und `ok`                             | Antwort der Rolle auf genau diese Anforderung                                                |
@@ -56,8 +57,23 @@ Ist der Abschnitt inzwischen vorbei, wird der Befehl mit `outdated` abgelehnt. `
 `free` brauchen kein `at`, weil sie nie erhöhen.
 
 **Vor jedem Befehl einen aktuellen `tick` senden**, denn Änderungen beginnen beim letzten Tick.
-Höhere Watt entstehen nur in einem `tick` oder direkt in `engage`. Abschalten und Senken der Grenze
-wirken sofort im Befehl.
+Höhere Watt entstehen nur in einem `tick` oder direkt in `engage`. Abschalten, Senken der Grenze und
+`adjust` mit −1 wirken sofort im Befehl.
+
+**Einzelne Watt mit `adjust`.** Der laufende Abschnitt behält Anfang, Dauer und Ende, nur sein Ziel ändert
+sich. Cooldown, Wattgrenze und Freigabe bleiben. Die Zahl der Schritte ist nicht begrenzt.
+
+- Gezählt wird ab `view.adjustable.watts`, dem Wunsch ohne verworfene oder unerreichbare Anteile. Auf grobem
+  Raster bleibt die Anforderung darunter.
+- Mehr wartet wie jede Erhöhung auf den nächsten `tick`, auf tretende Pedale und auf die offene Antwort.
+- Weniger zählt gegen Schritte, die nur auf die Antwort der Rolle warten: `+++−` ergibt 2 W mehr. Hält
+  dagegen fehlendes Treten oder der sanfte Wiederanstieg (`program.restart`) eine Erhöhung zurück, verwirft
+  `−` sie ganz. Das Ziel ist dann höchstens die zuletzt bestätigte Vorgabe, und später steigt nichts nach.
+- Abgelehnt wird mit `not-engaged` (aus oder erstes Ziel noch offen), `wrong-phase` (kein Hauptteil mit festen
+  Watt), `outdated` und `invalid-limits` (Ende des Bereichs aus Wattgrenze und Rolle).
+- **Rückblick:** `goal` eines Abschnitts ist nach Korrekturen das **letzte** Ziel, nicht das durchgehend
+  gefahrene. Den Verlauf zeigen die `requests` mit Zeit und Grund `goal`. Nach mehr als 200 Anforderungen
+  fehlen die ältesten, erkennbar an der ersten `seq` über 1.
 
 **Weiterer Plan in derselben Fahrt.** Nach Planende oder `free` lehnen `now`, `main` und `cooldown` mit
 `finished` ab, `plan` beginnt dagegen einen neuen Plan. Alle gefahrenen Abschnitte bleiben, der erste neue
@@ -81,6 +97,15 @@ und gesteuert wird erst nach einem neuen `engage`. Läuft noch ein Plan, ist die
 - Ausgeschaltet wird mit den zuletzt in dieser Phase angeforderten Watt verglichen: 100 W gehalten, aus,
   160 W gewählt, auf 140 W korrigiert, `engage` ergibt 100 W. Ohne die Korrektur wären es 160 W. Das gilt
   auch, wenn nur die alte Wattgrenze bremste oder dazwischen `free` lag.
+- Erreicht der Puls beim Übergang vom Aufwärmen zum Hauptteil bereits den gewählten Bereich,
+  bleibt die erreichte Leistung stehen. Das gilt auch beim Überspringen und an beiden Grenzen.
+  Eine noch ungesendete Erhöhung entfällt. Hat die Rolle die letzte Stufe schon erhalten,
+  wartet Strom auf die Antwort, ohne auf den geplanten Startwert zurückzuspringen.
+  Das gilt auch für die erste Wattvorgabe. Ist währenddessen eine manuelle Senkung
+  vorgemerkt, folgt diese erst nach der Bestätigung. Der Startbefehl allein belegt noch keine
+  versandte Wattvorgabe.
+  Eine spätere Senkung der Startwatt gilt sofort, auch wenn seit dem Warm-up kein neuer Befehl nötig war.
+  Nach dem Abschalten bleibt der ausdrücklich bestätigte Startwert für eine neue Freigabe maßgeblich.
 - Eine reine Zeitänderung lässt auch die Wartezeiten der Pulsregelung weiterlaufen. Neue Pulsgrenzen
   oder Schritte beginnen sie neu.
 - Wartet eine Erhöhung noch (`view.hold`), bleibt sie bei einer reinen Zeit- oder Pulsänderung bestehen.
@@ -172,15 +197,17 @@ Nach jedem `dispatch`:
 - **Aus → an:** `activate` noch im Klick mit `view.requested.watts` und einem `AbortSignal` aufrufen und
   die `seq` dieser Anforderung merken.
 - **Während `activate` läuft,** gibt es keine Session und Zieländerungen lassen sich nicht senden. Sie
-  bleiben offen und werden nicht beantwortet. Bis zum Ende kann die Rolle dem ersten Ziel folgen, auch
-  wenn die Grenze inzwischen niedriger ist. Bei Erfolg im selben synchronen Schritt:
+  bleiben offen und werden nicht beantwortet. Vor `Start` und dem ersten Ziel prüft `allowIncrease`
+  nochmals, ob Tritt, Puls und Obergrenze die Übernahme zulassen. Einen bereits gesendeten Befehl
+  kann die App nicht zurückholen. Bei Erfolg im selben synchronen Schritt:
   1. Nur die gemerkte `seq` mit `ok: true` beantworten, nie `view.requested.seq`.
   2. Den Zustand neu lesen. Hat `view.requested` eine andere `seq`, dieses Ziel sofort mit
      `setTargetPower` senden und erst mit dessen eigenem Ergebnis beantworten.
   3. Ist die Vorgabe inzwischen aus, nichts senden, sondern freigeben.
 - **Neue `requested.seq` im Betrieb:** nur die neueste übertragen. `confirmed` ist `ok: true`, `rejected`
-  ist `ok: false`. `superseded` nicht beantworten, die spätere Bestätigung gilt mit. Bei `ended` ein
-  `ended` senden.
+  ist `ok: false`. `superseded` nicht beantworten, die spätere Bestätigung gilt mit. Bei `withheld`
+  die noch offene Erhöhung mit ihrer Nummer zurücknehmen. Das Gerät behält den bestätigten Wert.
+  Die nächste Entscheidung verwendet die aktuellen Messwerte. Bei `ended` ein `ended` senden.
 - **An → aus:** sofort abbrechen und freigeben, an `control.on === false` gekoppelt. Kein offener Befehl
   darf das aufhalten. Das Ergebnis nach der Tabelle unten auf die `null`-Anforderung melden.
 - Bei Status `releasing` oder `ended` ohne eigenen Befehl sofort `ended` senden.
@@ -275,6 +302,7 @@ angefordert wird trotzdem nie mehr als bestätigte Grenze und Gerätemaximum.
 | `requested`                  | Wunsch der App, `answer` ist `none`, `pending`, `confirmed`, `refused` oder `lost` |
 | `confirmed`                  | Letzte angenommene Anforderung. Belegt keine Wirkung am Pedal                      |
 | `control`                    | An mit bestätigter Grenze oder aus mit Grund                                       |
+| `adjustable`                 | Ausgangswert und Bereich für `adjust`, `null` wenn es nicht möglich ist            |
 | `pulse`, `hold`, `limitedBy` | Richtung der Regelung, Grund für eine ausbleibende Erhöhung, wirksame Grenze       |
 
 Wortwahl: „angefordert 150 W“, „von der Rolle angenommen“, „gemessen 143 W“. `refused` bei
@@ -284,12 +312,28 @@ Wortwahl: „angefordert 150 W“, „von der Rolle angenommen“, „gemessen 1
 
 ## Regelung
 
-- Erhöht wird um höchstens einen Schritt, nachdem der Puls seit der letzten Änderung `upSeconds`
-  lang ohne Unterbrechung unter `min` lag. Gesenkt wird über `max` nach `downSeconds`.
+- Nach der Freigabe regelt die App selbstständig. Bei einem Messwert von `min` bis `max`
+  einschließlich bleiben die Watt bei der Pulsregelung gleich. Eigene Zieländerungen,
+  Phasenwechsel, Wattgrenzen und Sicherheitsstopps gelten weiterhin.
+- Ein Schritt nach oben braucht mindestens `upSeconds` Wartezeit und einen Puls unter `min`.
+  Gesenkt wird frühestens nach `downSeconds` und nur bei einem Messwert über `max`.
+  Einzelne Werte im Ziel dürfen eine laufende Korrektur unterbrechen, ohne die Wartezeit zu löschen.
 - Der Schritt zählt ab der tatsächlichen Anforderung und wird auf das Raster abgerundet. Er überschreitet
-  `stepUpWatts` und damit 10 W nie.
-- Eine beendete Erhöhung beginnt erst wieder unter `min − hysteresisBpm`. Eine Senkung endet bei
-  `max − hysteresisBpm`.
+  `stepUpWatts` und damit 10 W nie. Bei vorab freigegebenen Pulsprogrammen gilt das auch beim
+  Übergang vom Warm-up und bei Änderungen der Startwatt. Nach einem Warm-up-Schritt liegen
+  mindestens 3 s bis zur nächsten Erhöhung, im Hauptteil gilt außerhalb des Wiederantritts `upSeconds`.
+- Normalerweise beginnt eine beendete Erhöhung erst unter `min − hysteresisBpm` erneut.
+  Bei einer Senkung läuft die Wartezeit ab `max − hysteresisBpm` wieder zurück,
+  spätestens aber 3 s nach dem letzten Wert über `max`. So führt ein einzelner Ausreißer
+  am oberen Rand zu keiner Serie von Senkungen.
+- Ein geführtes Warm-up merkt sich den Verlauf der letzten Messungen. Steigt der Puls
+  weiter deutlich an, kann die nächste Stufe der Rampe warten. Beim Wechsel in den Hauptteil
+  gilt dieser Anstieg nur mit aktuellem Puls. Der neue Abschnitt übernimmt keine Wartezeit.
+  Ein gleichbleibender Puls nach einem einzelnen Sprung bremst die Rampe nicht dauerhaft.
+- Bei `guidedPacing` müssen sich für eine automatische Erhöhung mindestens 10 s unter der Zone ergeben.
+  Kurze Rückkehr ins Ziel zählt dagegen. Bleibt der Puls knapp unter `min`, beginnt nach 60 s
+  wieder die normale Wartezeit für eine Erhöhung. Alte Messwerte zählen dabei keine Zeit, fehlende
+  unterbrechen die Messfolge.
 - Keine Erhöhung bei fehlendem Puls, null Watt, weniger als der Hälfte der Anforderung oder wenn die
   mittlere Leistung um mehr als 20 % (mindestens 10 W) abweicht. Die Wartezeit beginnt danach neu.
   Bis 50 W gemessener Leistung stört ein Überschuss nicht, weil Rollen so wenig oft nicht bremsen können.
@@ -301,12 +345,93 @@ Wortwahl: „angefordert 150 W“, „von der Rolle angenommen“, „gemessen 1
 - Verspätete Ticks lösen höchstens einen Schritt aus. Überschüssige Zeit verfällt.
 - Der Puls darf fehlen, wenn eine Pulsphase niedriger startet als die Vorgabe davor. Für einen
   höheren Startwert hält sie die bisherigen Watt und wartet auf einen frischen Puls bis höchstens `max`.
-- Die Pulsregelung startet und senkt nie unter 25 W (`pacingBounds.minPulseWatts`). Null Watt wird nie angefordert.
+- Für ein Pulsziel muss die bestätigte Obergrenze mindestens die erste Wattstufe ab 25 W
+  (`pacingBounds.minPulseWatts`) zulassen, auch wenn davor ein Warm-up läuft. Bei einer Rolle
+  mit Stufen von 7, 12, 17 W und so weiter sind das 27 W. Eine kleinere Freigabe wird nie
+  aufgerundet. Beim Absenken unter diese Grenze schaltet die Steuerung ab.
+- Die Startleistung für den Pulsabschnitt wird ab 25 W geplant. Wie bei anderen Vorgaben
+  rundet Strom sie auf die erreichbare Stufe **ab**. Ein niedrigerer Wert aus dem Warm-up oder
+  vom Wiederantritt kann ebenfalls erhalten bleiben. Die automatische Absenkung endet an der
+  ersten Stufe ab 25 W und erhöht eine schon niedrigere Last dabei nie. Null Watt wird nie angefordert.
 - Ein Cooldown fordert höchstens die letzten Watt der Phase davor an, auch wenn die Vorgabe
   zwischendurch aus war oder die App neu geladen wurde. Nur ein höheres Ziel als das bisherige oder ein
-  neues Ziel nach `free` hebt das auf.
+  neues Ziel nach `free` hebt das auf. Beim geführten Ausrollen zählt eine aktive Sekunde zwischen
+  zwei frischen Messwerten oberhalb des lockeren Bereichs für die Wattstufen anderthalbfach.
+  Maßgeblich sind die Empfangszeiten zweier verschiedener Pakete derselben Verbindung. Ein
+  einzelner hoher Wert, ein neuer Bildaufbau und ein Gerätewechsel zählen keine zusätzliche Zeit.
+  Bei einer bestätigten Folge läuft die Abstufung für höchstens ein weiteres Messintervall
+  (maximal eine Sekunde) gleichmäßig weiter. Diese Schätzung wird nie zur gezählten Zeit addiert.
+  Bei fehlendem oder veraltetem Puls läuft die normale Abstufung weiter. Die Dauer bleibt gleich.
+  Nach einer manuellen Pause und erneuter Freigabe bleiben die zeitlichen Stufen desselben Plans
+  erhalten. Das erteilt keine automatische Startfreigabe. Ein neuer Plan erbt keine Rampe.
 - Angefordert wird nie mehr als `acceptedMaxWatts` und das Gerätemaximum, abgerundet auf das Raster
   der Rolle. Ziele unter dem Geräteminimum werden auf dieses Minimum angehoben (`device-min`).
+
+### Wiederantritt nach einem Halt
+
+Gilt nur mit `program.restart`, also für eine vorab freigegebene Fahrt. Einschalten von Hand bleibt unverändert.
+
+Der Wiederantritt braucht dieselbe Funkverbindung, eine bestätigte Entlastung und zwei frische Tretmeldungen.
+Nach einem längeren, schwachen Ausrollen kann die Stoppregel für zu geringe Leistung zuerst greifen.
+Dann verlangt die App weitere Hinweise auf einen Halt. Schon vor diesem letzten Messwert müssen
+mindestens drei Sekunden mit null Watt vorliegen. Zusätzlich müssen mehrere Nullmeldungen über
+mindestens zwei Sekunden eingetroffen sein. Ein einzelner Aussetzer reicht nicht.
+
+Bei einem Pulsziel wartet die App auf einen aktuellen Wert unter oder an der Obergrenze.
+Die ursprünglichen 90 Sekunden laufen währenddessen weiter. Solange die Rolle null Watt meldet,
+darf der Puls kurz aussetzen. 15 Sekunden ab dem letzten brauchbaren Messwert beenden das Warten.
+Schon zum ersten Tritt muss der Wert höchstens drei Sekunden alt sein.
+Ein Eingriff am Gerät oder ein Widerruf beendet die Freigabe sofort.
+
+Stoppt der Tritt noch während des erneuten Einschaltens, gibt die App die Steuerung gleich wieder
+zurück. Nur nach bestätigter Rückgabe darf sie in der restlichen Wartezeit zwei neue Tretmeldungen
+annehmen. Beim allerersten Start endet die Freigabe in diesem Fall.
+Nach dem Wiederantritt unterscheidet `view.recovery` das Halten im Zielbereich vom sanften Einstieg.
+
+- **Erste Watt:** etwa 60 % der Last vor dem Halt, nie mehr als diese Last und nie mehr als `acceptedMaxWatts`.
+  Es zählt die letzte bestätigte Last, keine unbeantwortete Erhöhung. Das gilt auch, wenn während des Halts
+  eine neue Phase begonnen hat (`rest`, nur im Speicher).
+  Bei einem zweiten Halt auf dem Rückweg zählen die inzwischen bestätigten Watt für den Einstieg.
+  Das frühere Ziel bleibt erhalten. Bei einem abgebrochenen Einschaltversuch ohne Bestätigung
+  bleibt auch der Einstieg gleich.
+  Der Abstand zum nächsten Schritt beginnt mit der Bestätigung der Rolle. Die Zeit für
+  Übernahme und Start verkürzt die zwei Sekunden auf der leichten Stufe nicht. Für die
+  Live-Steuerung trägt `answer.atMs` die Empfangszeit der Bestätigung auf derselben Uhr wie
+  `tick.atMs`. Eine Simulation ohne diesen Zeitstempel nimmt eine sofortige Antwort an.
+- **Später Halt im Cooldown.** Liegt der sanfte Einstieg unter dem gewählten Endwert,
+  darf die Rolle nur bis dorthin zurückkehren. Es gilt weiter die niedrigere Grenze aus
+  der Vorphase oder der Freigabe. Frühestens alle zwei Sekunden folgt ein Schritt bis
+  5 W (oder eine Gerätestufe). Ohne Tritt, vor einer Bestätigung oder bei einem aktuell zu
+  hohen Puls wartet die Steuerung. Eine übersprungene höhere Stufe wird nie nachgeholt.
+- **Puls unter der Zone:** in Schritten bis 5 W (oder einem Rasterschritt) alle 2 s zurück zur früheren Last.
+  Bei 2, 3 oder 4 W Raster sind es entsprechend 4, 3 oder 4 W je Schritt.
+- **Puls in oder über der Zone:** keine Erhöhung. Kurz nach dem Halt stammt der Puls noch von der alten Last
+  und sagt wenig über die jetzige. Die frühere Last bleibt deshalb gemerkt, statt durch die kleinere
+  ersetzt zu werden. Fällt der Puls danach unter die Zone, folgt jeder Schritt erst nach 5 s
+  (`comeback.lowSeconds`) ohne Unterbrechung darunter. Das gilt auch, wenn der Puls den Bereich nur kurz
+  erreicht, während die Erhöhung noch auf die Verbindung wartet. Dann entfällt dieser ausstehende Schritt.
+  Auch ein Tritt- oder Pulsausfall verwirft eine wartende Erhöhung. Eine kleinere Ersatzanforderung
+  über der bestätigten Last bleibt eine Erhöhung und darf die Wartezeit nicht umgehen.
+  Die fünf Sekunden laufen ab der ersten neuen Messung unterhalb des Bereichs. Eine bereits übertragene
+  Vorgabe behält ihre echte Antwort.
+- **Wieder bei der früheren Last:** Hatte sie den Puls vor dem Halt schon in die Zone gebracht, wartet der
+  Rückweg dort auf den Puls. Ohne das Warten legt die Regelung wegen des trägen Pulses weitere Watt darauf und er
+  steigt später über die Zone. Sonst übernimmt sofort die normale Regelung.
+- **Ende:** wenn der Puls bei der früheren Last in der Zone ist, wenn er `downSeconds` über der Zone lag (dann wird
+  wie immer gesenkt) oder nach 240 s Fahrzeit seit dem Wiederantritt (`comeback.forgetSeconds`). Danach gilt nur noch
+  die normale Regelung ab den jetzigen Watt. Ein weiterer Halt beginnt die 240 s neu.
+- Hat der Pulsteil erst während des Halts begonnen, führt der Rückweg bis `startWatts`, aber nicht über die
+  Last vor dem Halt hinaus.
+- Bei einem Wechsel in eine vollständig höhere geführte Pulszone darf der Rückweg weiterlaufen,
+  wenn die Rolle seit dem Wiederantritt ein Ziel bestätigt hat und die Startleistung gleich bleibt.
+  Der letzte bestätigte Wert entscheidet, ob noch ein Schritt fehlt. Eine beim Eintritt in die Zone
+  wartende Erhöhung verfällt auch bei einem Wechsel der Pulsgrenzen. Hat die Rolle den Befehl
+  bereits erhalten, zählt weiterhin ihre Antwort.
+  Die Frist bleibt gleich. Jeder Schritt erfordert erneut 5 s unter der neuen Zone. Das gilt auch für
+  den ersten noch nicht übertragenen Schritt, selbst wenn der Puls durchgehend unter beiden Zonen lag.
+  Ob die frühere Leistung auch für das neue Ziel reicht, muss die Regelung neu ermitteln.
+  Bei einer niedrigeren oder überlappenden Zone entfällt der Rückweg.
+- Solange der Rückweg läuft, ist `view.pulse` `null`. Beim Warten in der Zone ist auch `view.hold` `null`.
 
 `slowPacing` (5 W nach 60 s, −5 W nach 30 s, 3 bpm) ist eine träge technische Voreinstellung und
 keine Trainingsempfehlung. Sie muss ausdrücklich übergeben werden. Zulässig sind höchstens 10 W je
@@ -316,9 +441,17 @@ Erhöhung und mindestens 30 Sekunden Abstand. Senken darf nicht langsamer sein a
 
 Pause, Trennung, fehlende Wattmessung und Zeitlücken über 4,5 Sekunden wirken im selben Tick.
 Null Watt führen nach 10 Sekunden zur Freigabe, weniger als die halbe Anforderung nach 20 Sekunden.
-Fehlt der Puls in einer Pulsphase, bleibt die Vorgabe 15 Sekunden stehen und endet dann. Dazu kommen
-bis zu 7 Sekunden Gültigkeit in der Telemetrie, bei einem Puls unter 35 bpm nicht. Eine abgelehnte
-Anforderung schaltet sofort ab, eine unbeantwortete nach 10 Sekunden. Beim Einschalten sind es
+Bei einer Pulsregelung endet die Freigabe 15 Sekunden nach dem letzten brauchbaren Messwert.
+Die sieben Sekunden, in denen das Cockpit den Wert noch anzeigt, zählen bereits mit.
+Kurze Ruhezeiten des Rechners zählen auch dann, wenn die interne Uhr der Fahrt dabei steht.
+Strom prüft den Zeitpunkt des letzten Pulspakets vor dem Einlesen des nächsten.
+Die Systemzeit bleibt im Arbeitsspeicher und verändert weder Fahrzeit noch Export.
+Das gilt auch vor dem ersten Tritt, beim Einrollen mit freigegebenem Pulsplan und beim Ausrollen
+vor einem Halt. Ein neuer Puls genau an der Grenze erfordert eine neue Freigabe.
+Werte unter 35 bpm oder ohne Messzeit verlängern die Frist nicht. Bei reinen Wattzielen und im Cooldown
+beendet ein fehlender Puls die Freigabe nicht.
+
+Eine abgelehnte Anforderung schaltet sofort ab, eine unbeantwortete nach 10 Sekunden. Beim Einschalten sind es
 45 Sekunden, weil ein Kopplungsdialog dazwischenkommen kann. Bis zur ersten Antwort zählt zu wenig Leistung nicht, Stillstand schon.
 Eine Grenze unter dem Geräteminimum schaltet ab (`limit-too-low`).
 
@@ -340,5 +473,5 @@ keiner echten Rolle erprobt.
 
 `nice -n19 npx vitest run src/workout --maxWorkers=1` prüft Einzelfälle, 400 zufällige Fahrten
 gegen die Schutzregeln (eigenes Zeitlimit von 120 s für ausgelastete Rechner), 300 Fahrten mit gestörtem
-Puls, 500 Änderungsfolgen ein- und ausgeschaltet, beschädigte Journaldaten und
+Puls, 500 Änderungsfolgen ein- und ausgeschaltet, 150 Fahrten mit einzelnen Watt, beschädigte Journaldaten und
 mehrstündige synthetische Fahrten über `Workout`, `Telemetry` und `RideEngine`.

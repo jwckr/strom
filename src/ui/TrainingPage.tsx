@@ -6,20 +6,23 @@ import type { Goal, PhaseName, WorkoutView } from '../workout'
 import { useLanePage, useLaneShape } from './lanePage'
 import { along } from './lanes'
 import { RideBar } from './RideBar'
-import { PowerPanel, refusalText, StopDrive, driveStatus } from './PowerPanel'
+import { PowerPanel, pendingLabel, refusalText, StopDrive, driveStatus } from './PowerPanel'
 import {
   availableChange,
   draftPlan,
   goalLabel,
   phaseLabel,
   readPlan,
-  type Field,
   type PlanDraft,
 } from './trainingEditor'
-import { ArrowRight, Check, Clock, Heartbeat, Lightning, Pencil, Target } from './icons'
+import { ArrowRight, Check, Clock, Heartbeat, Lightning, Pencil, Target, Timer } from './icons'
 import { elapsed } from './format'
 import { noGoal } from './goals'
+import { firstPower, parseSetup, type SetupField } from './planSetup'
+import { QuickChoices, usePlanSetup } from './QuickChoices'
+import { ProgramStart, type StartOptions } from './ProgramStart'
 import './training-page.css'
+import './plan-setup.css'
 
 type Props = { ride: Workout; close: () => void }
 const modes = [
@@ -29,21 +32,47 @@ const modes = [
 ] as const
 
 /** Keep the rider's eyes on the road. The target range already lives in the pulse strip. */
-export function TargetLink({ ride, edit }: { ride: Workout; edit: () => void }) {
+function canAdvance(ride: Workout) {
+  const { pending, starting, releasing } = ride.drive
+  return ride.running && !pending && !starting && !releasing
+}
+
+export function TargetLink({
+  ride,
+  edit,
+  tell,
+}: {
+  ride: Workout
+  edit: () => void
+  tell?: (message: string) => void
+}) {
   const view = ride.drive.view
   const active = view && view.phase !== 'free'
+  const pending = ride.drive.pending
+  const { support, approvedLimit } = ride.drive
+  const awaiting =
+    pending === 'pedal' && ride.plannedWorkout && support?.supported && approvedLimit != null
+      ? firstPower(ride.plannedWorkout, approvedLimit, support.range)
+      : undefined
   const regulating = view?.control.on
   const seconds = view?.remainingSeconds
-  const detail = active && driveStatus(view)
+  const detail = active && !pending && driveStatus(view, ride.drive.waitEnded)
   const timed = seconds != null && view != null
+  // Keep the time slot when an open main part leads to a timed cooldown. Otherwise the Stop
+  // control lands under the same finger on a second tap. No progress bar without an end time.
+  const openMain = !timed && view?.phase === 'main' && view.next === 'cooldown'
+  const time = timed ? elapsed(Math.ceil(seconds)) : openMain ? elapsed(view.elapsedSeconds) : undefined
   const duration = timed ? view.elapsedSeconds + seconds : 0
   const elapsedShare =
     timed && duration > 0 ? Math.min(1, Math.max(0, view.elapsedSeconds / duration)) : 0
   const showGoal =
-    active && view.goal.kind !== 'free' && (view.goal.kind === 'pulse' ? !ride.pulseTarget : !regulating)
-  const off = active && !regulating && view.goal.kind !== 'free' && ride.source === 'trainer'
+    active &&
+    !pending &&
+    view.goal.kind !== 'free' &&
+    (view.goal.kind === 'pulse' ? !ride.pulseTarget : !regulating)
+  const off = active && !pending && !regulating && view.goal.kind !== 'free' && ride.source === 'trainer'
   return (
-    <div className="ride-target" data-active={active || undefined} data-live={regulating || undefined}>
+    <div className="ride-target" data-active={active || undefined}>
       <button
         className="target-link"
         type="button"
@@ -64,25 +93,46 @@ export function TargetLink({ ride, edit }: { ride: Workout; edit: () => void }) 
             </>
           )}
         </span>
-        {timed && (
+        {time && (
           <>
-            <span className="interval-time" aria-label={t('Restzeit', 'Time left')}>
-              {elapsed(Math.ceil(seconds))}
+            <span
+              className="interval-time"
+              data-hours={time.length > 5 || undefined}
+              aria-label={
+                timed ? t('Restzeit', 'Time left') : t('Zeit im Hauptteil', 'Main part elapsed')
+              }
+            >
+              {openMain && <Timer aria-hidden="true" weight="bold" />}
+              <span>{time}</span>
             </span>
-            <span className="interval-line" aria-hidden="true">
-              <span style={{ transform: 'scaleX(' + elapsedShare + ')' }} />
+            <span className="interval-line" data-open={openMain || undefined} aria-hidden="true">
+              {timed && <span style={{ transform: 'scaleX(' + elapsedShare + ')' }} />}
             </span>
           </>
         )}
-        {showGoal && <span className="target-prescription">{goalLabel(view.goal)}</span>}
+        {showGoal && !regulating && <span className="target-prescription">{goalLabel(view.goal)}</span>}
         {regulating && (
           <span className="target-state">
             {view.confirmed?.watts == null ? (
               t('Freigabe läuft', 'Allowing control')
             ) : (
               <>
-                {t('Soll', 'Target')} <b>{view.confirmed.watts} W</b>
+                {view.adjustable && view.adjustable.watts !== view.confirmed.watts
+                  ? t('Rolle', 'Trainer')
+                  : t('Soll', 'Target')}{' '}
+                <b>{view.confirmed.watts} W</b>
               </>
+            )}
+          </span>
+        )}
+        {pending && (
+          <span className="target-state">
+            {awaiting != null && !ride.drive.pendingPulse ? (
+              <>
+                Start <b>{awaiting} W</b>
+              </>
+            ) : (
+              pendingLabel(ride)
             )}
           </span>
         )}
@@ -91,15 +141,61 @@ export function TargetLink({ ride, edit }: { ride: Workout; edit: () => void }) 
             {ride.drive.releasing ? t('Wird beendet', 'Ending') : t('Regelung aus', 'Control off')}
           </span>
         )}
-        {detail && <small>{detail}</small>}
+        {!regulating && detail && <small>{detail}</small>}
       </button>
-      {regulating && <StopDrive ride={ride} />}
+      {ride.drive.enabled && <StopDrive ride={ride} />}
+      {view && (view.next === 'main' || view.next === 'cooldown') && canAdvance(ride) && (
+        <NextPhase
+          key={view.phase + '-' + view.section.from}
+          ride={ride}
+          at={view.section}
+          next={view.next}
+          tell={tell}
+        />
+      )}
+      {/* Radio status and missing sensor data can add several lines. They mustn't move Stop. */}
+      {regulating && showGoal && <span className="target-prescription">{goalLabel(view.goal)}</span>}
+      {regulating && detail && <small>{detail}</small>}
     </div>
   )
 }
 
+function NextPhase({
+  ride,
+  at,
+  next,
+  tell,
+}: {
+  ride: Workout
+  at: WorkoutView['section']
+  next: 'main' | 'cooldown'
+  tell?: (message: string) => void
+}) {
+  const locked = useFollowUpGuard(false, ride.drive.enabled, ride.drive)
+  return (
+    <button
+      type="button"
+      className="phase-advance"
+      disabled={locked}
+      onKeyDown={(e) => {
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
+      }}
+      onClick={(event) => {
+        if (event.detail > 1 || !canAdvance(ride)) return
+        const refusal = ride.changeGoal({ type: 'next', at })
+        if (refusal) tell?.(refusalText[refusal])
+      }}
+    >
+      {next === 'main' ? t('Zum Hauptteil', 'Start main part') : t('Zum Cooldown', 'Start cooldown')}
+      <ArrowRight weight="bold" aria-hidden="true" />
+    </button>
+  )
+}
+
+export const PHASE_GUARD_MS = 650
+
 // A tap can put a different command under the same finger. Touch events
-// often start the click count over on the new node. CurrentGoal remounts on
+// often start the click count over on the new node. CurrentGoal and NextPhase remount on
 // each section. Restart the guard when the editor or handback notice goes
 // away, even if the goal hasn't changed. Stop is never subject to this guard.
 function useFollowUpGuard(editing: boolean, active: boolean, drive: Workout['drive']) {
@@ -108,13 +204,13 @@ function useFollowUpGuard(editing: boolean, active: boolean, drive: Workout['dri
   useLayoutEffect(() => {
     setLocked(true)
     if (editing) return
-    const timer = window.setTimeout(() => setLocked(false), 650)
+    const timer = window.setTimeout(() => setLocked(false), PHASE_GUARD_MS)
     return () => window.clearTimeout(timer)
   }, [editing, active, releasing, checking])
   return locked
 }
 
-export function TrainingPage({ ride, close }: Props) {
+export function TrainingPage({ ride, close, start }: Props & { start?: StartOptions }) {
   const { page, canvas, painter, size } = useLanePage()
   const { width, height, u, narrow } = size
   // The three tracks finish on the right, following the angle of the brand.
@@ -133,12 +229,13 @@ export function TrainingPage({ ride, close }: Props) {
     })
   }, [width, height, u, narrow])
   useLaneShape(painter, size, strokes, null)
+  const locked = useFollowUpGuard(!start, false, ride.drive)
   const v = ride.drive.view
   const now = !!v && v.phase !== 'free'
   const key = v ? v.phase + '-' + v.section.from : 'no-plan'
   return (
     <dialog
-      aria-label={t('Trainingsziel', 'Training goal')}
+      aria-label={start ? t('Trainingsstart', 'Start workout') : t('Trainingsziel', 'Training goal')}
       ref={page}
       className="data-page lane-page training-page"
       onKeyDownCapture={(e) => {
@@ -156,7 +253,9 @@ export function TrainingPage({ ride, close }: Props) {
       <canvas className="data-lanes" aria-hidden="true" ref={canvas} />
       <RideBar ride={ride} close={close} title={t('Training', 'Training')} />
       <div className="plan-scroll" key={key}>
-        {ride.guideProblem || ride.session?.conflict ? (
+        {start ? (
+          <ProgramStart start={start} ride={ride} done={close} locked={locked} />
+        ) : ride.guideProblem || ride.session?.conflict ? (
           <div className="plan-sheet">
             <h2>{t('Training', 'Training')}</h2>
             <p role="alert">
@@ -251,13 +350,22 @@ function CurrentGoal({ ride, view, close }: Props & { view: WorkoutView }) {
 function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
   const root = useRef<HTMLDivElement>(null)
   const [initial] = useState(() => view?.section ?? ride.drive.view?.section)
-  const [draft, setDraft] = useState(() =>
+  const [manual, setDraft] = useState(() =>
     draftPlan(
       view ? { main: { goal: view.goal } } : ride.session ? undefined : ride.plannedWorkout,
       ride.profile.pulseTarget,
     ),
   )
-  const [error, problem] = useState<{ field?: Field; message: string }>()
+  const before = !ride.session && !view
+  const editor = usePlanSetup(ride, before ? manual.kind : 'free')
+  const { setup } = editor
+  const draft = setup?.draft ?? manual
+  const [error, problem] = useState<{ field?: SetupField; message: string }>()
+  const detailed = !setup || editor.expanded
+  useLayoutEffect(() => {
+    if (error?.field)
+      root.current?.querySelector<HTMLInputElement>('[name="' + error.field + '"]')?.focus()
+  }, [error])
   const changing = !!view
   const phase: PhaseName = view?.phase ?? 'main'
   const { kind } = draft
@@ -267,14 +375,17 @@ function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
     setDraft((old) => ({ ...old, ...patch }))
     problem(undefined)
   }
-  function show(issue: { field?: Field; message: string }) {
+  function show(issue: { field?: SetupField; message: string }) {
     problem(issue)
-    if (issue.field)
-      root.current?.querySelector<HTMLInputElement>('[name="' + issue.field + '"]')?.focus()
+    if (setup && issue.field) editor.expand(true)
   }
   function save() {
     if (view) {
-      const chosen = availableChange(draft, phase)
+      const chosen = availableChange(
+        draft,
+        phase,
+        view.goal.kind === 'pulse' ? view.goal.pacing : undefined,
+      )
       if (!chosen.ok) return show(chosen)
       // Applying an unchanged editor must not add another section to the recording.
       const goal = view.goal
@@ -303,10 +414,10 @@ function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
       close()
       return
     }
-    const result = readPlan(draft)
+    const result = setup ? parseSetup(setup) : readPlan(draft)
     if (!result.ok) return show(result)
     if (!ride.session) {
-      if (!ride.plan(result.plan))
+      if (!ride.plan(result.plan, setup && Number(setup.limit), setup))
         return show({
           message: t('Das Ziel konnte nicht übernommen werden.', 'The goal could not be applied.'),
         })
@@ -324,7 +435,7 @@ function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
       })
   }
 
-  function number(field: Field, title: string, unit: string, placeholder = '–', disabled = false) {
+  function number(field: SetupField, title: string, unit: string, placeholder = '–', disabled = false) {
     return (
       <label className="plan-field" data-disabled={disabled || undefined}>
         <span>{title}</span>
@@ -339,8 +450,13 @@ function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
             maxLength={4}
             aria-invalid={error?.field === field || undefined}
             aria-describedby={error?.field === field ? 'plan-error' : undefined}
-            value={disabled ? '' : draft[field]}
-            onChange={(e) => update({ [field]: e.target.value })}
+            value={disabled ? '' : field === 'limit' ? (setup?.limit ?? '') : draft[field]}
+            onChange={(e) => {
+              if (setup) {
+                editor.field(field, e.target.value)
+                problem(undefined)
+              } else update({ [field]: e.target.value })
+            }}
           />
           <small>{unit}</small>
         </span>
@@ -364,11 +480,15 @@ function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
       : free
         ? t('Freie Fahrt wählen', 'Choose free ride')
         : t('Plan übernehmen', 'Apply plan')
-  const changeMode = (selected: Goal['kind']) => update({ kind: selected })
+  const changeMode = (selected: Goal['kind']) => {
+    if (selected === kind) return
+    if (before) editor.expand(selected === 'pulse' && !Object.keys(editor.bands).length)
+    update({ kind: selected })
+  }
   const mainTime = Number(draft.main)
   const total = Number(draft.warmup) + mainTime + Number(draft.cooldown)
   return (
-    <div className="plan-sheet" ref={root}>
+    <div className="plan-sheet" data-setup={!!setup || undefined} ref={root}>
       <p className="plan-eyebrow">
         <Target weight="bold" /> {title}
       </p>
@@ -402,18 +522,22 @@ function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
         </div>
       ) : (
         <>
-          <div className="plan-entry goal-fields">
-            {pace ? (
-              <>
-                {number('min', t('Puls von', 'Heart rate from'), 'bpm')}
-                {number('max', t('Puls bis', 'Heart rate to'), 'bpm')}
-                {number('start', t('Startleistung', 'Starting power'), 'W')}
-              </>
-            ) : (
-              number('power', t('Zielwatt', 'Target power'), 'W')
-            )}
-          </div>
-          {!changing && (
+          {setup && <QuickChoices editor={editor} more={detailed} onChange={() => problem(undefined)} />}
+          {(detailed || !pace) && (
+            <div className="plan-entry goal-fields">
+              {pace ? (
+                <>
+                  {number('min', t('Puls von', 'Heart rate from'), 'bpm')}
+                  {number('max', t('Puls bis', 'Heart rate to'), 'bpm')}
+                  {number('start', t('Startleistung', 'Starting power'), 'W')}
+                </>
+              ) : (
+                number('power', t('Zielwatt', 'Target power'), 'W')
+              )}
+              {setup && detailed && number('limit', t('Wattgrenze', 'Power limit'), 'W')}
+            </div>
+          )}
+          {!changing && detailed && (
             <section
               aria-label={t('Trainingsabschnitte', 'Training sections')}
               className="phase-sequence"
@@ -429,7 +553,7 @@ function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
               <div className="phase-track">
                 {(['warmup', 'main', 'cooldown'] as const).map((key) => (
                   <div key={key} className={'phase-' + key}>
-                    {number(key, phaseLabel[key], 'min', key === 'main' ? 'offen' : '–')}
+                    {number(key, phaseLabel[key], 'min', key === 'main' ? t('offen', 'open') : '–')}
                     {key === 'main' ? (
                       <p>
                         {pace ? <Heartbeat /> : <Lightning />}{' '}
@@ -440,7 +564,7 @@ function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
                         key === 'warmup' ? 'warmupW' : 'cooldownW',
                         phaseLabel[key] + t(' in Watt', ' in watts'),
                         'W',
-                        'frei',
+                        t('frei', 'free'),
                         !(+draft[key] > 0),
                       )
                     )}
@@ -451,11 +575,14 @@ function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
           )}
         </>
       )}
-      {view?.control.on && (
+      {view && ride.drive.enabled && (
         <div className="plan-links">
           <StopDrive ride={ride} />
           <p className="training-note">
-            {t('Regelung aktiv · Max.', 'Control active · max.')} {view.control.acceptedMaxWatts} W
+            {view.control.on
+              ? t('Regelung aktiv · Max.', 'Control active · max.')
+              : pendingLabel(ride) + ' · Max.'}{' '}
+            {view.control.on ? view.control.acceptedMaxWatts : ride.drive.approvedLimit} W
           </p>
         </div>
       )}

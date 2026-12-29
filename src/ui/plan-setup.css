@@ -1,0 +1,214 @@
+/* One line each for intensity, time and the order of the ride. */
+.plan-sheet[data-setup] .mode-tabs,
+.plan-sheet[data-setup] .plan-entry,
+.plan-tuning,
+.choice-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 0.3em;
+}
+.plan-sheet[data-setup] .mode-tabs {
+  align-items: baseline;
+  padding-bottom: 0.15em;
+}
+.plan-sheet[data-setup] .plan-entry {
+  align-items: flex-start;
+  row-gap: 0.9em;
+}
+.plan-sheet[data-setup] .plan-number input {
+  font-size: 2em;
+}
+.plan-sheet[data-setup] .phase-track input {
+  font-size: 1.48em;
+}
+.choice-row {
+  column-gap: clamp(10px, 1.3em, 38px);
+  color: #d5d9e3;
+  font-variant-numeric: tabular-nums;
+}
+.choice-row > svg {
+  color: var(--lime);
+  font-size: 1.55em;
+}
+.choice-row button {
+  position: relative;
+  font:
+    660 1.5em/1.26 Barlow,
+    sans-serif;
+  color: #d8dce6;
+  padding: 0.15em 0.05em 0.35em;
+  min-height: 38px;
+  min-width: 1.2em;
+}
+.choice-row button:not(:disabled):hover,
+.choice-row button[aria-pressed='true'] {
+  color: var(--lime);
+}
+.choice-row button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto -0.06em 0.1em;
+  height: 0.14em;
+  background: var(--lime);
+  transform: skewX(var(--slant));
+}
+.choice-row button:disabled {
+  opacity: 0.4;
+}
+.choice-range {
+  color: white;
+  font-size: 1.08em;
+  font-weight: 645;
+  letter-spacing: -0.02em;
+}
+.choice-row small {
+  font-size: 1em;
+}
+.plan-tuning {
+  gap: 0.65em 1.6em;
+  color: #d6dbe4;
+}
+.plan-tuning > span {
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+  font-weight: 600;
+}
+.plan-tuning .plan-text {
+  color: var(--lime);
+}
+.plan-tuning .plan-text:hover {
+  color: white;
+}
+.training-outline {
+  width: 100%;
+  margin-top: 0.32em;
+}
+.training-outline .phase-track > div {
+  gap: 0.37em;
+  padding-inline-end: 0.45em;
+}
+.training-outline .phase-track strong {
+  font-size: 1.5em;
+  letter-spacing: -0.04em;
+  font-weight: 660;
+}
+.training-outline .phase-track small {
+  color: #e0e5ef;
+  font-size: 0.94em;
+  font-weight: 560;
+}
+.training-outline .phase-track > div[data-skip] {
+  opacity: 0.54;
+}
+@media (max-width: 720px) {
+  .choice-row {
+    column-gap: clamp(9px, 3.8vw, 22px);
+  }
+  .choice-row button {
+    font-size: 1.33em;
+    min-width: 1.35em;
+  }
+  .choice-range {
+    font-size: 1em;
+  }
+  .training-outline .phase-track strong {
+    font-size: 1.22em;
+  }
+  .training-outline .phase-track small {
+    font-size: max(12px, 0.85em);
+  }
+  .plan-sheet[data-setup] .mode-tabs button {
+    font-size: min(6.7vw, 34px);
+  }
+  .plan-sheet[data-setup] .mode-tabs button[aria-pressed='true'] {
+    font-size: min(11vw, 65px);
+  }
+}
+@media (max-width: 380px) {
+  .choice-row {
+    column-gap: 8px;
+  }
+  .plan-tuning {
+    column-gap: 0.8em;
+  }
+}
+@media (max-height: 680px) {
+  .plan-sheet[data-setup] .mode-tabs button[aria-pressed='true'] {
+    font-size: min(11vw, 59px);
+  }
+  .training-page .plan-sheet[data-setup] {
+    gap: 11px;
+  }
+}
+.program-title,
+.program-settings,
+.program-start .plan-eyebrow span {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25em 1.15em;
+}
+.program-start .plan-eyebrow {
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.program-start .plan-eyebrow span {
+  text-transform: none;
+  align-items: center;
+  gap: 0.45em;
+}
+.program-title b {
+  font-weight: 620;
+  font-size: 1.55em;
+  letter-spacing: -0.03em;
+}
+.program-settings {
+  align-items: center;
+  gap: 0.4em clamp(17px, 2.1em, 62px);
+}
+.program-first {
+  display: grid;
+  gap: 0.3em;
+  font-weight: 570;
+  color: #e1e4ec;
+}
+.program-first strong,
+.program-settings input {
+  font: 600 2.1em/1 Barlow;
+  letter-spacing: -0.018em;
+}
+.program-first strong {
+  padding-bottom: 0.11em;
+  color: var(--lime);
+}
+.program-start .plan-actions {
+  gap: 0.6em 3.2em;
+}
+.program-start .lane-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (max-width: 720px) {
+  .program-title h2 {
+    font-size: clamp(34px, 12vw, 72px);
+  }
+  .program-title b {
+    font-size: 1.26em;
+  }
+  .program-settings {
+    gap: 0.5em 1.4em;
+  }
+  .program-start .plan-actions .lane-button {
+    font-size: min(6.6vw, 28px);
+  }
+}
+@media (max-height: 680px) {
+  .training-page .plan-sheet.program-start {
+    gap: 12px;
+  }
+  .program-title h2 {
+    font-size: clamp(36px, 10vw, 64px);
+  }
+}

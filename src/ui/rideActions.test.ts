@@ -155,6 +155,25 @@ describe('fan', () => {
     expect(event.stopPropagation).not.toHaveBeenCalled()
   })
 
+  it('lets the first touch finish, except while the control has only just appeared', () => {
+    const finish = () => {
+      const event = { detail: 1, preventDefault: vi.fn(), stopPropagation: vi.fn() }
+      fan.press(finger)
+      fan.click(event, false, true)
+      return !event.stopPropagation.mock.calls.length
+    }
+    wait(settleMs - 1)
+    expect(finish()).toBe(false)
+    wait(1)
+    expect(finish()).toBe(true)
+    wait(holdMs)
+    expect(fan.isOpen()).toBe(false)
+    // Folded, the power buttons beside it still need their first tap to appear.
+    expect(finish()).toBe(true)
+    wait(holdMs)
+    expect(tap()).toBe(false)
+  })
+
   it('stays unfolded in a pause and shows the actions for a moment after it', () => {
     const changed = vi.fn()
     fan.subscribe(changed)

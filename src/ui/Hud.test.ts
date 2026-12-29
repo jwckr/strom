@@ -1,8 +1,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { slowPacing } from '../workout'
-import { defaults } from '../training/profile'
+import { slowPacing, type Plan } from '../workout'
+import { defaults, type Profile } from '../training/profile'
 import { Workout } from '../training/session'
 import { Hud, type TargetChange } from './Hud'
 
@@ -51,6 +51,37 @@ describe('ride instruments', () => {
     expect(text).not.toContain('Probefahrt')
     expect(markup(ride)).toContain('aria-label="Simulierte Leistung"')
     expect(text).not.toMatch(/rpm|bpm|Zone|FTP/)
+  })
+
+  it('only offers gears in a running free demo and keeps them out of the instruments', () => {
+    const ride = new Workout(undefined, defaults, () => 0)
+    ride.start('demo')
+    expect(markup(ride)).toContain('Demo-Watt · Zur Gangwahl wechseln')
+    ride.toggleDemoGear()
+    expect(markup(ride)).toContain('Gang 7 · Zu Demo-Watt wechseln')
+    expect(readout(ride)).not.toMatch(/rpm|Rolle|Wattziel/)
+    ride.pause()
+    expect(markup(ride)).not.toContain('demo-mode')
+
+    const planned = new Workout(undefined, defaults, () => 0)
+    planned.plan({
+      main: { goal: { kind: 'pulse', min: 120, max: 140, startWatts: 85, pacing: slowPacing } },
+    })
+    planned.start('demo')
+    planned.toggleDemoGear()
+    expect(planned.demoGear).toBeUndefined()
+    expect(markup(planned)).not.toContain('demo-mode')
+    expect(markup(planned)).toContain('10 Watt mehr')
+
+    const real = new Workout(undefined, defaults, () => 0)
+    real.devices.trainer = { name: 'Test', protocol: 'FTMS', disconnect: async () => {} }
+    real.receive('trainer', { powerW: 130, cadenceRpm: 75 })
+    real.start('trainer')
+    real.toggleDemoGear()
+    real.shiftDemo(-1)
+    expect(real.demoGear).toBeUndefined()
+    expect(real.motion.cadenceRpm).toBe(75)
+    expect(markup(real)).not.toContain('demo-input')
   })
 
   it('distinguishes a reported zero from an expired or estimated value', () => {
@@ -117,6 +148,90 @@ describe('ride instruments', () => {
     free.receive('trainer', { cadenceRpm: 86 })
     expect(cells(free)).toBe('2')
     expect(readout(free)).not.toContain('Zone')
+  })
+
+  describe('personal zones', () => {
+    const pulseTarget = { min: 125, max: 145 }
+    const pulseBands = { 1: { min: 100, max: 119 }, 3: { min: 146, max: 160 } }
+    const watts: Plan = { main: { goal: { kind: 'power', watts: 180 } } }
+    const current = (ride: Workout) => /aria-label="Aktuell in Zone (\d)"/.exec(markup(ride))?.[1]
+    function rig(profile: Partial<Profile>, plan?: Plan) {
+      let ms = 0
+      const ride = new Workout(undefined, { ...defaults, ...profile }, () => ms)
+      if (plan) ride.drive.prepare(plan)
+      return { ride, at: (next: number) => (ms = next) }
+    }
+
+    it.each([
+      [99, undefined],
+      [100, '1'],
+      [119, '1'],
+      [122, undefined],
+      [125, '2'],
+      [145, '2'],
+      [146, '3'],
+      [161, undefined],
+    ])('shows the zone of %i bpm during a watt workout, without any goal for the pulse', (bpm, zone) => {
+      const { ride } = rig({ pulseTarget, pulseBands }, watts)
+      ride.receive('heart', { heartRateBpm: bpm })
+      expect(current(ride)).toBe(zone)
+      expect(readout(ride)).toContain(bpm + ' bpm' + (zone ? ' Z' + zone : ''))
+      expect(readout(ride)).not.toMatch(/Zone 2|Pulsziel|Im Bereich|darunter|darüber/)
+      expect(markup(ride)).toContain('data-cells="1"')
+    })
+
+    it('needs a fresh pulse and the zone 2 switch', () => {
+      const { ride, at } = rig({ pulseTarget, pulseBands }, watts)
+      expect(current(ride)).toBeUndefined()
+      ride.receive('heart', { heartRateBpm: 150 })
+      expect(current(ride)).toBe('3')
+      ride.updateProfile({ zoneGuide: false })
+      expect(readout(ride)).toContain('150 bpm')
+      expect(markup(ride)).not.toMatch(/pulse-band|data-zoned/)
+      ride.updateProfile({ zoneGuide: true })
+      at(8000)
+      ride.receive('trainer', { cadenceRpm: 86 })
+      expect(readout(ride)).toContain('86 rpm')
+      expect(markup(ride)).not.toMatch(/pulse-band|data-zoned|bpm/)
+    })
+
+    it('keeps the measured zone apart from a heart rate goal', () => {
+      const pacing = { kind: 'pulse', min: 144, max: 155, startWatts: 85, pacing: slowPacing } as const
+      const { ride } = rig({ pulseTarget, pulseBands }, { main: { goal: pacing } })
+      ride.receive('heart', { heartRateBpm: 145 })
+      expect(readout(ride)).toContain('145 bpm Z2 Pulsziel 144–155 bpm Im Bereich')
+    })
+
+    it('leaves the free ride with only zone 2 as it was and adds the zone once there are more', () => {
+      const plain = rig({ pulseTarget }).ride
+      plain.receive('heart', { heartRateBpm: 130 })
+      expect(markup(plain)).not.toMatch(/pulse-band|data-zoned/)
+      const { ride } = rig({ pulseTarget, pulseBands })
+      ride.receive('heart', { heartRateBpm: 149 })
+      expect(readout(ride)).toContain('149 bpm Z3 Zone 2 125–145 bpm 4 darüber')
+    })
+
+    it('invents no zone without own limits', () => {
+      const { ride } = rig({}, watts)
+      ride.receive('heart', { heartRateBpm: 150 })
+      expect(markup(ride)).not.toMatch(/pulse-band|data-zoned/)
+    })
+
+    it('follows the zone 2 of the ride, not a newer one, and changes nothing in the recording', () => {
+      const { ride } = rig({ pulseTarget, pulseBands })
+      ride.devices.trainer = { name: 'Test', protocol: 'FTMS', disconnect: async () => {} }
+      ride.receive('trainer', { powerW: 130 })
+      ride.start('trainer')
+      ride.receive('heart', { heartRateBpm: 122 })
+      const { session } = ride.session!
+      expect(session.pulseZone?.target).toEqual(pulseTarget)
+      expect(JSON.stringify(ride.currentActivity())).not.toContain('pulseBands')
+      session.pulseZone!.target = { min: 121, max: 148 }
+      expect(current(ride)).toBe('2')
+      expect(readout(ride)).toContain('122 bpm Z2 Zone 2 121–148 bpm Im Bereich')
+      ride.receive('heart', { heartRateBpm: 147 })
+      expect(current(ride)).toBe('2')
+    })
   })
 
   it('names a changed target apart from the measured watts and only when it really differs', () => {

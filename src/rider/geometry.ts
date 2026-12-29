@@ -56,6 +56,11 @@ export class Surface {
   private other = 0
   private color = new Color()
 
+  /** Vertices so far. */
+  get count() {
+    return this.positions.length / 3
+  }
+
   skin(first: number, next: number, weight: number) {
     this.bone = first
     this.other = next
@@ -133,6 +138,7 @@ export class Surface {
     ratio: number | number[] = 1,
     ref?: Vector3,
     e = 1,
+    caps = true,
   ) {
     let axis = ref?.clone()
     this.loft(
@@ -153,6 +159,7 @@ export class Surface {
       }),
       paint,
       n,
+      caps,
     )
   }
 

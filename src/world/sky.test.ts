@@ -3,7 +3,7 @@ import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { createSky, type LightMode } from './sky'
 
-function fixture(light: LightMode = 'day') {
+function fixture(light: LightMode = 'day', extensions = ['EXT_color_buffer_float']) {
   const calls: {
     path: string
     atlas: T.DataTexture
@@ -25,7 +25,10 @@ function fixture(light: LightMode = 'day') {
     return atlas
   })
   const scene = new T.Scene()
-  const renderer = { toneMappingExposure: 1 } as T.WebGLRenderer
+  const renderer = {
+    toneMappingExposure: 1,
+    extensions: { has: (name: string) => extensions.includes(name) },
+  } as T.WebGLRenderer
   const sky = createSky(scene, renderer, light)
   const uniforms = (scene.getObjectByName('Himmel') as T.Mesh<T.SphereGeometry, T.ShaderMaterial>)
     .material.uniforms
@@ -68,6 +71,14 @@ describe('light changes on a moving route', () => {
     } finally {
       sky.dispose()
     }
+  })
+  it.each([false, true])('keeps the panorama with half-float attachments available: %s', (half) => {
+    const { sky, calls, scene, uniforms } = fixture('day', half ? ['EXT_color_buffer_half_float'] : [])
+    calls[0].finish()
+    expect(uniforms.cloudAtlas.value).toBe(calls[0].atlas)
+    expect(scene.environment).toBe(half ? calls[0].atlas : null)
+    sky.dispose()
+    expect(calls[0].released).toHaveBeenCalledOnce()
   })
   it('reuses sunset clouds but changes the light direction, exposure and sky at dusk', () => {
     const { calls, renderer, sky, scene, uniforms } = fixture('sunset')

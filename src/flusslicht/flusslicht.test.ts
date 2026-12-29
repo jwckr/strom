@@ -81,6 +81,24 @@ describe('Rhein', () => {
     expect(released).toHaveBeenCalledOnce()
   })
 
+  it('recaptures a changed lamp with a paused clock and a resting camera, then rests again', () => {
+    const { mirror, frame, render } = setup()
+    const tower = { reflectionLights: new Float32Array([3, 5, 6, 0, 0, 0]), reflectionRevision: 0 }
+    mirror.setLights([{ lamps: [{ x: 1, y: 12, z: 8 }] }, tower])
+    mirror.setDusk(true)
+    for (let i = 0; i < 9; i++) frame(7)
+    expect(render).toHaveBeenCalledTimes(1)
+    const batch = render.mock.calls[0][0].getObjectByName('Rhein · Spiegelung der Lichter') as THREE.Points
+    tower.reflectionLights[3] = 1.4
+    tower.reflectionRevision++
+    frame(7, 3, false)
+    expect(render).toHaveBeenCalledTimes(1)
+    for (let i = 0; i < 9; i++) frame(7)
+    expect(render).toHaveBeenCalledTimes(2)
+    expect(batch.geometry.getAttribute('radiance').getX(1)).toBeCloseTo(1.4)
+    mirror.dispose()
+  })
+
   it('covers both courses and their far planes with a level opaque surface', () => {
     const sun = daylight()
     const { root, update, dispose } = createWater(sun)

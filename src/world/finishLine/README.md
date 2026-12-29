@@ -41,7 +41,7 @@ Der Test vergleicht das Band auf allen fünf Runden mit den Dreiecken der echten
 
 `footing.test.ts` liest die Ecken aller Fußplatten aus dem fertigen Mesh und sucht darunter Straße, Brücke, Kai oder Gelände. Das Ersatzgelände prüft er immer, das DGM1 nur mit `STROM_ASSETS` oder den Daten in `public`.
 
-Nach Änderungen an Strecke, Bauwerken, Bäumen oder Fußwegen die Tabelle neu erzeugen. Der Lauf liest die kompletten Szenen und dauert je Runde 15 bis 60 s.
+Nach Änderungen an Strecke, Bauwerken, Bäumen, Fußwegen, Radmodellen oder Begegnungen die Tabelle neu erzeugen. Der Lauf liest die kompletten Szenen und dauert je Runde 15 bis 60 s.
 
 ```sh
 export STROM_ASSETS="$HOME/.cache/strom-assets" STROM_FINISH_OUT="$HOME/.cache/strom-zielband"
@@ -50,5 +50,9 @@ STROM_FINISH_WRITE=1 nice -n 18 npx vitest run src/world/finishLine/mounts.test.
 ```
 
 Mit `-t Haxterberg` in beiden Aufrufen lässt sich allein die Paderborner Runde erneuern. Ohne `STROM_FINISH_WRITE` prüft der zweite Befehl die vorhandene Tabelle. Die Vermessung hat ein Raster von 5 cm. `.deck` enthält nur Bauteile, `.floor` auch das Gelände. Ältere Ergebnisse ohne `.deck` passen nicht mehr. Berücksichtigt sind feste Bauten, Bäume, Fußwege, der Autoverkehr auf den Brücken und in Eichkamp sowie die Kameras.
+
+Die Mast- und Publikumsprüfung vermessen zusätzlich den Gegenverkehr mit 60 Hz. Sie lassen den Fahrer am Beginn jeder Begegnung warten, bis auch das zweite Rad vorbeigefahren ist. Die Platzsuche reserviert die Projektion der animierten Radmodelle einschließlich Schräglage, 25 cm Längszugabe und 10 cm seitlicher Zugabe auf allen nahen Streckenabschnitten derselben Höhe. Die Reservierung gilt für den tatsächlichen Standort, auch wenn ein Mast ausweicht. Sie ist eine konservative Stichprobe und entsteht nur bei der Vermessung.
+
+Am gemeinsamen Deich fährt der erste Pendler bis 16 m über die Rundengrenze zurück. Dort folgt er weiter der Gegenlinie. Die linke Tafel steht deshalb ab 36.879 m bis zum Rundenende 4,80 m von der Fahrlinie entfernt. `traffic.test.ts` prüft die bewegten Modellpunkte unabhängig von der Tabelle der Reservierungen gegen beide vollständigen Masten und die Reichweite des Publikums.
 
 **Grenzen:** Die Tabelle gilt für die Welt mit vollständigem Datenpaket. Im Ersatzgelände stehen die Fußplatten ebenfalls fest, einzelne Büsche oder Böschungen können ein Banner aber berühren. Farben und Lesbarkeit im fertigen Bild sind noch nicht am Bildschirm geprüft.

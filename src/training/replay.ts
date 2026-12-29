@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import type { RideFrame } from '../ride'
-import { bottleAt, validBottleMoves } from '../rider/timing'
+import { bottleAt, FRAME_S, SLOWEST_FRAME_S, validBottleMoves } from '../rider/timing'
 import type { Activity } from '../storage/journal'
 import type { Motion, WorldOptions } from '../world/renderer'
 import { clamp } from '../world/path'
@@ -242,20 +242,32 @@ export class Playback {
       this.publish()
     }
   }
+  /** Foot and crank at an instant, a fraction `t` into row `i`. The constructor has checked
+   * where each row ends, so this reads none of them. */
+  private crank(seconds: number) {
+    const i = clamp(Math.ceil(seconds) - 1, 0, this.frames.length - 1)
+    const t = clamp((seconds - i) / (Math.min(i + 1, this.duration) - i), 0, 1)
+    const halt = this.halts.get(i)
+    const pose = halt
+      ? haltAt(halt, t)
+      : { grounded: 0, turns: this.turns[i] + (this.turns[i + 1] - this.turns[i]) * t, behind: 0 }
+    return { i, t, ...pose }
+  }
+  /** Radians per 60 Hz frame on screen. Taken from the way the crank really came in the
+   * slowest frame, as its speed can change within one, most of all in a fast replay. */
+  private crankStep(turns: number) {
+    if (!this.playing) return 0
+    const before = this.crank(Math.max(0, this.seconds - this.rate * SLOWEST_FRAME_S))
+    return ((turns - before.turns) * tau * FRAME_S) / SLOWEST_FRAME_S
+  }
   point() {
     const seconds = this.seconds
-    const i = clamp(Math.ceil(seconds) - 1, 0, this.frames.length - 1)
+    const { i, t, grounded, turns, behind } = this.crank(seconds)
     const b = this.frames[i]
     const a = i ? this.frames[i - 1] : empty
-    const dt = b.seconds - a.seconds
-    const t = dt > 0 ? clamp((seconds - a.seconds) / dt, 0, 1) : 1
     const along = distance(a, b, t)
     const speedMps = a.speedMps + (b.speedMps - a.speedMps) * t
     const cadenceRpm = this.cadence[i]
-    const halt = this.halts.get(i)
-    const { grounded, turns, behind } = halt
-      ? haltAt(halt, t)
-      : { grounded: 0, turns: this.turns[i] + (this.turns[i + 1] - this.turns[i]) * t, behind: 0 }
     // Named first, so the two additions also fit a Motion that does not list them yet.
     const playback: NonNullable<Motion['playback']> & { grounded?: number; behind?: number } = {
       seconds,
@@ -265,6 +277,7 @@ export class Playback {
       orbit: this.orbit,
       grounded,
       behind,
+      crankStep: this.crankStep(turns),
     }
     const motion: Motion = {
       distanceM: this.origin + along,

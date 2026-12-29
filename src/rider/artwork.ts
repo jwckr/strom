@@ -391,18 +391,20 @@ export function jerseyPrint(style: RiderStyle, colors: Colors = palette(style)) 
 type Textile = { map: DataTexture; normalMap: DataTexture; users: number }
 const textiles = new Map<string, Textile>()
 
+/** Styles with the same key share one print. */
+export function printKey(style: RiderStyle, colors: Colors = palette(style)) {
+  if ('club' in colors) return colors.club.key
+  return !style.kit || style.kit === 'solid' ? style.jersey.toLowerCase() : style.kit
+}
+export const isPrinted = (key: string) => textiles.has(key)
+
 export function dress(
   material: MeshStandardMaterial,
   style: RiderStyle,
   colors: Colors,
   print?: Uint8Array<ArrayBuffer>,
 ) {
-  const key =
-    'club' in colors
-      ? colors.club.key
-      : !style.kit || style.kit === 'solid'
-        ? style.jersey.toLowerCase()
-        : style.kit
+  const key = printKey(style, colors)
   const textile = textiles.get(key) ?? {
     map: print ? printedTexture(print) : jerseyPrint(style, colors),
     normalMap: jerseyKnit(),

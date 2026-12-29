@@ -4,9 +4,9 @@ import { along, clamp, lean, mix, type Band, type Size } from './lanes'
 
 /** Pages whose three lanes are the controls themselves. The lanes run straight across the bottom. */
 export type Floor = { tops: number[]; thick: number; top: number; base: number; middle: number }
-export function floor({ height, u, narrow }: Size): Floor {
-  const pitch = (narrow ? 60 : 62) * u,
-    thick = (narrow ? 48 : 46) * u
+export function floor({ height, u, narrow }: Size, rowHeight = narrow ? 48 : 46): Floor {
+  const thick = rowHeight * u
+  const pitch = thick + (narrow ? 12 : 16) * u
   const top = height - (narrow ? 20 : 26) * u - 2 * pitch - thick
   return {
     tops: [0, 1, 2].map((lane) => top + lane * pitch),
@@ -88,6 +88,8 @@ function useOptionScroll(width: number, value?: string) {
 /** Short facts on a lane, such as the keys of the keyboard. */
 export function LaneList({ lane, floor, size, label, children }: Row & { children: ReactNode }) {
   const scroll = useOptionScroll(size.width)
+  const style = place(floor, size, lane)
+  if (size.narrow) style.left = 150 * size.u
   return (
     <div
       className={'lane-row lane-' + lane}
@@ -96,7 +98,7 @@ export function LaneList({ lane, floor, size, label, children }: Row & { childre
       style={{ top: floor.tops[lane], height: floor.thick }}
     >
       <b className="lane-name">{label}</b>
-      <ul className="lane-options" {...scroll} style={place(floor, size, lane)}>
+      <ul className="lane-options" {...scroll} style={style}>
         {children}
       </ul>
     </div>

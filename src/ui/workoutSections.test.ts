@@ -467,6 +467,210 @@ describe('the words for an adjustment', () => {
   })
 })
 
+describe('a power goal that single watts can move', () => {
+  const steady = { main: { goal: watts(120) } }
+  const coarse = { device: { minWatts: 30, maxWatts: 600, stepWatts: 5 } }
+  type Rig = ReturnType<typeof rig>
+  const step = (r: Rig, by: 1 | -1, times = 1) => {
+    for (let i = 0; i < times; i++) {
+      expect(r.send({ type: 'adjust', by })).toBeUndefined()
+      r.tick()
+    }
+  }
+  /** Goal, whether it is only known for the end, and what is said about the distance. */
+  const said = (r: Rig, seconds = r.state.clock) => {
+    const report = read(activity(storeWorkout(r.state), seconds, () => ({ powerW: 118 })))
+    return rows(report).map((row) => [
+      goalValue(row.goal),
+      !!row.goalAtEnd,
+      row.compared ? offTarget(row) : undefined,
+    ])
+  }
+  const asked = (r: Rig) => r.state.requests.map((request) => request.watts)
+  const riding = (plan: Plan = steady, own = {}) => {
+    const r = rig(plan)
+    expect(r.engage(own)).toBeUndefined()
+    return r
+  }
+
+  it('compares with the one target that was asked for all along', () => {
+    const r = riding()
+    r.ride(200)
+    expect(said(r)).toEqual([['120 W', false, '2 W unter Soll']])
+  })
+
+  it('never compares the whole section with a goal corrected on the way', () => {
+    const r = riding()
+    r.ride(190)
+    step(r, 1, 20)
+    r.ride(10)
+    expect(said(r)).toEqual([['140 W', true, undefined]])
+    // Back at the first goal the way there still counts.
+    step(r, -1, 20)
+    r.ride(10)
+    expect(said(r)).toEqual([['120 W', true, undefined]])
+  })
+
+  it('does not take a correction that never reached the trainer for the goal all along', () => {
+    const r = riding(steady, coarse)
+    r.ride(190)
+    step(r, 1, 4)
+    r.ride(10)
+    expect(asked(r)).toEqual([120])
+    expect(said(r)).toEqual([['124 W', true, undefined]])
+    // Back again the goal is what the trainer was asked for all along.
+    step(r, -1, 4)
+    r.ride(10)
+    expect(asked(r)).toEqual([120])
+    expect(said(r)).toEqual([['120 W', false, '2 W unter Soll']])
+    // An untouched goal beside the grid leaves the very same record.
+    const untouched = riding({ main: { goal: watts(124) } }, coarse)
+    untouched.ride(200)
+    expect(asked(untouched)).toEqual([120])
+    expect(said(untouched)).toEqual([['124 W', true, undefined]])
+  })
+
+  it('compares with the plan as long as nothing was ever switched on', () => {
+    const r = rig(steady)
+    r.ride(200)
+    expect(asked(r)).toEqual([])
+    expect(said(r)).toEqual([['120 W', false, '2 W unter Soll']])
+  })
+
+  it('allows a late click or a short stop, but no longer time without the target', () => {
+    const r = rig(steady)
+    r.ride(5)
+    r.engage()
+    r.ride(195)
+    r.send({ type: 'disengage' })
+    r.ride(2)
+    r.engage()
+    r.ride(98)
+    expect(said(r)).toEqual([['120 W', false, '2 W unter Soll']])
+    r.send({ type: 'disengage' })
+    r.ride(60)
+    expect(said(r)).toEqual([['120 W', true, undefined]])
+  })
+
+  it('keeps a comparison after a short restart ramp but not when it dominates the section', () => {
+    const r = riding()
+    r.ride(90)
+    r.send({ type: 'disengage' })
+    r.ride(4)
+    expect(r.engage({ program: { restart: true } })).toBeUndefined()
+    r.ride(60)
+    expect(asked(r)).toEqual(expect.arrayContaining([120, null, 70, 75]))
+    expect(said(r)).toEqual([['120 W', true, undefined]])
+    r.ride(1100, 1)
+    expect(said(r)).toEqual([['120 W', false, '2 W unter Soll']])
+  })
+
+  it('does not compare with a cooldown goal capped by the previous phase', () => {
+    const r = riding(
+      { main: { goal: watts(74), seconds: 300 }, cooldown: { goal: watts(80), seconds: 300 } },
+      { program: { restart: false } },
+    )
+    r.ride(600, 1)
+    expect(asked(r)).toEqual([74, null])
+    expect(said(r)[1]).toEqual(['80 W', false, undefined])
+  })
+
+  it('keeps a comparison for a brief tap back within the rounding of one watt', () => {
+    const r = riding()
+    r.ride(110)
+    step(r, 1)
+    r.ride(2)
+    step(r, -1)
+    r.ride(88)
+    expect(asked(r)).toEqual([120, 121, 120])
+    expect(said(r)).toEqual([['120 W', false, '2 W unter Soll']])
+  })
+
+  it('judges every section by its own requests', () => {
+    const r = riding({ ...steady, warmup: { goal: watts(90), seconds: 60 } })
+    // The first request of a phase follows its planned start with the next tick.
+    r.jump(1.3)
+    r.ride(160)
+    step(r, 1)
+    r.ride(20)
+    r.send({ type: 'change', now: { goal: watts(130) } })
+    r.ride(100)
+    expect(said(r)).toEqual([
+      ['90 W', false, '28 W über Soll'],
+      ['121 W', true, undefined],
+      ['130 W', false, '12 W unter Soll'],
+    ])
+  })
+
+  it('says nothing about requests that dropped out', () => {
+    const r = riding({ ...steady, warmup: { goal: watts(90), seconds: 60 } })
+    r.ride(70)
+    for (let i = 0; i < 125; i++) {
+      step(r, 1)
+      step(r, -1)
+    }
+    r.ride(1000)
+    r.send({ type: 'change', now: { goal: watts(130) } })
+    r.ride(100)
+    expect(r.state.requests[0].seq).toBeGreaterThan(1)
+    expect(said(r)).toEqual([
+      ['90 W', false, undefined],
+      ['120 W', true, undefined],
+      ['130 W', false, '12 W unter Soll'],
+    ])
+    // The same with only requests left that all agree.
+    const { requests, ...rest } = storeWorkout(riding().state)
+    const cut = { ...rest, clock: 200, requests: [{ ...requests[0], seq: 9, activeSeconds: 50 }] }
+    expect(rows(read(activity(cut, 200)))[0]).toMatchObject({ compared: false, goalAtEnd: true })
+  })
+
+  it('does not measure a gradual warm-up by its end', () => {
+    const r = rig({ warmup: { goal: watts(100), seconds: 120 }, main: { goal: zone } })
+    r.engage({ program: { restart: false } })
+    r.ride(110)
+    expect(new Set(asked(r)).size).toBeGreaterThan(3)
+    // Nobody can have corrected it, so it stays the goal of the whole section.
+    expect(said(r)).toEqual([['100 W', false, undefined]])
+  })
+
+  it('does not take the first step of a warm-up left early for its goal', () => {
+    const r = rig({ warmup: { goal: watts(100), seconds: 120 }, main: { goal: zone } })
+    r.engage({ program: { restart: false } })
+    r.ride(10)
+    r.send({ type: 'next' })
+    r.ride(10)
+    expect(asked(r)[0]).toBe(60)
+    expect(said(r)[0]).toEqual(['100 W', false, undefined])
+  })
+
+  it('still compares a fixed warm-up beside the grid of the trainer', () => {
+    const r = riding({ ...steady, warmup: { goal: watts(122), seconds: 60 } }, coarse)
+    r.ride(50)
+    expect(asked(r)).toEqual([120])
+    expect(said(r)).toEqual([['122 W', false, '4 W unter Soll']])
+  })
+
+  it('compares nothing beyond the stored part of the workout', () => {
+    const r = riding({ main: { goal: watts(120), seconds: 100 }, cooldown: { goal: watts(80) } })
+    r.ride(60)
+    expect(said(r, 60.9)).toEqual([['120 W', false, '2 W unter Soll']])
+    expect(said(r, 200)).toEqual([
+      ['120 W', true, undefined],
+      ['80 W', false, undefined],
+    ])
+  })
+
+  it('keeps a goal without comparison out of the scale', () => {
+    const r = riding({ main: { goal: watts(400) } })
+    r.ride(60)
+    // The accepted limit held the request at 180 W.
+    expect(asked(r)).toEqual([180])
+    const report = read(activity(storeWorkout(r.state), 60, () => ({ powerW: 150 })))
+    expect(rows(report)[0].compared).toBe(false)
+    expect(report.scaleWatts).toBe(160)
+  })
+})
+
 it('names the distance from a power goal as the shown values give it', () => {
   const power = (meanWatts: number) => ({ measuredSeconds: 60, meanWatts })
   expect(offTarget({ goal: watts(150), power: power(141.6) })).toBe('8 W unter Soll')

@@ -17,11 +17,31 @@ import { printUV } from './print'
 import { crankLength, hood, pedalWidth, tireRadius } from './bicycle'
 
 const style: RiderStyle = {
-  jersey: '#ff4523', bike: '#f5efdf', skin: '#bd7855', helmet: '#1c2028',
-  build: 'regular', wheels: 'aero',
+  jersey: '#ff4523',
+  bike: '#f5efdf',
+  skin: '#bd7855',
+  helmet: '#1c2028',
+  build: 'regular',
+  wheels: 'aero',
 }
 
 describe('createRider', () => {
+  // Her braid costs about 6,000 triangles, and the club print adds a few more.
+  it.each([
+    ['man', 'aero'],
+    ['man', 'classic'],
+    ['woman', 'aero'],
+    ['woman', 'classic'],
+  ] as const)('draws the %s on %s wheels twice within the budget', (athlete, wheels) => {
+    const rider = createRider({ ...style, athlete, wheels, kit: 'club' })
+    let triangles = 0
+    rider.root.traverse((node) => {
+      if (node instanceof Mesh) triangles += node.geometry.index!.count / 3
+    })
+    rider.dispose()
+    expect(2 * triangles).toBeLessThan(200000)
+  })
+
   it.each(['aero', 'classic'] as const)(
     'grounds both %s wheels and stays within the render budget',
     (wheels) => {
@@ -177,7 +197,14 @@ describe('createRider', () => {
         new Vector3().fromBufferAttribute(body, i),
       ).filter((_, i) => uv.getX(i) > 0)
       // Only the first sleeve ring has full weight on the torso bone.
-      for (const [effort, drink] of [[0, 0], [0.5, 0], [1, 0], [0.5, 0.15], [1, 0.32], [1, 0.5]]) {
+      for (const [effort, drink] of [
+        [0, 0],
+        [0.5, 0],
+        [1, 0],
+        [0.5, 0.15],
+        [1, 0.32],
+        [1, 0.5],
+      ]) {
         rider.update(0.181, 12, 93, effort, drink)
         rider.root.updateMatrixWorld()
         for (const name of ['Left arm', 'Right arm']) {
@@ -242,15 +269,16 @@ describe('createRider', () => {
   })
 
   it('integrates motion consistently across frame rates', () => {
-    const low = createRider(style), high = createRider(style)
-    for (let i=0;i<30;i++) low.update(1/30,8.5,83,.92)
-    for (let i=0;i<120;i++) high.update(1/120,8.5,83,.92)
+    const low = createRider(style),
+      high = createRider(style)
+    for (let i = 0; i < 30; i++) low.update(1 / 30, 8.5, 83, 0.92)
+    for (let i = 0; i < 120; i++) high.update(1 / 120, 8.5, 83, 0.92)
     low.root.updateMatrixWorld()
     high.root.updateMatrixWorld()
-    for (const name of ['Front wheel','Crank','Right shoe','Left shoe','Jersey','Head']) {
+    for (const name of ['Front wheel', 'Crank', 'Right shoe', 'Left shoe', 'Jersey', 'Head']) {
       const first = low.root.getObjectByName(name)!.matrixWorld.elements
       const second = high.root.getObjectByName(name)!.matrixWorld.elements
-      first.forEach((value,i) => expect(value).toBeCloseTo(second[i],8))
+      first.forEach((value, i) => expect(value).toBeCloseTo(second[i], 8))
     }
     low.dispose()
     high.dispose()
@@ -277,12 +305,12 @@ describe('createRider', () => {
     const rider = createRider(style)
     const parent = new Group()
     parent.add(rider.root)
-    rider.update(.25, tireRadius*4,0,0)
+    rider.update(0.25, tireRadius * 4, 0, 0)
     expect(rider.root.getObjectByName('Rear wheel')!.rotation.x).toBeCloseTo(-1)
     expect(rider.root.getObjectByName('Crank')!.rotation.x).toBeCloseTo(0)
     const leg = rider.root.getObjectByName('Left leg') as SkinnedMesh
-    const release = vi.spyOn(leg.skeleton,'dispose')
-    const geometry = vi.spyOn(leg.geometry,'dispose')
+    const release = vi.spyOn(leg.skeleton, 'dispose')
+    const geometry = vi.spyOn(leg.geometry, 'dispose')
     rider.dispose()
     expect(release).toHaveBeenCalledOnce()
     expect(geometry).toHaveBeenCalledOnce()
@@ -294,17 +322,17 @@ describe('createRider', () => {
     const front = rider.root.getObjectByName('Front wheel')!
     const crank = rider.root.getObjectByName('Crank')!
     const head = rider.root.getObjectByName('Head')!
-    rider.update(.25, tireRadius*4, 60, .4)
+    rider.update(0.25, tireRadius * 4, 60, 0.4)
     const recorded = [front.rotation.x, crank.rotation.x, ...head.quaternion.toArray()]
-    const at = {seconds: 6.24, along: 45.3, phase: 2.45}
-    rider.seek(at, 8, 92, .6, .02, .13)
+    const at = { seconds: 6.24, along: 45.3, phase: 2.45 }
+    rider.seek(at, 8, 92, 0.6, 0.02, 0.13)
     expect(crank.rotation.x).toBeCloseTo(-at.phase)
-    expect(front.rotation.x).toBeCloseTo(-(at.along / tireRadius % (2 * Math.PI)))
+    expect(front.rotation.x).toBeCloseTo(-((at.along / tireRadius) % (2 * Math.PI)))
     const pose = head.quaternion.toArray()
-    rider.seek({seconds: 0, along: 0, phase: 0}, 0, 0, 0, 0, 0)
-    rider.seek(at, 8, 92, .6, .02, .13)
+    rider.seek({ seconds: 0, along: 0, phase: 0 }, 0, 0, 0, 0, 0)
+    rider.seek(at, 8, 92, 0.6, 0.02, 0.13)
     expect(head.quaternion.toArray()).toEqual(pose)
-    rider.update(0, tireRadius*4, 60, .4)
+    rider.update(0, tireRadius * 4, 60, 0.4)
     expect([front.rotation.x, crank.rotation.x, ...head.quaternion.toArray()]).toEqual(recorded)
     rider.dispose()
   })

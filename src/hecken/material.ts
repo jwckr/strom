@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import {
   DoubleSide,
   MeshDepthMaterial,
@@ -91,8 +92,7 @@ export function materials(map: Texture) {
           .replace('#include <map_fragment>', sample)
           .replace('#include <alphatest_fragment>', '')
       if (pass === material) {
-        if (renderer.getContext().getContextAttributes()?.antialias)
-          shader.defines = { ...shader.defines, HEDGE_MSAA: 1 }
+        if (hasCoverage(renderer)) shader.defines = { ...shader.defines, HEDGE_MSAA: 1 }
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <lights_lambert_pars_fragment>', lighting)
           .replace(

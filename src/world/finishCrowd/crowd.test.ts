@@ -1,6 +1,7 @@
 import { InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { cast } from './portraits.fixture'
+import { reach as promenade } from '../../golzheim/profile'
 import { faceFor } from '../../portraits'
 import { bone } from '../../promenade-people/rig'
 import { planHavelPeople } from '../../havelmenschen/plan'
@@ -374,5 +375,14 @@ it('leaves the approach to the harbour footbridge clear on both courses', () => 
   for (const course of [circuits.city, circuits.north]) {
     for (const s of [1427, 1428, 1429.4, 1437.2, 1437.99])
       expect(zoneAt(course, s, 1).near).toBe(Infinity)
+  }
+})
+
+it('keeps the upper walk along the Golzheim wall clear on both courses', () => {
+  for (const course of [circuits.city, circuits.north]) {
+    for (let back = promenade.from; back >= promenade.to; back--) {
+      const s = course.length - back
+      expect(zoneAt(course, s, 1).near, `${course.id} at ${s} m`).toBe(Infinity)
+    }
   }
 })

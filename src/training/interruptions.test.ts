@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SensorReading } from '../sensors'
 import { RideEngine } from '../ride'
+import { exportArchive, previewArchive } from '../storage/archive'
 import { Journal, restoreEngine } from '../storage/journal'
 import { circuits } from '../world/course'
 import { defaults } from './profile'
@@ -52,6 +53,186 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe('rolling into an automatic pause', () => {
+  async function shortTurn() {
+    const r = rig()
+    await r.connect()
+    r.ride.plan({ main: { goal: { kind: 'power', watts: 80 }, seconds: 15 } })
+    r.watts(2)
+    r.ride.start('trainer')
+    r.step(100)
+    r.watts(0)
+    return r
+  }
+
+  it('distinguishes a split starting packet from a pause on a ride in progress', async () => {
+    const { ride, connect, watts, step } = rig()
+    await connect()
+    watts(0)
+    ride.start('trainer')
+    watts(5)
+    watts(0)
+    step(20)
+    expect(ride.frame.seconds).toBe(0)
+    expect(ride.phase).toBe('waiting')
+    expect(ride.autoPaused).toBe(false)
+    watts(60)
+    step(100)
+    expect(ride.running).toBe(true)
+  })
+
+  it('keeps waiting for a deliberate restart if saving at rest failed', async () => {
+    const { ride, watts, step, journal } = await shortTurn()
+    step(3800)
+    expect(ride.autoPaused).toBe(true)
+    vi.spyOn(journal, 'append').mockRejectedValue(new Error('full'))
+    expect(await ride.finish()).toBeUndefined()
+    expect(ride.phase).toBe('paused')
+    watts(0)
+    ride.resume()
+    expect(ride.phase).toBe('waiting')
+    expect(ride.autoPaused).toBe(false)
+  })
+
+  it('backs up and reloads thousands of real stops without advancing the clock at rest', async () => {
+    for (const c of Object.values(circuits)) vi.spyOn(c, 'gradeAt').mockReturnValue(3)
+    const { ride, journal, connect, pass, watts } = rig()
+    await connect()
+    watts(5)
+    ride.start('trainer')
+    // The test drives 35 minutes of packets in a single task. Do not queue 2,101
+    // redundant writes before IndexedDB has a chance to process the first one.
+    const writes = vi.spyOn(ride, 'checkpoint').mockImplementation(() => undefined)
+    const packet = (power: number) => {
+      pass(250)
+      watts(power)
+    }
+    for (let i = 0; i < 2101; i++) {
+      packet(0)
+      packet(0)
+      packet(0)
+      packet(5)
+    }
+    writes.mockRestore()
+    await ride.checkpoint()
+    const saved = await ride.finish()
+    expect(saved?.entry.pauses).toHaveLength(2101)
+    const entry = saved!.entry
+    const elapsed = entry.pauses.reduce((t, p) => t + p.duration, entry.state.frame.seconds)
+    expect(elapsed).toBeCloseTo(2101, 2)
+    const dst = new Journal('rest-' + crypto.randomUUID())
+    const { blob } = await exportArchive(journal)
+    await (await previewArchive(dst, blob)).apply()
+    const { entry: copy } = await dst.load(entry.id)
+    expect(copy.pauses).toEqual(entry.pauses)
+    expect(copy.state.frame.seconds).toBe(entry.state.frame.seconds)
+  }, 30000)
+
+  it('counts coasting up to the physical stop, including a stop within a long tick', async () => {
+    const { ride, step, watts, journal } = await shortTurn()
+    step(350)
+    expect(ride.running).toBe(true)
+    expect(ride.frame.seconds).toBeCloseTo(0.45)
+    expect(ride.frame.speedMps).toBeGreaterThan(0)
+    const earlier = ride.frame.distanceM
+    step(3600)
+    const stopped = ride.frame
+    expect(stopped.speedMps).toBe(0)
+    expect(stopped.distanceM).toBeGreaterThan(earlier)
+    expect(ride.autoPaused).toBe(true)
+    expect(ride.phase).toBe('waiting')
+    expect(stopped.seconds).toBeLessThan(3.9)
+    expect(ride.drive.view?.remainingSeconds).toBeCloseTo(15 - stopped.seconds, 7)
+    for (let i = 0; i < 41; ++i) {
+      watts(0, { heartRateBpm: 120 })
+      step(1000)
+    }
+    expect(ride.frame).toBe(stopped)
+    expect(ride.running).toBe(false)
+    expect(ride.drive.view?.remainingSeconds).toBeCloseTo(15 - stopped.seconds, 7)
+    watts(3)
+    expect(ride.phase).toBe('riding')
+    expect(ride.autoPaused).toBe(false)
+    step(560)
+    expect(ride.frame.seconds).toBeCloseTo(stopped.seconds + 0.56, 7)
+    expect(ride.frame.workKj).toBeCloseTo(0.00188, 8)
+    const saved = (await ride.finish())!
+    const entry = saved.entry
+    expect(entry.pauses).toHaveLength(1)
+    expect(entry.pauses[0]!.at).toBe(stopped.seconds)
+    expect(entry.pauses[0]!.duration + stopped.seconds).toBeCloseTo(45.05, 2)
+    expect(saved.samples).toHaveLength(Math.floor(stopped.seconds + 0.56))
+    expect(restoreEngine(await journal.load(entry.id)).frame).toEqual(entry.state.frame)
+  })
+
+  it('agrees across sensor and animation clocks, and resumes twice on small new readings', async () => {
+    const fine = await shortTurn()
+    for (let i = 0; i < 400; i++) fine.step(10)
+    const coarse = await shortTurn()
+    coarse.step(4000)
+    expect(fine.ride.autoPaused && coarse.ride.autoPaused).toBe(true)
+    expect(fine.ride.frame.seconds).toBeCloseTo(coarse.ride.frame.seconds, 3)
+    for (const r of [fine, coarse]) {
+      r.watts(4)
+      r.step(60)
+      r.watts(0)
+      r.step(3800)
+      expect(r.ride.autoPaused).toBe(true)
+      r.watts(3)
+      expect(r.ride.running).toBe(true)
+      expect(r.ride.session?.session.pauses).toHaveLength(2)
+      await r.ride.finish()
+    }
+  })
+
+  it.each(['manual', 'dropout', 'sleep', 'disconnect'])('does not wake after %s', async (why) => {
+    const { ride, step, watts, sleep, drop } = await shortTurn()
+    step(3900)
+    expect(ride.autoPaused).toBe(true)
+    if (why === 'manual') ride.pause()
+    if (why === 'dropout') step(610)
+    if (why === 'sleep') {
+      sleep(60_000)
+      ride.tick()
+    }
+    if (why === 'disconnect') drop()
+    expect(ride.autoPaused).toBe(false)
+    expect(ride.phase).toBe('paused')
+    watts(155)
+    expect(ride.running).toBe(false)
+    expect(ride.session?.session.pauses).toHaveLength(0)
+    await ride.finish()
+  })
+
+  it('lets a turning crank at zero power keep the workout active, but never invents cadence', async () => {
+    const { ride, step, watts } = await shortTurn()
+    watts(0, { cadenceRpm: 20 })
+    step(4100)
+    expect(ride.running).toBe(true)
+    expect(ride.frame.speedMps).toBe(0)
+    watts(0, { cadenceRpm: 0 })
+    step(300)
+    expect(ride.autoPaused).toBe(true)
+    expect(ride.frame.seconds).toBeCloseTo(4.2)
+    ride.receive('cadence', { cadenceRpm: 24 })
+    expect(ride.running).toBe(true)
+    expect(ride.watts).toBe(0)
+    await ride.finish()
+  })
+
+  it('preserves the first packet after a delayed tick without adding time spent at rest', async () => {
+    const { ride, pass, watts, step } = await shortTurn()
+    pass(4200)
+    watts(24)
+    expect(ride.running).toBe(true)
+    expect(ride.frame.seconds).toBeLessThan(3.9)
+    expect(ride.session?.session.pauses).toHaveLength(1)
+    step(500)
+    expect(ride.frame.powerW).toBe(24)
+    await ride.finish()
+  })
 })
 
 describe('computer sleep', () => {
@@ -483,6 +664,34 @@ describe('wake lock', () => {
     expect(ride.running).toBe(true)
     expect(held.size).toBe(1)
     stop()
+  })
+  it('keeps the screen awake through a short automatic stop, but releases it during a manual pause', async () => {
+    const { held, gates, request } = screen()
+    const { ride, connect, watts, step } = rig()
+    const stop = run(ride)
+    try {
+      await connect()
+      watts(2)
+      ride.start('trainer')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(held.size).toBe(1)
+      step(100)
+      watts(0)
+      step(3700)
+      expect(ride.autoPaused).toBe(true)
+      await vi.advanceTimersByTimeAsync(500)
+      expect(gates).toHaveLength(0)
+      watts(50)
+      step(100)
+      await vi.advanceTimersByTimeAsync(500)
+      expect(request).toHaveBeenCalledOnce()
+      ride.pause()
+      expect(gates).toHaveLength(1)
+      gates.pop()!()
+      expect(held.size).toBe(0)
+    } finally {
+      stop()
+    }
   })
   it('is renewed when the system withdraws it from a visible ride', async () => {
     const { held, gates, request } = screen()

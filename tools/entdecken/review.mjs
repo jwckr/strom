@@ -19,13 +19,13 @@ async function ready(page) {
   await page.goto(url)
   await page.evaluate(async () => {
     await document.fonts.ready
-    await Promise.all([...document.images].map((img) => img.decode()))
+    await Promise.all([...document.querySelectorAll('.stage img')].map((img) => img.decode()))
   })
 }
 async function go(page, value) {
   await page.evaluate(async (value) => {
     scrollTo({
-      top: ((document.documentElement.scrollHeight - innerHeight) * value) / 3,
+      top: ((document.querySelector('.journey').offsetHeight - innerHeight) * value) / 3,
       behavior: 'instant',
     })
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -62,8 +62,12 @@ async function inspect(name, width, height, deviceScaleFactor = 1) {
     await page.locator('.next').click()
     await page.waitForFunction(() => document.querySelector('h2').textContent === 'Berlin')
     await page.locator('nav button').last().click()
-    await page.waitForFunction(() => document.querySelector('.label').textContent === 'Zum Anfang')
+    await page.waitForFunction(() => document.querySelector('.label').textContent === 'Strom entdecken')
     await page.locator('.next').click()
+    await page.waitForFunction(
+      () => Math.abs(document.querySelector('#strom').getBoundingClientRect().top) < 2,
+    )
+    await page.locator('.back').click()
     await page.waitForFunction(() => scrollY === 0)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.getByRole('button', { name: 'Animation anhalten' }).click()
@@ -81,14 +85,22 @@ async function inspect(name, width, height, deviceScaleFactor = 1) {
       await page.getByRole('button', { name: 'Animation abspielen' }).click()
       await page.mouse.move(0, 0)
       await shot(page, name + '-pedal-a')
-      assert.ok(!(await canvas.screenshot()).equals(before))
+      // The bundled edition animates just the rider over still photographs.
+      // Test the canvas in both editions, even when no video element exists.
+      if (await page.locator('.plate:visible video').count())
+        await page.waitForFunction(
+          () => document.querySelector('.plate:not([hidden]) video')?.currentTime > 0.18,
+        )
+      const deadline = Date.now() + 5000
+      while ((await canvas.screenshot()).equals(before))
+        assert.ok(Date.now() < deadline, 'The pedals did not start moving')
       await shot(page, name + '-pedal-b')
       const pacing = await page.evaluate(async () => {
         const times = []
         for (let i = 0; i < 121; i++) {
           const time = await new Promise((resolve) => requestAnimationFrame(resolve))
           times.push(time)
-          scrollTo(0, (i / 120) * (document.documentElement.scrollHeight - innerHeight))
+          scrollTo(0, (i / 120) * (document.querySelector('.journey').offsetHeight - innerHeight))
         }
         const intervals = times
           .slice(1)
@@ -118,7 +130,9 @@ async function inspect(name, width, height, deviceScaleFactor = 1) {
           }
         }
         // Verify the counter on the last visible frame before suspending the page.
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        const until = performance.now() + 3000
+        while (!window.drawCount && performance.now() < until)
+          await new Promise((resolve) => requestAnimationFrame(resolve))
         Object.defineProperty(document, 'hidden', { value: true, configurable: true })
         document.dispatchEvent(new Event('visibilitychange'))
         return window.drawCount
@@ -170,7 +184,9 @@ try {
     ]) {
       await sizes.setViewportSize({ width, height })
       await go(sizes, 0)
-      await sizes.evaluate(() => Promise.all([...document.images].map((img) => img.decode())))
+      await sizes.evaluate(() =>
+        Promise.all([...document.querySelectorAll('.stage img')].map((img) => img.decode())),
+      )
       await shot(sizes, `size-${width}x${height}`)
     }
     await sizes.mouse.wheel(0, 720)

@@ -1,15 +1,46 @@
 import { t } from '../i18n'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react'
 import type { RiderStyle } from '../rider'
 import { callSign, printDraft, raceNumber } from '../rider/club'
 import type { Workout } from '../training/session'
 import { standardBike } from '../training/profile'
 import type { Panel } from './Hud'
 import { IconButton } from './shared'
-import { Pause, Play, Drop, MapPin, Minus, Plus, SpinnerGap, WarningCircle } from './icons'
-import { clubDesign, createFittingTour, jerseys, type Kit, type TryOn } from './fitting'
+import {
+  ArrowCounterClockwise,
+  TShirt,
+  Pause,
+  Play,
+  Drop,
+  MapPin,
+  Minus,
+  Plus,
+  SpinnerGap,
+  WarningCircle,
+} from './icons'
+import {
+  clubDesign,
+  createFittingTour,
+  focusAt,
+  jerseys,
+  opening,
+  sameOutfit,
+  type Kit,
+  type TryOn,
+} from './fitting'
 import type { LoadState } from './Scene'
-import type { Spot, studio } from './Studio'
+import type { Stage } from './stage'
+import type { Spot } from './Studio'
+import { studioLayout } from './studioLayout'
+import { fittingStudio } from './studioKeeper'
 import { MenuBar } from './MenuBar'
 import { LaneChoice, LaneTitle, floor, straight } from './LaneControls'
 import { useLanePage, useLaneShape } from './lanePage'
@@ -94,9 +125,9 @@ const people = [
   { id: 'man', text: t('Fahrer', 'Male rider') },
 ] as const
 const builds = [
-  { id: 'slim', text: t('Schmal', 'Slim') },
-  { id: 'regular', text: t('Klassisch', 'Classic') },
-  { id: 'strong', text: t('Kräftig', 'Strong') },
+  { id: 'slim', text: t('Schmal', 'Slim'), summary: t('Schmale Statur', 'Slim build') },
+  { id: 'regular', text: t('Mittel', 'Medium'), summary: t('Mittlere Statur', 'Medium build') },
+  { id: 'strong', text: t('Kräftig', 'Broad'), summary: t('Kräftige Statur', 'Broad build') },
 ] as const
 const wheels = [
   { id: 'aero', text: 'Aero' },
@@ -139,14 +170,23 @@ type Props = {
 }
 export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
   const { page, canvas: lanes, painter, size } = useLanePage()
-  const { u, width, height, narrow } = size
+  const { u, width, narrow } = size
   const ground = useMemo(() => floor(size), [size])
+  const {
+    stacked,
+    compact,
+    textOnly,
+    hanger,
+    copy,
+    controlsBottom,
+    frame: slot,
+  } = useMemo(() => studioLayout(size, ground.top), [size, ground.top])
   const bands = useMemo(() => straight(ground.tops, ground.thick, width + 80), [ground, width])
   const dark = useMemo(() => ({ from: -9e4, to: -9e4, base: ground.base }), [ground])
   useLaneShape(painter, size, bands, dark)
 
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const [viewer, setViewer] = useState<ReturnType<typeof studio>>()
+  const host = useRef<HTMLDivElement>(null)
+  const [viewer, setViewer] = useState<Stage>()
   const [tour] = useState(() => createFittingTour(ride.motion.distanceM))
   const [style, set] = useState(ride.profile.rider)
   const latest = useRef(style)
@@ -156,8 +196,8 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
   const [tab, choose] = useState<Tab>('Trikots')
   const [part, setPart] = useState<Part>('bib')
   const [frame, setFrame] = useState<Trim>('bike')
-  const [zoom, setZoom] = useState(style.kit === 'club' ? 1.5 : 1)
-  const [angle, setAngle] = useState(-0.78)
+  const [zoom, setZoom] = useState(() => opening(style).zoom)
+  const [angle, setAngle] = useState(() => opening(style).angle)
   const drag = useRef<{
     id: number
     x: number
@@ -168,6 +208,12 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
   // The part under the pointer. A click opens it, dragging turns the rider.
   const [aimed, aim] = useState<{ spot: Spot; x: number; y: number }>()
   const lookedAt = useRef(0)
+  /** The answer of the studio may come after the pointer has gone on. */
+  const glance = useRef<object | null>(null)
+  const lookAway = () => {
+    glance.current = null
+    aim(undefined)
+  }
 
   const kit = style.kit ?? 'solid'
   const editingPrint = kit === 'club' && tab === 'Trikots'
@@ -183,30 +229,34 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
   const turnTo = (next: number) =>
     setAngle(outside ? Math.max(-reach, Math.min(reach, next)) : wrap(next))
   const scale = (delta: number) => setZoom((z) => Math.max(1, Math.min(1.75, z + delta)))
-  useEffect(() => {
-    let dead = false
-    let stage: ReturnType<typeof studio> | undefined
-    void import('./Studio')
-      .then(({ studio }) => {
-        if (!dead) {
-          stage = studio(canvas.current!, latest.current)
-          setViewer(stage)
-        }
-      })
-      .catch(() => {
-        if (!dead) setError(true)
-      })
-    return () => {
-      dead = true
-      stage?.dispose()
-    }
-  }, [])
+  // Before the first frame, so that a studio from an earlier visit is part of it.
+  useLayoutEffect(() => {
+    const leave = fittingStudio.enter(
+      () => latest.current,
+      (stage) => {
+        stage.enter(host.current!)
+        setViewer(stage)
+      },
+      () => setError(true),
+      () => {
+        setViewer(undefined)
+        aim(undefined)
+      },
+    )
+    return () => leave(ride.profile.rider)
+  }, [ride])
+  // A return within the debounce interval can cancel the last change from the road.
+  const wasOutside = useRef(outside)
+  useLayoutEffect(() => {
+    if (wasOutside.current && !outside) viewer?.style(style)
+    wasOutside.current = outside
+  }, [outside, viewer, style])
   useEffect(() => {
     latest.current = style
     const id = window.setTimeout(
       () => {
         if (road === 'loading' || outside) tryOn({ style, tour })
-        if (!outside) viewer?.style(style)
+        viewer?.style(style)
       },
       editingPrint ? 145 : 48,
     )
@@ -214,48 +264,35 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
   }, [style, viewer, road, outside, tryOn, tour, editingPrint])
   useEffect(() => {
     if (outside) tour.angle = angle
-    else viewer?.angle(angle)
+    else viewer?.look({ angle })
   }, [viewer, tour, outside, angle])
   useEffect(() => {
-    viewer?.animate(!paused)
-    viewer?.visible(!outside)
     const low = tab === 'Rad' || (tab === 'Outfit' && (part === 'shoes' || part === 'socks'))
-    const focus = low ? 0.69 - (zoom - 1) * 0.31 : 0.775 + (zoom - 1) * 0.57
-    viewer?.zoom(zoom, focus)
+    const focus = focusAt(zoom, low)
+    viewer?.look({ playing: !paused, visible: !outside, zoom, focus })
     tour.playing = !paused
-    tour.zoom = zoom * (narrow ? 1 : 0.95)
-    tour.focus = focus - (narrow ? 0.6 / zoom : 0.09)
-  }, [viewer, tour, outside, paused, zoom, tab, part, narrow])
-  // The wheels stand on the upper lane, right of the text. On phones the rider is above it.
-  useEffect(() => {
-    const left = narrow ? 0 : 830 * u,
-      right = narrow ? width : width - 30 * u
-    const top = (narrow ? 150 : 165) * u,
-      bottom = narrow ? height * 0.5 : ground.top + 42 * u
-    viewer?.frame({
-      x: (left + right) / 2,
-      y: (top + bottom) / 2,
-      width: right - left,
-      height: bottom - top,
-    })
-    tour.width = left + right
-  }, [viewer, tour, size, ground, u, width, height, narrow])
+    tour.zoom = zoom * (stacked ? 1 : 0.95)
+    tour.focus = focus - (stacked ? 0.6 / zoom : 0.09)
+  }, [viewer, tour, outside, paused, zoom, tab, part, stacked])
+  useLayoutEffect(() => {
+    viewer?.look({ place: slot })
+    tour.width = 2 * slot.x
+  }, [viewer, tour, slot])
   useEffect(() => {
     if (outside) setAngle(editingPrint ? 0 : tab === 'Trikots' ? 0.33 : tab === 'Figur' ? 0.45 : -0.45)
-    else if (tab === 'Trikots') setAngle(editingPrint ? -0.08 : -0.78)
+    else if (tab === 'Trikots') setAngle(opening(latest.current).angle)
     else if (tab === 'Rad') setAngle(-Math.PI / 2)
     else if (tab === 'Outfit') setAngle(part === 'gloves' ? -1.98 : -1.3)
     else setAngle(-2.28)
   }, [tab, part, outside, editingPrint])
 
   const gallery = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!viewer || tab !== 'Trikots' || !gallery.current) return
+  useLayoutEffect(() => {
+    if (!viewer) return
+    if (tab !== 'Trikots' || !gallery.current) return viewer.photos([])
     const pictures = gallery.current.querySelectorAll<HTMLCanvasElement>('canvas[data-kit]')
-    const timer = window.setTimeout(
-      () => viewer.photos(jerseys.map(([kit], i) => ({ kit, canvas: pictures[i], style }))),
-      kit === 'club' ? 155 : 50,
-    )
+    const missing = viewer.pictures(jerseys.map(([kit], i) => ({ kit, canvas: pictures[i], style })))
+    const timer = window.setTimeout(() => viewer.photos(missing), kit === 'club' ? 155 : 50)
     return () => window.clearTimeout(timer)
   }, [viewer, style, kit, tab])
 
@@ -270,14 +307,14 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
   }
   const openSpot = (spot: Spot) => {
     const [, next, piece] = spots[spot]
-    aim(undefined)
+    lookAway()
     pickTab(next)
     if (piece) pickPart(piece)
   }
   const equipment = tab === 'Outfit' ? part : frame
   const items = tab === 'Outfit' ? clothes : trims
   const [, itemName, itemBase] = items.find(([k]) => k === equipment)!
-  const changed = JSON.stringify(style) !== JSON.stringify(ride.profile.rider)
+  const changed = !sameOutfit(style, ride.profile.rider)
   function apply() {
     ride.updateProfile({ rider: style })
     close()
@@ -336,7 +373,10 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
       : tab === 'Figur'
         ? [
             people.find(({ id }) => id === (style.athlete ?? 'man'))!.text,
-            builds.find(({ id }) => id === style.build)!.text + ', ' + toneName(style.skin, true),
+            '· ' +
+              builds.find(({ id }) => id === style.build)!.summary +
+              ' · ' +
+              toneName(style.skin, true),
           ]
         : [
             itemName,
@@ -353,7 +393,18 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
       className={'data-page lane-page fitting' + (outside ? ' on-course' : '')}
       aria-label={t('Umkleide', 'Kit room')}
       data-narrow={narrow || undefined}
-      style={{ '--u': u + 'px' } as CSSProperties}
+      data-compact={compact || undefined}
+      data-short={textOnly || undefined}
+      style={
+        {
+          '--u': u + 'px',
+          '--kit-top': ground.top + 'px',
+          '--hanger': hanger + 'px',
+          '--stage-x': slot.x + 'px',
+          '--stage-y': slot.y + 'px',
+          '--stage-span': Math.min(slot.height, slot.width) + 'px',
+        } as CSSProperties
+      }
       onCancel={(event) => {
         event.preventDefault()
         close()
@@ -362,6 +413,11 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
       <div
         className="fit-photo"
         data-track={outside}
+        aria-description={
+          outside
+            ? t('Zum Drehen ziehen', 'Drag to rotate')
+            : t('Zum Drehen ziehen, zum Auswählen anklicken', 'Drag to rotate, click to select')
+        }
         aria-label={
           outside
             ? t('Vorschau auf der Strecke', 'Preview on the route')
@@ -380,14 +436,21 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
             if (held.id !== e.pointerId) return
             if (!held.moved && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 5) {
               held.moved = true
-              aim(undefined)
+              lookAway()
             }
             turnTo(angle + (e.clientX - held.last) * (outside ? 0.005 : 0.012))
             held.last = e.clientX
           } else if (!outside && e.pointerType === 'mouse' && e.timeStamp - lookedAt.current > 70) {
             lookedAt.current = e.timeStamp
-            const spot = viewer?.pick(e.clientX, e.clientY)
-            aim(spot && { spot, x: e.clientX, y: e.clientY })
+            // One question at a time. The next movement asks again.
+            if (!viewer || glance.current) return
+            const { clientX: x, clientY: y } = e
+            const mine = (glance.current = {})
+            void viewer.pick(x, y).then((spot) => {
+              if (glance.current !== mine) return
+              glance.current = null
+              aim(spot && { spot, x, y })
+            })
           }
         }}
         onPointerUp={(e) => {
@@ -395,11 +458,10 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
           if (held?.id !== e.pointerId) return
           drag.current = null
           if (outside || held.moved) return
-          const spot = viewer?.pick(e.clientX, e.clientY)
-          if (spot) openSpot(spot)
+          void viewer?.pick(e.clientX, e.clientY).then((spot) => spot && openSpot(spot))
         }}
         onPointerCancel={drop}
-        onPointerLeave={() => aim(undefined)}
+        onPointerLeave={lookAway}
         onLostPointerCapture={drop}
         onWheel={(e) => scale(-Math.sign(e.deltaY) * 0.05)}
         onKeyDown={(e) => {
@@ -411,7 +473,7 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
           e.preventDefault()
         }}
       >
-        <canvas aria-hidden="true" ref={canvas} />
+        <div className="fit-stage" ref={host} />
         {error && !outside && (
           <p>{t('Die Studiovorschau benötigt WebGL 2.', 'The studio preview needs WebGL 2.')}</p>
         )}
@@ -433,7 +495,7 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
         className="fit-view"
         role="group"
         aria-label={t('Perspektive', 'Perspective')}
-        style={narrow ? { bottom: height - ground.top + (132 + 208 + 6) * u } : undefined}
+        style={stacked ? { bottom: controlsBottom } : undefined}
       >
         <div className="fit-turn">
           <input
@@ -530,20 +592,7 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
           )}
         </p>
       )}
-      {!narrow && road !== 'fallback' && (
-        <p className="fit-hint">
-          {outside
-            ? t('Ziehen dreht die Ansicht', 'Drag to turn the view')
-            : t(
-                'Ziehen dreht, ein Klick auf Fahrer oder Rad öffnet das Teil',
-                'Drag to turn, click the rider or bike to open that part',
-              )}
-        </p>
-      )}
-      <div
-        className="lane-copy steady"
-        style={{ bottom: height - ground.top + 132 * u, height: (narrow ? 208 : 286) * u }}
-      >
+      <div className="lane-copy steady" style={copy}>
         <LaneTitle label={t('Ausrüstung', 'Kit')} options={tabs} value={tab} pick={pickTab} />
         {!editingPrint && (
           <p className="lane-note" aria-live="polite">
@@ -592,23 +641,33 @@ export function Wardrobe({ ride, close, open, road, tryOn }: Props) {
             <button
               type="button"
               aria-label={t('Passendes Outfit anziehen', 'Put on matching outfit')}
+              title={t('Passendes Outfit anziehen', 'Put on matching outfit')}
               onClick={() => {
                 patch(kit === 'club' ? { ...outfits.club, socks: style.trimColor } : outfits[kit])
                 pickTab('Outfit')
               }}
             >
-              {t('Passendes Outfit', 'Matching outfit')}
+              {width < (stacked ? 375 : 620) ? (
+                <TShirt size={19} aria-hidden />
+              ) : (
+                t('Passendes Outfit', 'Matching outfit')
+              )}
             </button>
           )}
           <button
             type="button"
             aria-label={t('Ausrüstung zurücksetzen', 'Reset kit')}
+            title={t('Ausrüstung zurücksetzen', 'Reset kit')}
             onClick={() => {
               set({ ...standardBike, athlete: style.athlete, build: style.build, skin: style.skin })
               if (editingPrint) setZoom(1)
             }}
           >
-            {t('Zurücksetzen', 'Reset')}
+            {width < (stacked ? 530 : 830) ? (
+              <ArrowCounterClockwise size={19} aria-hidden />
+            ) : (
+              t('Zurücksetzen', 'Reset')
+            )}
           </button>
         </div>
       </div>

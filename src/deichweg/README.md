@@ -17,7 +17,7 @@ road.dispose()
 
 ## Querschnitt und Anschlüsse
 
-- Zwischen Golzheim und Lohausen gibt es eine einzige 5,40 m breite Oberfläche entlang `sharedAxis`. Die Fahrlinien liegen im Regelfall bei ±1,40 m. [profile.ts](./profile.ts) vereinigt die unterschiedlichen Abtastungen beider Fahrtrichtungen. Jede Fahrlinie ist eine eigene Kantenfolge auf der Höhe von `route`. Wo die Linien an den Enden auffächern, werden die verbleibenden Randbreiten über 16 m ausgeglichen.
+- Zwischen Golzheim und Lohausen gibt es eine einzige 5,40 m breite Oberfläche entlang `sharedAxis`. Die Fahrlinien liegen im Regelfall bei ±1,40 m. [profile.ts](./profile.ts) vereinigt die unterschiedlichen Abtastungen beider Fahrtrichtungen. Jede Fahrlinie ist eine eigene Kantenfolge auf der Höhe von `route`. Wo die Linien an den Enden auffächern, werden die verbleibenden Randbreiten über 16 m ausgeglichen. In Kurven teilen Zwischenquerschnitte die Kanten, damit der Belag der geglätteten Fahrlinie aus `course.ride` auf 1 cm genau folgt (`LANE_SAG`).
 - Die beiden Äste sind bis zu 3,20 m breit. Die letzten rund 12 m des Golzheimer Bogens schließen mit geteilten Querschnitten an, weil sich zwei volle Breiten dort überschneiden würden. An beiden Verzweigungen treffen die Innenkanten in einem Punkt zusammen. Zwischen den auseinanderlaufenden Wegen geht ein gemeinsamer Schotterkeil in zwei Bankette über.
 - Über die drei vollständigen `spans` einschließlich Rampen liegt ausschließlich 3,20 m breiter Asphalt mit seitlichem Abschluss bis zur 9 cm tieferen Platte. [Nordbrücken](../nordbruecken/README.md) liefert Tragwerk, Ränder und Geländer. Die Zuordnung nach 3D-Streckenmetern hält die Unterführung der A44 vom Brückenbelag getrennt.
 - Die Außenkante fällt über einen Asphaltfalz und Schotter ins Gelände ab. In Golzheim, an der Messe, am Hafen und in Kaiserswerth ist ein niedriger, gefaster Bord modelliert. Die Lage der Einläufe, Markierungen und Reparaturen ist gestalterisch gewählt.
@@ -28,13 +28,13 @@ road.dispose()
 
 81 Abschnitte von jeweils bis zu rund 400 m teilen ein Material. Ab 160 m Abstand zur Begrenzungskugel werden nur die Seitenprofile vereinfacht. Beide Indexbereiche verwenden dieselben Fahrbahndreiecke und identische Endprofile. Ab 1.250 m Abstand zur Kugel entfällt der Abschnitt. Der Weg empfängt Schatten.
 
-| Messgröße auf Kursstand `b0b14cf`                  | Ergebnis |
+| Messgröße nach der Kurskorrektur   | Ergebnis |
 | -------------------------------------------------- | -------: |
-| Vertices                                           |  147.503 |
-| Geometriepuffer einschließlich beider Detailstufen | 7,25 MiB |
+| Vertices                                           |  160.182 |
+| Geometriepuffer einschließlich beider Detailstufen | 7,87 MiB |
 | GPU-Textur einschließlich Mipmaps                  | 1,33 MiB |
-| Dreiecke pro Hauptansicht im Mittel                |   11.133 |
-| Dreiecke pro Hauptansicht maximal                  |   27.410 |
+| Dreiecke pro Hauptansicht im Mittel                |   11.936 |
+| Dreiecke pro Hauptansicht maximal                  |   29.020 |
 | Zeichenaufrufe pro Hauptansicht maximal            |       14 |
 
 Die Zählung prüft die Begrenzungskugeln und aktiven Indexbereiche an allen 9.226 Kurspunkten, 1,88 m über der Fahrbahn, 68° vertikal bei 16∶9. Sie umfasst nur den Radweg. Eine Bildratenmessung der vollständigen App steht aus.

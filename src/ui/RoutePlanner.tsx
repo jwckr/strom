@@ -132,7 +132,7 @@ function laps({ fullLaps, restM, shortM }: RouteSuggestion) {
   const rounds = fullLaps + (shortM ? 1 : 0)
   if (!rounds) return ''
   const count = rounds + (rounds === 1 ? t(' Runde', ' lap') : t(' Runden', ' laps'))
-  if (shortM) return 'knapp ' + count
+  if (shortM) return t('knapp ', 'almost ') + count
   return restM >= 0.5 ? count + ' + ' + distance(restM) : count
 }
 
@@ -253,6 +253,7 @@ export function RoutePlanner({
         <button
           type="button"
           aria-label={t('Startpunkt wählen · ', 'Choose start point · ') + placeText(route.start)}
+          data-plan-switch=""
           aria-expanded={listed}
           onClick={list}
         >

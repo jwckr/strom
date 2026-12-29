@@ -12,6 +12,7 @@ import { fitRoad } from '../../havel-terrain/road'
 import { groundSampler, loadField } from '../../terrain/field'
 import { north, rhine } from '../../terrain/grid'
 import { levelPromenade } from '../../terrain/promenade'
+import { cutTerrace, onTerrace } from '../../golzheim/terrace'
 import type { Circuit } from '../course'
 import { relief } from '../fallback/relief'
 import type { Ground } from './placement'
@@ -57,7 +58,8 @@ export async function terrain(course: Circuit, kind: 'DGM1' | 'Rückfall'): Prom
     const grid = course.id === 'north' ? north : rhine
     const { heights } = await loadField(grid, signal)
     levelPromenade(heights, grid, course.geography.route)
-    return groundSampler(heights, grid)
+    cutTerrace(heights, grid, course.geography.route)
+    return onTerrace(groundSampler(heights, grid), course.geography.route)
   } finally {
     vi.unstubAllGlobals()
   }

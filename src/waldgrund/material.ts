@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import {
   CustomBlending,
   DoubleSide,
@@ -79,7 +80,7 @@ export function foliage(observer: Vector3, map: Texture) {
   })
   mat.name = 'Grunewald · Krautschicht'
   mat.onBeforeCompile = (shader, renderer) => {
-    const msaa = renderer.getContext().getContextAttributes()?.antialias
+    const msaa = hasCoverage(renderer)
     shader.uniforms.observer = { value: observer }
     shader.vertexShader =
       attributes +

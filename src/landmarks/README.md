@@ -37,6 +37,16 @@ unten nach oben. Die weißen Uhrpunkte und die farbigen Markierungen teilen
 sich einen Zeichenaufruf. Zusammen belegen alle Standorte bei voller
 Detailstufe 85.146 Dreiecke und 55 Punkte in elf Zeichenaufrufen pro Hauptpass.
 
+Uhrpunkte, farbige Markierungen und rote Turmfeuer hängen am selben Schalter
+`setDusk` wie Fenster und Laternen. Bei Tag und Sonnenuntergang sind sie aus.
+Die Uhr zählt unsichtbar weiter. Nach dem Wechsel zur Blauen Stunde blendet sie in
+`FADE_IN_MS` auf, bei Tageslicht erlischt sie sofort. Das Aufblenden folgt der
+echten Zeit, damit es auch in der pausierten Wiedergabe läuft. Die Spiegelwerte in
+`reflectionLights` haben immer dieselbe Helligkeit. `reflectionRevision` meldet dem
+Wasser jede Stufe. Beim ersten Bild und nach Sprüngen ab 20 m steht das Licht
+sofort. Wer für ein Prüfbild am selben Ort nur das Licht wechselt, wartet
+die Blende ab.
+
 Pro Standort gibt es ein indiziertes Mesh mit entfernungsabhängigem
 `drawRange`. Die Glashaut des Stadttor-Atriums und der Lichtzeitpegel sind
 separat. Das Material ergänzt den Standardshader des Three.js-WebGLRenderers

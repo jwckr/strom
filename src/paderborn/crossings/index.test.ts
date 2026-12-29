@@ -1,5 +1,5 @@
-import { BufferGeometry, Mesh, TextureLoader, Texture } from 'three'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BufferGeometry, Mesh, MeshStandardMaterial, Texture } from 'three'
+import { describe, expect, it, vi } from 'vitest'
 import { circuits } from '../../world/course'
 import { cells, cellSplit, createField, depth, width } from '../field'
 import { covers, createCrossings, exclusions } from './index'
@@ -9,11 +9,6 @@ const course = circuits.haxterberg
 const field = createField(course)
 const corners = ({ points }: { points: Float32Array }) =>
   Array.from({ length: points.length / 3 }, (_, i) => [...points.subarray(i * 3, i * 3 + 3)])
-
-beforeEach(() => {
-  vi.spyOn(TextureLoader.prototype, 'load').mockImplementation(() => new Texture<HTMLImageElement>())
-})
-afterEach(() => vi.restoreAllMocks())
 
 describe('Straßen- und Bahnbrücken', () => {
   it('leaves the riding strip free and meets it without a step', () => {
@@ -104,7 +99,14 @@ describe('Straßen- und Bahnbrücken', () => {
   })
 
   it('stays within the budget at km 21', () => {
-    const stage = createCrossings(course, field)
+    const asphalt = new MeshStandardMaterial({ map: new Texture() })
+    const released = vi.fn()
+    asphalt.addEventListener('dispose', released)
+    asphalt.map!.addEventListener('dispose', released)
+    const stage = createCrossings(course, field, asphalt)
+    const road = stage.root.getObjectByName('Fahrbahn')
+    expect(road).toBeInstanceOf(Mesh)
+    expect((road as Mesh).material).toBe(asphalt)
     const p = course.at(21100)
     stage.update(p.x, p.z, 0)
     let calls = 0,
@@ -127,5 +129,8 @@ describe('Straßen- und Bahnbrücken', () => {
     stage.update(far.x, far.z, 0)
     expect(stage.root.children.every((c) => !c.visible)).toBe(true)
     stage.dispose()
+    expect(released).not.toHaveBeenCalled()
+    asphalt.map!.dispose()
+    asphalt.dispose()
   })
 })

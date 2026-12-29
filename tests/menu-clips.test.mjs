@@ -8,17 +8,17 @@ import { previews, selection, loop, fps } from '../tools/welcome/routes.mjs'
 it('covers every course and light once and ships a matched film and poster', () => {
   const files = (path) => parseIndex(readFileSync(path, 'utf8')).map(({ name }) => name)
   const pack = files('scripts/assets.sha256')
-  const paderborn = files('tools/welcome/paderborn.sha256')
-  expect(paderborn).toHaveLength(9)
+  expect(pack).toContain('paderborn/stadt.bin')
+  expect(pack).toContain('scenes/auftakt.mp4')
+  expect(pack).toContain('scenes/auftakt.webp')
   const ids = Object.keys(circuits).flatMap((route) =>
     ['day', 'sunset', 'dusk'].map((light) => route + '-' + light),
   )
   expect(previews.map((shot) => shot.id).sort()).toEqual(ids.sort())
   for (const { id, route, from, frames, light } of previews) {
-    const set = route === 'haxterberg' ? paderborn : pack
-    expect(set).toContain('scenes/' + id + '.jpg')
-    expect(set).toContain('scenes/' + id + '.mp4')
-    if (set === paderborn) expect(set).toContain('scenes/' + id + '.webp')
+    expect(pack).toContain('scenes/' + id + '.jpg')
+    expect(pack).toContain('scenes/' + id + '.mp4')
+    if (route === 'haxterberg') expect(pack).toContain('scenes/' + id + '.webp')
     expect(from).toBeGreaterThanOrEqual(0)
     expect(from).toBeLessThan(circuits[route].length)
     expect(loop(frames).count / fps).toEqual(light === 'day' ? 15.2 : 13.2)

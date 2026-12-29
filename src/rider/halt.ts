@@ -40,9 +40,8 @@ export const pausedAtRest = (ride: { moving: boolean; speedMps: number }) =>
 const hover = TOUCHDOWN - 0.06
 
 /** How far the hips may leave the saddle at a drink's progress (0 at both ends).
- * The right thigh would rise into the bottle's path, so until the bottle is home
- * the rider stays seated and stands on the toes of the left foot. */
-export const besideBottle = (reach: number) => 1 - ease(reach, 0, 0.16)
+ * Stay seated on tiptoe until the hand clears the knee on its way back to the hood. */
+export const besideBottle = (reach: number) => 1 - ease(reach, 0, 0.1)
 
 /** True once a freewheeling bike is at rest, or about to be within a second or so.
  * Downhill it gains speed instead, however slowly it moves. */
@@ -252,7 +251,7 @@ export function haltStages(grounded: number, free = 1) {
     free,
     perch: ease(g, 0.22, TOUCHDOWN) * (1 - free),
     forward: ease(g, 0.1, 0.72) * free,
-    lower: ease(g, 0.4, 0.92) * free,
+    lower: ease(g, 0.4, 0.86) * free,
     upright: ease(g, 0.12, 0.9) * free,
   }
 }

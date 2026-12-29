@@ -148,7 +148,7 @@ export function encounters(course: Circuit, ground: Ground, models: ReturnType<t
       const start = course.distances[i],
         span = course.distances[i + 1] - start
       const steps = Math.ceil(span / 0.2)
-      line = Array.from({ length: steps + 1 }, (_, j) => course.at(start + (span * j) / steps, 3.8))
+      line = Array.from({ length: steps + 1 }, (_, j) => course.ride(start + (span * j) / steps, 3.8))
       frames.set(i, line)
     }
     return line
@@ -259,7 +259,7 @@ export function lap(course: Circuit, ground: Ground, models: ReturnType<typeof f
     const time = frame / 20,
       s = speed * time
     if (s > course.length + 140) break
-    const p = course.at(s, 3.8)
+    const p = course.ride(s, 3.8)
     for (const a of sample(p.x, p.z, time)) {
       const along = a.station - wrap(s, course.length)
       if (Math.abs(along) < 3) frames.push({ p, a, time })

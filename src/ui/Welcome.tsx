@@ -1,8 +1,9 @@
+import { scenes } from './routeMedia'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import type { Size } from './lanes'
 import { cities, filmAt, outline } from './welcomeFilm'
 
-/** Runs a film only while the page wants it, the tab is visible and motion is allowed. The file isn't
+/** Runs a film only while the page wants it, the window is active and motion is allowed. The file isn't
  * requested before all three hold. If playing fails, the still picture stays until the next change of
  * them tries again. With `fade`, a film that leaves for the route page runs on for so many ms. */
 function useFilm(src: string, wanted: boolean, fade = 0) {
@@ -14,7 +15,7 @@ function useFilm(src: string, wanted: boolean, fade = 0) {
     if (!wanted && !fading) return video.pause()
     const media = matchMedia('(prefers-reduced-motion: reduce)')
     const update = () => {
-      if (media.matches || document.hidden) return video.pause()
+      if (media.matches || document.hidden || !document.hasFocus()) return video.pause()
       if (!wanted) return
       if (!video.hasAttribute('src')) video.src = src
       // Refused, or interrupted by a pause.
@@ -23,6 +24,8 @@ function useFilm(src: string, wanted: boolean, fade = 0) {
     const listening = new AbortController()
     const { signal } = listening
     document.addEventListener('visibilitychange', update, { signal })
+    window.addEventListener('blur', update, { signal })
+    window.addEventListener('focus', update, { signal })
     media.addEventListener('change', update, { signal })
     update()
     const rest = fading
@@ -75,20 +78,31 @@ type FilmProps = {
   missing: () => void
 }
 export function WelcomeFilm({ playing, fade, tell, missing }: FilmProps) {
+  // A native video poster has no load/error event. Keep the route underneath
+  // visible until either the separate image or the film has a real frame.
   return (
-    <video
-      ref={useFilm('/scenes/auftakt.mp4', playing, fade ? 900 : 0)}
-      className="welcome-film"
-      poster="/scenes/auftakt.webp"
-      muted
-      loop
-      playsInline
-      disablePictureInPicture
-      aria-hidden="true"
-      tabIndex={-1}
-      onError={missing}
-      onTimeUpdate={(e) => tell(e.currentTarget.currentTime)}
-    />
+    <div className="welcome-media" aria-hidden="true">
+      {scenes.introPoster && (
+        <img
+          className="welcome-poster"
+          alt=""
+          src={scenes.introPoster}
+          onLoad={(e) => e.currentTarget.setAttribute('data-ready', '')}
+        />
+      )}
+      <video
+        ref={useFilm('/scenes/auftakt.mp4', playing, fade ? 900 : 0)}
+        className="welcome-film"
+        muted
+        loop
+        playsInline
+        disablePictureInPicture
+        tabIndex={-1}
+        onPlaying={(e) => e.currentTarget.setAttribute('data-ready', '')}
+        onError={missing}
+        onTimeUpdate={(e) => tell(e.currentTarget.currentTime)}
+      />
+    </div>
   )
 }
 

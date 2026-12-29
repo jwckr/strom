@@ -134,6 +134,22 @@ describe('one explicit click per interval of trainer control', () => {
     expect(drive.targetChange).toBeUndefined()
   })
 
+  it('shows a trainer-initiated return before the first request settles', async () => {
+    const { drive, radio, engage, options, open } = stand()
+    await drive.inspect()
+    engage()
+    expect(drive.starting).toBe(true)
+    Object.assign(radio, { activationW: 275 })
+    options().onActivationReturn?.()
+    expect(drive.enabled).toBe(false)
+    expect(drive.releasing).toBe(true)
+    expect(drive.uncertainW).toBe(275)
+    open.reject(new PowerControlError('overridden', { handback: 'not-held', uncertainW: 275 }))
+    await settle()
+    expect(drive.releasing).toBe(false)
+    expect(drive.uncertainW).toBe(275)
+  })
+
   it('aborts while waiting for permission and will not arm after pause, recovery, reconnect or another ride', async () => {
     const { drive, open, session, options, activate, engage, radio } = stand()
     await drive.inspect()

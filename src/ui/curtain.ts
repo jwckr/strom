@@ -1,39 +1,10 @@
-import { routePicture } from './routeMedia'
+import { postcard } from './postcard'
 import type { RouteId } from '../world/course'
 import type { Profile } from '../training/profile'
 import { curtainRest, ease, lean, mix, partly, reached, startLanes, stillMotion, track } from './lanes'
 import type { Drawn, LanePainter, Size } from './lanes'
+import { scenes, stills } from './routeMedia'
 
-type Still = { file: string; x: number; y: number; zoom: number }
-const still = (file: string, x: number, y: number, zoom: number): Still => ({ file, x, y, zoom })
-/** Rendered views from the asset package. x and y are the rider's place in the picture. */
-const stills: Record<RouteId, Record<Profile['light'], Still>> = {
-  city: {
-    day: still('burg-tag', 0.537, 0.72, 1.2),
-    sunset: still('burg-abend', 0.479, 0.72, 1.2),
-    dusk: still('spurt', 0.48, 0.57, 1.12),
-  },
-  long: {
-    day: still('kaiserswerth', 0.4, 0.5, 1.15),
-    sunset: still('ilverich', 0.46, 0.54, 1.25),
-    dusk: still('uerdingen-nacht', 0.52, 0.57, 1.7),
-  },
-  north: {
-    day: still('hafen', 0.537, 0.68, 1.2),
-    sunset: still('heuss', 0.53, 0.555, 1.8),
-    dusk: still('ausklang', 0.62, 0.5, 1.1),
-  },
-  haxterberg: {
-    day: still('haxterberg-day', 0.707, 0.493, 1.075),
-    sunset: still('haxterberg-sunset', 0.707, 0.493, 1.075),
-    dusk: still('haxterberg-dusk', 0.707, 0.493, 1.075),
-  },
-  havel: {
-    day: still('grunewaldturm', 0.52, 0.7, 1.2),
-    sunset: still('steinlanke', 0.537, 0.555, 1.6),
-    dusk: still('heerstrasse', 0.495, 0.72, 1.25),
-  },
-}
 export const routeOrder: readonly RouteId[] = ['city', 'long', 'north', 'havel', 'haxterberg']
 export const neighbour = (id: RouteId, by: 1 | -1) =>
   routeOrder[(routeOrder.indexOf(id) + by + routeOrder.length) % routeOrder.length]
@@ -44,12 +15,13 @@ type Swipe = {
   f: number
   run?: { from: number; to: 0 | 1; since: number; ms: number }
 }
+const filmFrame = { x: 0.707, y: 0.493, zoom: 1.075 }
 type Scene = {
   box: HTMLElement
   image: HTMLImageElement
   take: HTMLElement
   shade: HTMLElement
-  still: Still
+  photo?: typeof filmFrame
   requested?: string
 }
 const opening = 1150
@@ -91,16 +63,11 @@ export class Curtain {
     for (const id of routeOrder) {
       const box = stage.querySelector<HTMLElement>(`[data-route="${id}"]`)!
       const image = box.querySelector('img')!
-      image.onload = () => {
-        box.classList.add('pictured')
-        this.place()
-      }
       this.scenes.set(id, {
         box,
         image,
         take: box.querySelector<HTMLElement>('.take')!,
         shade: box.querySelector('i')!,
-        still: stills[id][light],
       })
     }
     lanes.live = (now) => this.frame(now)
@@ -113,15 +80,36 @@ export class Curtain {
     if (this.swipe?.dir === 1) wanted.add(neighbour(this.swipe.to, 1))
     for (const [id, scene] of this.scenes) {
       if (!wanted.has(id)) continue
-      const src = routePicture(id + '-' + this.light + '.jpg')
+      const cover = scenes.cover(id, this.light)
+      const photo = scenes.photo(id, this.light)
+      const original = stills[id][this.light]
+      const src = cover ?? photo ?? postcard(id, this.light)
       if (scene.requested === src) continue
       scene.requested = src
-      scene.still = still(src, 0.707, 0.493, 1.075)
+      const light = this.light
+      // Keep the previous crop until the replacement picture has actually loaded.
+      scene.image.onload = () => {
+        const loaded = scene.image.getAttribute('src')
+        if (loaded !== cover) {
+          scene.photo = loaded === photo ? original : filmFrame
+          scene.box.dataset.photo = ''
+        } else if (scene.photo) {
+          scene.photo = undefined
+          delete scene.box.dataset.photo
+          put(scene.image, 'width', '')
+          put(scene.image, 'height', '')
+          put(scene.image, 'transform', '')
+        }
+        scene.box.classList.add('pictured')
+        this.place()
+      }
       scene.image.onerror = () => {
+        if (cover && photo && scene.image.getAttribute('src') === cover) {
+          scene.image.src = photo
+          return
+        }
         scene.image.onerror = null
-        const original = stills[id][this.light]
-        scene.still = original
-        scene.image.src = routePicture(original.file + '.webp')
+        scene.image.src = postcard(id, light)
       }
       scene.image.src = src
     }
@@ -277,8 +265,10 @@ export class Curtain {
     const follower = swipe && swipe.dir > 0 ? neighbour(swipe.to, 1) : undefined
     const entry = Math.min(1, Math.max(0, (now - this.entered) / opening))
     const rest = mix(out, curtainRest(size), ease(entry))
+    // The welcome page has no neighbouring route to cover the right edge.
+    const right = this.peeking && !narrow ? Math.min(width, rest + 15 * u) : width
     for (const [id, scene] of this.scenes) {
-      const { box, take, shade, still } = scene
+      const { box, take, shade } = scene
       let edge = off,
         t = 1,
         layer = 0,
@@ -298,34 +288,53 @@ export class Curtain {
         edge = rest
       } else shown = false
       const fromRight = swipe?.to === id && swipe.dir < 0
-      const tall = height * still.zoom
-      const ride = still.file.startsWith('/')
-      const w = Math.max((tall * 16) / 9, width * (ride ? 1.035 : 1.06)),
-        h = (w * 9) / 16
-      // The rear wheel meets the upper lane. Leave room for the curve at the right edge.
-      const offset = ride && !narrow ? track(size).top + 2 * u - 0.733 * h : height * 0.57 - still.y * h
-      const y = Math.max(height - h, Math.min(0, offset))
-      const settled = narrow ? width / 2 : width - (ride ? 685 : 400) * u
-      const right = ride && !narrow ? width - 135 * u : width
-      const full = Math.max(right - w, Math.min(0, settled - still.x * w))
-      const x =
-        t === 1 || fromRight
-          ? full
-          : Math.min(
-              mix(width - 60 * u - (ride ? 0.43 : still.x) * w, full, ease(t * 1.25)),
-              edge - half,
-            )
+      const film = crop(size, edge, t, fromRight, right)
+      // The JPEG shares the film frame for the whole swipe. Only an older
+      // photograph or a local illustration needs its own crop inside it.
+      if (scene.photo) {
+        const photo = crop(size, edge, t, fromRight, right, scene.photo)
+        put(scene.image, 'width', photo.w + 'px')
+        put(scene.image, 'height', photo.h + 'px')
+        put(scene.image, 'transform', `translate3d(${photo.x - film.x}px,${photo.y - film.y}px,0)`)
+      }
       if (box.dataset.shown !== String(shown)) box.dataset.shown = String(shown)
       put(box, 'zIndex', String(layer))
       put(box, 'transform', `translate3d(${edge}px,0,0) skewX(-14.574deg)`)
       put(shade, 'opacity', String(fromRight ? 0 : mix(0.34, 0, ease(t * 1.6))))
-      put(take, 'width', w + 'px')
-      put(take, 'height', h + 'px')
-      put(take, 'transform', `translate3d(${x - edge}px,${y}px,0)`)
+      put(take, 'width', film.w + 'px')
+      put(take, 'height', film.h + 'px')
+      put(take, 'transform', `translate3d(${film.x - edge}px,${film.y}px,0)`)
     }
   }
   dispose() {
     this.lanes.live = null
     for (const { image } of this.scenes.values()) image.onload = image.onerror = null
   }
+}
+
+function crop(
+  size: Size,
+  edge: number,
+  t: number,
+  fromRight: boolean,
+  right: number,
+  photo?: typeof filmFrame,
+) {
+  const { width, height, u, narrow } = size
+  const focus = photo ?? filmFrame
+  const w = Math.max((height * focus.zoom * 16) / 9, width * (photo ? 1.06 : 1.035))
+  const h = (w * 9) / 16
+  // The rear wheel meets the upper lane. Leave room for the curve at the right edge.
+  const offset = !photo && !narrow ? track(size).top + 2 * u - 0.733 * h : height * 0.57 - focus.y * h
+  const y = Math.max(height - h, Math.min(0, offset))
+  const settled = narrow ? width / 2 : width - (photo ? 400 : 685) * u
+  const full = Math.max((photo ? width : right) - w, Math.min(0, settled - focus.x * w))
+  const x =
+    t === 1 || fromRight
+      ? full
+      : Math.min(
+          mix(width - 60 * u - (photo?.x ?? 0.43) * w, full, ease(t * 1.25)),
+          edge - (height * lean) / 2,
+        )
+  return { x, y, w, h }
 }

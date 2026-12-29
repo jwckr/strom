@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { bays, outlet } from '../../golzheim/profile'
 import { underpasses } from '../../havel-course'
 import { loadField } from '../../terrain/field'
 import { north, rhine } from '../../terrain/grid'
@@ -8,7 +9,9 @@ import { scatter, strips, stride } from '../../verge/meadow'
 import { clearance, forest } from '../../waldgrund/clearance'
 import * as undergrowth from '../../waldgrund/scatter'
 import { circuits, type Circuit } from '../course'
+import { placement, plate } from '../finishLine/placement'
 import { terrain } from '../finishLine/terrain.fixture'
+import { trafficSpace } from '../finishLine/traffic.fixture'
 import { carriageway } from '../finishLine/profile'
 import { havelSites } from '../havelSites'
 import { offset, wrap, type Section, type XYZ } from '../path'
@@ -60,6 +63,7 @@ async function site(course: Circuit) {
   )
   const ground = await terrain(course, 'DGM1')
   const n = course.points.length
+  const bikes = trafficSpace(course)
   const first = starts(course)
   const edges = buckets<number>(8)
   const frames = course.points.map((p, i) => {
@@ -221,6 +225,9 @@ async function site(course: Circuit) {
       const lateral = (centre.z - p.z) * dx - (centre.x - p.x) * dz
       const road = carriageway(course, course.distances[i] + along)
       if (lateral > road.left - 0.8 - spare && lateral < road.right + 0.8 + spare) return no('road')
+      const clearance = body.reach + spare
+      for (const { left, right } of bikes[i])
+        if (lateral > left - clearance && lateral < right + clearance) return no('bike')
     }
     for (const p of paths.at(centre.x, centre.z))
       if (Math.hypot(p.x - centre.x, p.z - centre.z) < body.reach + 0.55 + spare) return no('people')
@@ -306,7 +313,7 @@ async function site(course: Circuit) {
     return true
   }
   const single = (s: number, right: number, spare = 0) => free(s, right, spare, true)
-  return { free, single, reasons }
+  return { free, single, reasons, ground }
 }
 
 /** The front row is never further away, and the group needs no deeper space. */
@@ -374,6 +381,20 @@ function pick(course: Circuit, side: Side, free: (s: number, right: number, spar
   let text = '',
     empty = 0
   for (let s = 0; s < course.length; s++) {
+    // In Golzheim only look beside the two ends of the curving walk.
+    // Use half-open metre intervals like the zone tables. Keep the whole wall clear.
+    if (course.id === 'city') {
+      const first = course.length - bays[0].from
+      const last = course.length - bays[bays.length - 1].to
+      if (
+        s < Math.floor(first - outlet) ||
+        s >= Math.floor(last + outlet) ||
+        (s >= first && s <= last)
+      ) {
+        empty++
+        continue
+      }
+    }
     // At Schmetterlingsplatz the lawn behind the pavement is just within the 8 m survey.
     const edge = course.id === 'havel' && side > 0 && course.length - s < 45 ? 7.2 : deepest
     const rows = Math.round(10 * (edge - nearest)) + 1
@@ -408,13 +429,23 @@ describe.each(Object.values(circuits))('$title', (course) => {
     'keeps every zone in surveyed free space',
     { timeout: 900_000 },
     async () => {
-      const { free, single: spot, reasons } = await site(course)
+      const { free, single: spot, reasons, ground } = await site(course)
       // Strips of an older course would stay behind.
       if (only) expect(track(course)).toBe(tracks[course.id])
       if (write && !only)
         found[course.id] = { left: plan(course, -1, free), right: plan(course, 1, free) }
       if (write && loose.includes(course.id))
         single[course.id] = { left: pick(course, -1, spot), right: pick(course, 1, spot) }
+      if (write && course.id === 'city') {
+        // Leave the sightline to the rear face open too. Stay outside the
+        // pole and its plate even when the flag is level with the spectator.
+        const right = pick(course, 1, (s, r, spare) => {
+          if (!spot(s, r, spare)) return false
+          const mast = placement(course, s, ground).masts.find((m) => m.side === 1)
+          return !mast || r > mast.pole + plate.half + body.reach + spare
+        })
+        single.city = { left: '', right }
+      }
       const tables = found[course.id] ?? zones[course.id]
       const blocked: string[] = []
       let covered = 0,
@@ -483,6 +514,7 @@ describe.each(Object.values(circuits))('$title', (course) => {
 if (write)
   afterAll(() => {
     const block = (id: string, sides: Record<string, string>, text: (list: string) => string) => {
+      if (!sides.left) return `  ${id}: { left: '', right: '${sides.right}' },\n`
       return `  ${id}: {\n    left:\n${text(sides.left)}    right:\n${text(sides.right)}  },\n`
     }
     const rows = Object.entries({ ...zones, ...found }).map(([id, sides]) =>

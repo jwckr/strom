@@ -130,7 +130,8 @@ function surface(course: Circuit, terrain: Terrain, fallback: boolean, scan: Sca
     }
   } else {
     expect(terrain.root.name, 'Terrain loader silently fell back').toContain('DGM1')
-    const strip = terrainStrip(course, terrain.ground)
+    // Built walks above the terrain are swept as parts of their own stage.
+    const strip = terrainStrip(course, terrain.relief ?? terrain.ground)
     try {
       scan(strip, { terrain: true })
     } finally {
@@ -183,6 +184,7 @@ function structures(course: Circuit, all: Stage[], scan: Scan) {
       case 'Marina Düsseldorf':
       case 'Hafenmund':
       case 'Handelshafen':
+      case 'Rheinpark Golzheim · Ufermauer':
         // The offline variant was verified empty in check().
         if (root.children.length) scan(root)
         break
@@ -267,7 +269,8 @@ async function check(course: Circuit, fallback: boolean) {
       byName('Tonhallenufer · Ehrenhof')
       byName('Bilker Hafenkran')
       // The procedural terrain has no basin. Leave its pontoons, bridges and stone banks out.
-      const basin = ['Marina Düsseldorf', 'Handelshafen', 'Hafenmund']
+      // Its bank has no step either, so the flood wall in Golzheim stays away.
+      const basin = ['Marina Düsseldorf', 'Handelshafen', 'Hafenmund', 'Rheinpark Golzheim · Ufermauer']
       for (const name of basin) {
         if (fallback) {
           const stage = all.find((s) => s.root.name === name)
@@ -402,6 +405,9 @@ async function checkHavel(fallback: boolean) {
 
 async function checkPaderborn(fallback: boolean) {
   const course = circuits.haxterberg
+  const packed = !fallback && existsSync(join(assets, 'paderborn/stadt.bin'))
+  if (!fallback && process.env.STROM_ASSETS)
+    expect(packed, 'Missing paderborn/stadt.bin in ' + assets).toBe(true)
   headless(course, fallback)
   const hedges = vi.spyOn(groves, 'renderTrees')
   const all = await paderborn(course, new T.LoadingManager(), async () => {})
@@ -421,8 +427,6 @@ async function checkPaderborn(fallback: boolean) {
     const parking = stage('Paderborn · Parkende Autos') as ReturnType<typeof createParking>
     parking.showAll()
     const city = stage('Paderborn · Altstadt, Hamborn, Borchen und Wewer')
-    // Without the package the first run checks the same simple houses as the second.
-    const packed = !fallback && existsSync(join(assets, 'paderborn/stadt.bin'))
     expect(city.root.children.some((mesh) => mesh.name === 'Paderborn 0')).toBe(packed)
     console.info('Paderborn buildings:', packed ? 'LoD2 package' : 'fallback')
     for (const stage of all) {

@@ -492,3 +492,23 @@
     display: none;
   }
 }
+
+/* The stripe moves outwards on hover. Leave the first arrow its full hit area. */
+@media (min-width: 680px) and (min-height: 541px) {
+  .route-page:not(.live, .planning) .route-go .lane-button {
+    margin-right: calc(46 * var(--u) + 18px);
+  }
+  .route-page:not(.live)[data-narrow] .route-list {
+    top: calc(170 * var(--u) + 16px);
+    bottom: 56%;
+  }
+}
+
+/* The stripes slide 9px on hover. Keep their original hit area under the
+   pointer throughout that movement, without widening the coloured bands. */
+.route-page:not(.live) .route-go .lane-button::after {
+  box-sizing: content-box;
+  margin-left: -9px;
+  border-left: 9px solid transparent;
+  background-clip: padding-box;
+}

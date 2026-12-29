@@ -31,6 +31,9 @@ const sites: Site[] = [
   { name: 'Tonhalle', x: 177.5, z: -237.3, build: tonhalle, ranges: [160, 420, 1620] },
 ]
 
+/** Metres between two updates. Farther means a cut, not a ride. */
+const CUT_M = 20
+
 export const locations = sites.map(({ name, x, y = 6, z }) => ({ name, x, y, z }))
 
 export function createLandmarks() {
@@ -59,6 +62,9 @@ export function createLandmarks() {
     reflectionLights.set([.63,.32,.115],6*k+3)
   }
   let reflectedAt = -1
+  let reflectedLevel = 0
+  let reflectionRevision = 0
+  let lastX = NaN, lastZ = NaN
 
   const landmarks = sites.map(site => {
     const main = new Masonry()
@@ -90,12 +96,19 @@ export function createLandmarks() {
       mesh.geometry.setDrawRange(0, counts[level])
     }
     clock.update(timeSeconds)
-    if (dusk.value && reflectedAt !== Math.floor(timeSeconds)) {
+    // The first view and every cut show the finished light, without a fade.
+    const shine = clock.fade(!(Math.hypot(x - lastX, z - lastZ) < CUT_M))
+    lastX = x
+    lastZ = z
+    if (dusk.value && (reflectedAt !== Math.floor(timeSeconds) || reflectedLevel !== shine)) {
+      if (reflectedLevel !== shine) reflectionRevision++
       reflectedAt = Math.floor(timeSeconds)
+      reflectedLevel = shine
+      const gain = .29 * shine
       for (let i=0; i<bulbs.color.count; i++) {
-        reflectionLights[6*i+3] = .29*bulbs.color.getX(i)
-        reflectionLights[6*i+4] = .29*bulbs.color.getY(i)
-        reflectionLights[6*i+5] = .29*bulbs.color.getZ(i)
+        reflectionLights[6*i+3] = gain*bulbs.color.getX(i)
+        reflectionLights[6*i+4] = gain*bulbs.color.getY(i)
+        reflectionLights[6*i+5] = gain*bulbs.color.getZ(i)
       }
     }
   }
@@ -117,8 +130,13 @@ export function createLandmarks() {
   }
 
   update(0, 0, 0)
+  lastX = NaN
   function setDusk(enabled: boolean) {
     dusk.value = enabled
+    clock.setDusk(enabled)
   }
-  return { root, update, setDusk, reflectionLights, dispose }
+  return {
+    root, update, setDusk, reflectionLights, dispose,
+    get reflectionRevision() { return reflectionRevision },
+  }
 }

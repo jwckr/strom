@@ -59,6 +59,8 @@ a:focus-visible,.go:focus-visible{outline:3px solid #fff;outline-offset:5px}
 /* Strecken */
 .lanes{display:block;width:100%;height:auto;margin-block:-1px}
 .routes{display:grid;gap:4px}
+.source-loop{max-width:76ch;margin-block:clamp(28px,4vw,56px);color:var(--soft)}
+.source-loop a{color:var(--lime);text-underline-offset:.2em}
 .route{position:relative;display:grid;align-items:end;min-height:clamp(340px,44vw,620px);overflow:hidden;padding-block:34px}
 .route video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .route::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0b100fee,#0b100f33 58%,#0b100f00)}
@@ -128,10 +130,11 @@ footer p{max-width:60em}footer p+p{margin-top:12px}
 
 <section id="strecken">
   <div class="intro pad">
-    <h2>[[Two cities, four loops||Zwei Städte, vier Runden]]</h2>
+    <h2>[[Four loops in the Mac download||Vier Runden im Mac-Download]]</h2>
     <p>[[The routes follow real paths. Roads, elevation and buildings come from open map and survey data, rebuilt for the game.||Die Strecken folgen echten Wegen. Straßen, Höhen und Gebäude stammen aus offenen Karten- und Vermessungsdaten und sind für das Spiel nachgebaut.]]</p>
   </div>
   <div class="routes"><!--RUNDEN--></div>
+  <p class="source-loop pad">[[Building from source? Ride a fifth loop in Paderborn.||Im Quellcode gibt es eine fünfte Runde in Paderborn.]] <a href="{{github}}#build-it-yourself">Haxterberg und Almetal</a> · {{haxterberg}} km</p>
 </section>
 
 <svg class="lanes" viewBox="0 0 1440 240" fill="none" aria-hidden="true">
@@ -166,7 +169,7 @@ footer p{max-width:60em}footer p+p{margin-top:12px}
     <div>
       <h2>[[Strom for your Mac||Strom für deinen Mac]]</h2>
       <p style="margin-top:18px">[[You need a Mac with Apple silicon, macOS 13 or later and Google Chrome. To train, add a Bluetooth trainer (FTMS). To look around, the demo ride is enough.||Mac mit Apple-Chip ab macOS 13 und Google Chrome. Für ein Training brauchst du eine Rolle mit Bluetooth (FTMS). Zum Ausprobieren reicht die Probefahrt.]]</p>
-      <a class="go" id="download" href="{{ziel}}">[[Download Strom 0.1||Strom 0.1 laden]]</a>
+      <a class="go" id="download" href="{{ziel}}">[[Download Strom {{version}}||Strom {{version}} laden]]</a>
       <p style="margin-top:20px;font-size:15px">[[Strom is open source. The code and a guide to building it yourself are on <a href="{{github}}">GitHub</a>.||Strom ist Open Source. Den Code und eine Anleitung zum Selberbauen findest du auf <a href="{{github}}">GitHub</a>.]]</p>
     </div>
     <ol>

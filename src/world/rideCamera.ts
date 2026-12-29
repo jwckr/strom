@@ -47,31 +47,42 @@ export function rideCamera(
   const wide = view === 'wide',
     side = view === 'side',
     pov = view === 'cockpit'
-  // Swing along an arc so the rider keeps the same apparent size.
   const room = side ? leftClearance(course, s) : 0
-  const retreat = side && !reduced ? (room - 0.55) * passage : 0
-  const over = side ? -room + retreat : wide ? -0.4 : pov ? 0 : -0.58
-  const d = pov
-    ? -0.28
-    : wide
-      ? 7.4
-      : side
-        ? retreat
-          ? Math.sqrt(3.85 ** 2 + room ** 2 - over ** 2)
-          : 3.85
-        : 5.24
+  const over = side ? -room : wide ? -0.4 : pov ? 0 : -0.58
+  const d = pov ? -0.28 : wide ? 7.4 : side ? 3.85 : 5.24
   const height = pov ? 1.57 : wide ? 3.36 : side ? 1.38 : 1.88
   const ahead = pov ? 15 : side ? 0.6 : wide ? 4.8 : 3.35
   const aimHeight = pov ? 1.08 : side ? 1.04 : wide ? 1.42 : 1.33
   const fov = pov ? 65 : side ? 45 : wide ? 57 : 49.5
 
+  if (side && !reduced && passage) {
+    // Swing along an arc so the rider keeps the same apparent size.
+    const left = room - (room - 0.55) * passage
+    const radius2 = d * d + room * room
+    const back = Math.sqrt(radius2 - left * left)
+    // Rotate the look-ahead by the same angle in the road's local frame.
+    // A fixed target makes even a stationary bike slide across the screen.
+    const cos = (d * back + room * left) / radius2
+    const sin = (room * back - d * left) / radius2
+    return {
+      eye: offset(course.ride(s - back, 5), -left, height),
+      target: offset(
+        course.ride(s + ahead, 5),
+        0.45 * cos - ahead * sin,
+        aimHeight,
+        0.45 * sin + ahead * (cos - 1),
+      ),
+      fov,
+    }
+  }
+
   if (course.id === 'haxterberg' && !reduced && !pov && !side) {
     const look = squeeze(wrap(s, course.length), 4844, 4884, 69)
     if (look) {
       return {
-        eye: offset(course.at(s - d, 5), over + 2.4 * look, height + 0.6 * look),
+        eye: offset(course.ride(s - d, 5), over + 2.4 * look, height + 0.6 * look),
         target: offset(
-          course.at(s + ahead, 5),
+          course.ride(s + ahead, 5),
           0.45 - (wide ? 3.3 : 2.4) * look,
           aimHeight + 0.12 * look,
         ),
@@ -95,9 +106,9 @@ export function rideCamera(
     if (glance) {
       const shift = ferry * 2.19 + sail * 1.77 + radio * 1.95 + portal * 2.58 - stop * 1.74
       return {
-        eye: offset(course.at(s - d, 5), over + shift, height + 0.21 * lake + 0.06 * glance),
+        eye: offset(course.ride(s - d, 5), over + shift, height + 0.21 * lake + 0.06 * glance),
         target: offset(
-          course.at(s + ahead, 5),
+          course.ride(s + ahead, 5),
           0.45 - shift * (wide ? 1.45 : 1.03),
           aimHeight + 0.14 * lake + 0.28 * skyline,
         ),
@@ -111,9 +122,9 @@ export function rideCamera(
     const blend = hill + truss
     if (blend) {
       return {
-        eye: offset(course.at(s - d, 5), over + 1.54 * hill + 0.38 * truss, height - 0.12 * blend),
+        eye: offset(course.ride(s - d, 5), over + 1.54 * hill + 0.38 * truss, height - 0.12 * blend),
         target: offset(
-          course.at(s + ahead, 5),
+          course.ride(s + ahead, 5),
           0.45 - 2.27 * hill - 1.11 * truss,
           aimHeight + 0.56 * hill + 0.91 * truss,
         ),
@@ -132,8 +143,8 @@ export function rideCamera(
     if (blend) {
       const shift = entry * 1.32 - basin * 2.46
       return {
-        eye: offset(course.at(s - d, 5), over - shift, height + blend * (wide ? 0.56 : 1.23)),
-        target: offset(course.at(s + ahead, 5), 0.45 + shift * 0.6, aimHeight + blend * 0.06),
+        eye: offset(course.ride(s - d, 5), over - shift, height + blend * (wide ? 0.56 : 1.23)),
+        target: offset(course.ride(s + ahead, 5), 0.45 + shift * 0.6, aimHeight + blend * 0.06),
         fov: fov + blend * (wide ? 1 : 3.2),
       }
     }
@@ -142,8 +153,8 @@ export function rideCamera(
     const kiosk = squeeze(course.length - rel, 685, 704, 46)
     if (kiosk) {
       return {
-        eye: offset(course.at(s - d, 5), over + 1.98 * kiosk, height + 0.14 * kiosk),
-        target: offset(course.at(s + ahead, 5), 0.45 - 2.03 * kiosk, aimHeight + 0.025 * kiosk),
+        eye: offset(course.ride(s - d, 5), over + 1.98 * kiosk, height + 0.14 * kiosk),
+        target: offset(course.ride(s + ahead, 5), 0.45 - 2.03 * kiosk, aimHeight + 0.025 * kiosk),
         fov: fov + 1.2 * kiosk,
       }
     }
@@ -156,12 +167,12 @@ export function rideCamera(
     const centre = sign ? wittlaer759 - 0.8 : outward ? 1885 : 33410
     const blend = squeeze(rel, centre, centre, sign ? 34 : outward ? 217 : 280)
     if (blend > 0) {
-      const p = at ?? course.at(s, 3.8)
+      const p = at ?? course.ride(s, 3.8)
       const angle = (sign ? -0.38 : outward ? 0.96 : -0.42) * blend
       const reach = d - blend * 1.35
       const distance = ahead * (1 - blend) + 0.62 * blend
-      const normalEye = offset(course.at(s - d, 5), over, height)
-      const normalTarget = offset(course.at(s + ahead, 5), 0.45, aimHeight)
+      const normalEye = offset(course.ride(s - d, 5), over, height)
+      const normalTarget = offset(course.ride(s + ahead, 5), 0.45, aimHeight)
       // Preserve curvature through both ends of the stadium pan.
       const draped = offset(p, over, height, -d)
       const onAxis = offset(p, 0.45, aimHeight, ahead)
@@ -185,8 +196,8 @@ export function rideCamera(
     }
   }
   return {
-    eye: offset(course.at(s - d, 5), over, height),
-    target: offset(course.at(s + ahead, 5), pov ? 0 : 0.45, aimHeight),
+    eye: offset(course.ride(s - d, 5), over, height),
+    target: offset(course.ride(s + ahead, 5), pov ? 0 : 0.45, aimHeight),
     fov,
   }
 }

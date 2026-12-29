@@ -3,7 +3,7 @@ import { macScan, offersMacScan, type ScanState } from '../sensors/mac'
 import { useEffect, useLayoutEffect, useMemo, useState, useRef, type CSSProperties } from 'react'
 import type { Device, Workout } from '../training/session'
 import { SpinnerGap, WarningCircle } from './icons'
-import { SignalCheck } from './SignalCheck'
+import { ControlLog, SignalCheck } from './SignalCheck'
 import { PulseCheck, WhoopSetup } from './PulseSetup'
 import { num, fixed } from './format'
 import { development } from '../training/cadence'
@@ -221,6 +221,7 @@ function Peripheral({ ride, kind, mac, lane }: PeripheralProps) {
           {kind === 'heart' && <WhoopSetup ride={ride} mac={mac} />}
         </div>
       )}
+      {trainer && !d && <ControlLog />}
       {results && !d && (
         <div className="scan-result">
           <p role="status">

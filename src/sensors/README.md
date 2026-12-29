@@ -27,6 +27,24 @@ Nach dem Koppeln zeigt **Sensoren → Smarttrainer → Signal prüfen** die letz
 
 Bei Web Bluetooth mit FTMS fragt Strom erst beim Aufklappen einmal je Verbindung die deklarierte Geräteausstattung ab. Die Option liest [Fitness Machine Feature, §4.3](https://www.bluetooth.com/specifications/specs/fitness-machine-service-1-0-1/) (`1826 / 2ACC`), zwei Little-Endian-Felder zu je 32 Bit. Messfunktionen sind unter anderem Kadenz und Leistung, die separat gemeldeten Zielfunktionen umfassen Zielleistung und Fahrradsimulation. Die Geräteangabe allein belegt weder einen aktuell gelieferten Messwert noch das erfolgreiche Einstellen des Widerstands. Ein fehlender Lesezugriff lässt die Anzeige der Messwerte bestehen. Hängt die ergänzende CPS-Suche, wartet die Abfrage höchstens fünf Sekunden auf sie. Bei CPS oder Mac-Suche entfällt die Abfrage. Die Abfrage greift nicht auf den Control Point zu.
 
+### Rollenprotokoll
+
+Hält eine Rolle nach „Regelung aus“ noch Last, zeigt **Signal prüfen → Protokoll starten** den Ablauf der Steuerung. Vor dem Losfahren starten und nach der Fahrt **Protokoll speichern** wählen. Nach einem Verbindungsabbruch steht der Download direkt unter **Smarttrainer** bereit. Es entsteht eine lokale Textdatei:
+
+```
+000:00.001  R1 V1  Strom    Zielleistung 0 W (0x05)
+000:00.026  R1 V1  Antwort  Zielleistung (0x05): OK
+000:00.051  R1 V1  Strom    Reset (0x01)
+000:00.076  R1 V1  Antwort  Reset (0x01): OK
+000:01.501  R1 V1  Status   Zielleistung 150 W (0x08)
+```
+
+- **Inhalt.** Jeder an den Browser übergebene Steuerbefehl, jede Antwort oder Ablehnung, fehlende Antworten, Statusmeldungen der Rolle und das Verbindungsende. Die Zeit zählt ab dem Start des Protokolls. `R` und `V` nummerieren Rolle und Verbindung. „Strom trennt“ steht nur da, wenn die App die Verbindung beendet.
+- **Nicht enthalten.** Gerätenamen, Messwerte, Puls, Standort, Uhrzeit, Rohdaten und Fehlertexte des Browsers.
+- **Nur Beobachtung.** [controlLog.ts](./controlLog.ts) hört an den vorhandenen Stellen mit und löst keinen Funkzugriff aus. Scheitert ein Eintrag, läuft die Steuerung unverändert weiter und die Datei nennt die Lücke.
+- **Speicher.** Das Protokoll liegt nur im Speicher der Seite und ist nach dem Neuladen weg. Es behält die letzten 8.192 Einträge und nennt die Zahl der verworfenen. „Protokoll beenden“ stoppt die Aufzeichnung. „Protokoll verwerfen“ entfernt die Einträge aus dem Speicher der Seite.
+- **Grenzen.** Eine Aufzeichnung lässt sich nur an einer verbundenen Rolle mit Steuerung starten. Statusmeldungen kommen erst an, nachdem die Zielwatt-Steuerung sie auf dieser Verbindung einmal abonniert hat. Meldet die Rolle ihr altes Ziel nicht, fehlt es auch hier. Gemeldete Watt sind eine Vorgabe und kein Beleg für den Widerstand am Pedal.
+
 ## Einbindung
 
 - [connectTrainer, connectHeartRate und connectCadence](./index.ts) direkt im jeweiligen Klick-Handler aufrufen. Alle nehmen `onData` und `onDisconnect` entgegen. Der Geräteauswahldialog hat kein Zeitlimit. Für den GATT-Aufbau gelten danach 15 Sekunden. Kommt die Verbindung erst nach Ablauf zustande, wird sie sofort getrennt, sofern kein neuer Versuch dasselbe Gerät verwendet.

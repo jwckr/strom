@@ -17,7 +17,7 @@ export const cities: City[] = [
       shot('city', 9064, 'Altstadt'),
       shot('city', 1574, 'Medienhafen'),
       shot('city', 6146, 'Theodor-Heuss-Brücke'),
-      shot('long', 28116, 'Kaiserswerth'),
+      shot('long', 28128, 'Kaiserswerth'),
     ],
   },
   {

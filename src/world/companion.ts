@@ -9,6 +9,7 @@ import type { Circuit } from './course'
 import type { lamplight } from './lamplight'
 import { partnerLane, partnerLaneReady, partnerView, preparePartnerLane } from './partnerLane'
 import { clamp, offset, type Section, type XYZ } from './path'
+import { dissolve } from './riderView'
 
 const RANGE = { prepare: 200, far: 132, clear: 98, detail: 28 }
 // Follow eases to a stop asymptotically. Below this speed less than 5 mm
@@ -65,29 +66,6 @@ export class CompanionPedals {
     this.cadence += (target - this.cadence) * (1 - Math.exp(-dt * (coast ? 14 : 8)))
     if (!speed || this.cadence < 0.1) this.cadence = 0
     return speed || halt.speedMps
-  }
-}
-
-// One screen-space mask across the entire figure (also in the sun's depth
-// pass). Otherwise the far sleeve and the bike shine through the fading back.
-function dissolve(material: Material, amount: { value: number }) {
-  const key = material.customProgramCacheKey()
-  const previous = material.onBeforeCompile
-  material.customProgramCacheKey = () => key + '-companion'
-  material.onBeforeCompile = function (shader, renderer) {
-    previous.call(this, shader, renderer)
-    shader.uniforms.companionOpacity = amount
-    shader.fragmentShader =
-      'uniform float companionOpacity;\n' +
-      shader.fragmentShader.replace(
-        '#include <alphatest_fragment>',
-        `#include <alphatest_fragment>
-       if (companionOpacity < 1.) {
-         vec2 pixel = floor(gl_FragCoord.xy);
-         float threshold = fract(52.982 * fract(dot(pixel, vec2(.06711056,.00583715))));
-         if (threshold >= companionOpacity) discard;
-       }`,
-      )
   }
 }
 
@@ -195,6 +173,7 @@ function mount(rider: ReturnType<typeof createRider>, lamps: Lamps, contact: Con
         bike.rotation.z,
         halt.grounded,
         halt.metres,
+        false,
       )
       amount.value = opacity
       shadow.material.opacity = contact.material.opacity * opacity
@@ -260,7 +239,7 @@ export function createCompanion(
       return style === next || JSON.stringify(style) === JSON.stringify(next)
     },
     update(now: number, motion: CompanionMotion, own: Section, eye: XYZ, height: number) {
-      const q = course.at(motion.distanceM, 3.8)
+      const q = course.ride(motion.distanceM, 3.8)
       // Use physical proximity so the return leg on the shared dike counts.
       const range = Math.hypot(q.x - eye.x, q.y - eye.y, q.z - eye.z)
       // Track corrections even during assembly, occlusion and re-entry.

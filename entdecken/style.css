@@ -35,7 +35,7 @@ h2,
 p {
   margin: 0;
 }
-main {
+.journey {
   --changes: 3;
   /* Fix the scroll range until resize() has read it. On a shorter screen a
      viewport-relative step would clamp the old position before the event. */
@@ -73,7 +73,7 @@ main {
 .plate {
   overflow: hidden;
 }
-.plate img {
+.plate :is(img, video) {
   position: absolute;
 }
 .cyclist > *,
@@ -97,7 +97,7 @@ main {
   background:
     linear-gradient(90deg, rgba(7, 15, 14, 0.82), rgba(7, 15, 14, 0.57) 29%, transparent 58%),
     linear-gradient(0deg, #0b100f, #070e0d88 15%, transparent 34%),
-    linear-gradient(180deg, #070e0d8c, transparent 22%);
+    linear-gradient(180deg, #070b12cf, #070b1270 14%, transparent 29%);
 }
 .wipe {
   left: auto;
@@ -110,7 +110,7 @@ main {
     calc(2.7 * var(--stripe)) 0 #17857f;
 }
 header,
-footer {
+.stage footer {
   position: absolute;
   left: max(var(--pad), env(safe-area-inset-left));
   right: max(var(--pad), env(safe-area-inset-right));
@@ -234,7 +234,7 @@ button svg,
   width: 1.2em;
   height: 1.2em;
 }
-h2 {
+.caption h2 {
   width: max-content;
   text-transform: uppercase;
   font:
@@ -259,7 +259,7 @@ h2 {
   font-weight: 610;
   color: var(--lime);
 }
-footer {
+.stage footer {
   bottom: max(9.5svh, env(safe-area-inset-bottom));
   font-size: var(--small);
   font-weight: 540;
@@ -355,7 +355,7 @@ nav [aria-current]::before {
     display: grid;
     justify-items: center;
   }
-  h2 {
+  .caption h2 {
     margin-left: 0;
     font-size: calc(10.2 * var(--unit));
   }
@@ -367,7 +367,7 @@ nav [aria-current]::before {
     gap: 0.8em;
     text-shadow: 0 1px 5px #0b100f80;
   }
-  footer {
+  .stage footer {
     bottom: max(8svh, calc(env(safe-area-inset-bottom) + 32px));
   }
   nav {
@@ -398,7 +398,7 @@ nav [aria-current]::before {
   .route {
     font-size: 14px;
   }
-  footer {
+  .stage footer {
     bottom: 8svh;
   }
   .credit {
@@ -460,16 +460,11 @@ nav [aria-current]::before {
   .route {
     font-size: clamp(13px, min(3.6vw, 2.4svh), 18px);
   }
-  footer {
+  .stage footer {
     bottom: 6.25svh;
   }
   .credit {
     font-size: 10px;
-  }
-}
-@media (440px < height <= 680px) and (max-aspect-ratio: 28/25) {
-  nav {
-    bottom: 90%;
   }
 }
 @media (max-height: 540px) and (max-aspect-ratio: 28/25) {
@@ -477,7 +472,7 @@ nav [aria-current]::before {
     top: calc(max(var(--top), env(safe-area-inset-top)) + var(--control) + 10px);
     transform: none;
   }
-  h2 {
+  .caption h2 {
     margin-block: 0.14em 0.08em;
     font-size: 9.5svh;
   }
@@ -486,7 +481,7 @@ nav [aria-current]::before {
   .route {
     display: none;
   }
-  footer {
+  .stage footer {
     bottom: max(24px, env(safe-area-inset-bottom));
   }
 }
@@ -497,12 +492,12 @@ nav [aria-current]::before {
   }
 }
 @media (min-aspect-ratio: 29/10) {
-  .plate img {
+  .plate :is(img, video) {
     mask-image: linear-gradient(to right, transparent, #000 20%, #000 90%, transparent);
   }
 }
 @media (max-aspect-ratio: 41/100) {
-  .plate img {
+  .plate :is(img, video) {
     mask-image: linear-gradient(transparent, #000 18%, #000 88%, transparent);
   }
 }
@@ -534,6 +529,9 @@ nav [aria-current]::before {
   }
   .open span {
     position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
   }

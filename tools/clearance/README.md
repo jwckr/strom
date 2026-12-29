@@ -1,8 +1,34 @@
 # Freie Fahrt
 
-Die große Rheinschleife heißt im Code `long`. `north` ist die Löricker Runde, `city` die Rheinrunde und `havel` die Havelrunde in Berlin. Die Prüfung verwendet die geschlossenen Originalkurse und baut die Szenen mit [country](../../src/world/country.ts), [urban](../../src/world/urban.ts) und [havel](../../src/world/havel.ts) auf. Sie braucht weder einen Browser noch einen Server.
+Die Große Rheinschleife heißt im Code `long`, die Löricker Runde `north`, die Rheinrunde `city`, die Havelrunde `havel` und Haxterberg und Almetal `haxterberg`. Die Prüfung baut die fünf geschlossenen Originalkurse mit [country](../../src/world/country.ts), [urban](../../src/world/urban.ts), [havel](../../src/world/havel.ts) und [paderborn](../../src/world/paderborn.ts) auf. Sie braucht weder einen Browser noch einen Server.
 
 ## Unter macOS und Linux ausführen
+
+Für das vollständige Paket in `public` zuerst die freien Plätze am Ziel vermessen und danach die vorhandenen Tabellen prüfen. Die Vermessungen benutzen den Szenenaufbau von `live.test.ts`, ersetzen dabei aber die Kollisionstests. Deshalb separat ausführen. Ein Offline-Lauf im selben Ausgabeordner würde die Vermessung überschreiben.
+
+```sh
+(
+  set -eu
+  mkdir -p .cache
+  run=$(mktemp -d "$PWD/.cache/fahrt.XXXXXXXX")
+  echo "$run"
+  export TMPDIR="$run" STROM_ASSETS="$PWD/public"
+  unset STROM_FALLBACK STROM_CAMERA_OUT STROM_CROWD_WRITE STROM_FINISH_WRITE
+  export STROM_FINISH_OUT="$run/masten" STROM_CROWD_OUT="$run/publikum"
+  nice -n 18 node scripts/assets.mjs check
+  nice -n 18 node_modules/.bin/vitest run --maxWorkers=1 src/world/finishLine/survey.test.ts src/world/finishCrowd/survey.test.ts
+  for id in city north long havel haxterberg; do
+    test -s "$STROM_FINISH_OUT/$id.solid" && test -s "$STROM_CROWD_OUT/$id.solid" || exit 1
+  done
+  nice -n 18 node_modules/.bin/vitest run --maxWorkers=1 src/world/finishLine/mounts.test.ts src/world/finishCrowd/zones.test.ts
+  unset STROM_FINISH_OUT STROM_CROWD_OUT
+  STROM_CAMERA_OUT="$run/kamera" LAMPEN_ORTE="$run/licht.json" nice -n 18 npm run test:full -- --maxWorkers=1
+)
+```
+
+Der letzte Lauf erzeugt die Kurs- und Wasserdaten aus dem aktuellen Quellstand und prüft beide Geländevarianten. Ohne Ausgabeordner überspringt er die zuvor separat geprüften Zieltabellen. Für die zweite Fassadenvariante zusätzlich `STROM_TWIN_TEST="$PWD/public/twin/ufer.bin" nice -n 18 node_modules/.bin/vitest run --maxWorkers=1 tools/twin/facades.test.ts tools/fensterlicht/dusk.test.ts` ausführen.
+
+Für einzelne Korridorprüfungen genügen diese Aufrufe.
 
 ```sh
 # Tests mit lokalen Cache-Dateien, ohne Kopien oder Symlinks im Repository
@@ -15,13 +41,13 @@ STROM_ASSETS="$HOME/.cache/strom-assets" npx vitest run tools/clearance/live.tes
 STROM_FALLBACK=1 npx vitest run tools/clearance/live.test.ts --maxWorkers=1 --reporter=verbose -t 'offline scene'
 ```
 
-Ohne `STROM_ASSETS` sucht der Test in `public` und überspringt unvollständige Pakete je Kurs. Mit explizitem Verzeichnis sind fehlende Dateien, ein stiller Wechsel zum Ersatzgelände oder ein fehlendes Stadtmodell Fehler. Die Nordprüfung benötigt die vier Streifen, Detailkarte und Horizont in `fernrelief`, dazu `nordstadt/stadt.bin` und `nordgruen/groves.csv`. Die Stadtrunden verwenden `terrain/rhine.bin` bzw. `terrain/north.bin` und `twin/ufer.bin`. Der Kontrolltest beider Unterführungen funktioniert auch ohne Cache.
+Ohne `STROM_ASSETS` sucht der Test in `public` und überspringt unvollständige Pakete in Düsseldorf und Berlin. In Paderborn bleibt dann der Aufbau mit einfachen Häusern möglich. Mit explizitem Verzeichnis sind fehlende Dateien, ein stiller Wechsel zum Ersatzgelände oder ein fehlendes Stadtmodell Fehler. Die Nordprüfung benötigt die vier Streifen, Detailkarte und Horizont in `fernrelief`, dazu `nordstadt/stadt.bin` und `nordgruen/groves.csv`. Die Stadtrunden verwenden `terrain/rhine.bin` bzw. `terrain/north.bin` und `twin/ufer.bin`. Der Kontrolltest beider Unterführungen funktioniert auch ohne Cache.
 
 ## Messung
 
 - [passages](passages.ts) schneidet echte Weltkoordinaten der Dreiecke mit den steigungsabhängigen Prismen aller Streckenabschnitte einschließlich Rundenschluss. Der Fahrerkorridor reicht beidseits 0,85 m und von 0,09 bis 2,20 m über die Fahrlinie. Er enthält Reserve für Rad und Schräglage. Jeder Treffer schlägt fehl. Für Bodenflächen liegt die Obergrenze bei 200 m, damit auch vollständig verschüttete Abschnitte auffallen.
 - Vor dem Schnitt verwirft die Prüfung ganze Instanzen und Gruppen von 32 Dreiecken, deren Hülle sicher keinen Abschnitt erreicht. Alle Korridore teilen sich diese Hüllen, solange Eckpunkte und Index Byte für Byte gleich bleiben. Der [Vergleichstest](passages.compare.test.ts) stellt Treffer, Meter und die Folge der `visit`-Aufrufe einer Referenz ohne Abkürzungen gegenüber.
-- Die Meterangaben nach `@` sind gerundete Anfänge betroffener Segmente, beim Fahrer rund 4 m lang. [profile](profile.ts) misst für das Ersatzgelände zusätzlich den genauen Schnitt auf der Mittellinie. Pro Dreieck schneidet es die drei baryzentrischen Gewichte und die relative Höhe mit jedem betroffenen Segment. Die größte Überdeckung liegt an einem der Intervallenden.
+- Die Meterangaben nach `@` sind gerundete Segmentanfänge. Neben den geraden Abschnitten zwischen den Messpunkten prüft [inspection](inspection.ts) dieselben Volumen entlang der geglätteten Fahrlinie aus `course.ride`. Die Stützpunkte liegen höchstens 50 cm in Fahrtrichtung auseinander und behalten die ursprünglichen Streckenmeter. Ihre Treffer tragen den Zusatz `ride`. [profile](profile.ts) misst für das Ersatzgelände zusätzlich den genauen Schnitt auf der geraden Mittellinie.
 - Statische Modelle gehen mit allen Indexbereichen ein, auch wenn sie am Start ausgeblendet sind. Das umfasst unter anderem die Nordstadt, historischen Ortskerne, Hafen, Messe und Arena, Brückenteile, Geländerstäbe, Fährzufahrten, Böschungen und Straßenmöbel. Die Prüfung sammelt die wechselnden Ufermöbel bis zur vollständigen Belegung beider Detailstufen. Für Buhnen nutzt sie den vollständigen Nahindex und für Wasserbausteine überlappende Aufrufe des Live-Updates. Dreieckszahlen zählen Prüfungen, einschließlich mehrfach sichtbarer Steine.
 - [landscape](landscape.ts) liest entlang jedes Segments einen beidseitig mindestens 8 m breiten Streifen aus der echten Höhenfunktion. Beide Dreiecksschwerpunkte jeder Meterzelle werden gegen die Live-Interpolation geprüft. Das vermeidet einen unvollständigen Ausschnitt aus dem GPU-Puffer am Start. Beim Ersatzgelände zählt dagegen das tatsächlich gerenderte Dreiecksnetz, dessen Höhe stark von der Platzierungsfunktion abweichen kann.
 - Die Vegetationsprüfung erfasst den vollständigen Pflanzplan nach den realen Ausschlüssen. Räumlich infrage kommende Standorte liefern ihre Instanzmatrizen über das Live-Update. Beide 3D-Stufen gehen mit Stamm, Ästen und vollständigen Blattdreiecken vor dem Alpha-Test ein. Der zusätzliche Windbereich ist eine konservative Warnung. Blattkontakte können auch transparente Teile oder eine gerade ausgeblendete Detailstufe betreffen.
@@ -38,7 +64,7 @@ Die [Fotokamera](../../src/world/photoCamera.ts) folgt abschnittsweise ruhig ine
 
 ## Aktueller Stand
 
-An den Brücken, dem Herbert-Eulenberg-Weg und engen Wegstücken in Lörick rückt die Seitenkamera gleitend ans Rad. Das [Ersatzgelände](../../src/world/fallback/README.md) passt sein Raster an beide Ufer und auch an tiefer gelegene Wege an. Auf allen drei Kursen mit und ohne lokale Geländekarte blieben Fahrer und vier Kameraspuren bei der durchgehenden Prüfung frei. Die Offline-Prüfung lässt sich unabhängig davon mit `STROM_FALLBACK=1` zuschalten.
+An den Brücken, dem Herbert-Eulenberg-Weg und engen Wegstücken in Lörick rückt die Seitenkamera gleitend ans Rad. Das [Ersatzgelände](../../src/world/fallback/README.md) passt sein Raster an beide Ufer und auch an tiefer gelegene Wege an. Auf allen fünf Kursen blieben die Fahrspur und die vier Kameraspuren mit vollständigem Datenpaket und im Offline-Modus frei. Die Offline-Prüfung lässt sich unabhängig davon mit `STROM_FALLBACK=1` zuschalten.
 
 ## Ursprüngliche Befunde auf 4bf2638
 

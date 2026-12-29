@@ -2,6 +2,7 @@ import { t } from '../i18n'
 import type { ReactNode } from 'react'
 import type { Panel } from './Hud'
 import { Logo } from './shared'
+import { fetchStudio } from './stage'
 import './menu-bar.css'
 
 type Page = 'home' | 'routes' | 'history' | 'wardrobe'
@@ -11,6 +12,9 @@ const pages: [Page, string][] = [
   ['history', t('Dashboard', 'Dashboard')],
   ['wardrobe', t('Umkleide', 'Kit room')],
 ]
+
+/** A failure shows up in the kit room itself. */
+const ahead = () => void fetchStudio().catch(() => {})
 
 /** The same header on every menu page. `home` closes the page and returns to the start.
  * During a ride there is no `open`, and so no navigation. */
@@ -42,7 +46,12 @@ export function MenuBar({
                 {name}
               </span>
             ) : (
-              <button type="button" key={id} onClick={() => (id === 'home' ? home?.() : open(id))}>
+              <button
+                type="button"
+                key={id}
+                onPointerEnter={id === 'wardrobe' ? ahead : undefined}
+                onClick={() => (id === 'home' ? home?.() : open(id))}
+              >
                 {name}
               </button>
             ),

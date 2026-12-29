@@ -33,7 +33,8 @@ export async function paderborn(
     const field = createField(course)
     stages.push(await landscape(course, field, step))
     await step('route')
-    stages.push(createValleyRoad(course, manager))
+    const road = createValleyRoad(course, manager)
+    stages.push(road)
     await step('buildings')
     stages.push(sideStreets(field))
     stages.push(await createPaderbornCity(course, field.ground, exclusions, signal))
@@ -48,7 +49,7 @@ export async function paderborn(
     stages.push(airfield(course, field))
     stages.push(places(course, field))
     stages.push(createLandmarks(course, field))
-    stages.push(createCrossings(course, field, manager))
+    stages.push(createCrossings(course, field, road.asphalt))
     await step()
     stages.push(
       ...(await vegetation(

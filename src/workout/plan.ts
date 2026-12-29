@@ -42,6 +42,20 @@ export const slowPacing: Readonly<Pacing> = Object.freeze({
   hysteresisBpm: 3,
 })
 
+/**
+ * For newly chosen guided plans. The figures are the fastest pace, used only far from the zone.
+ * With exactly this pacing the machine slows down by itself towards the zone, also in a restored
+ * plan. Any other pacing is taken literally. Half a beat of hysteresis lies between two readings
+ * of a sensor and keeps the preset apart from pacings in whole numbers.
+ */
+export const guidedPacing: Readonly<Pacing> = Object.freeze({
+  stepUpWatts: 10,
+  upSeconds: 30,
+  stepDownWatts: 10,
+  downSeconds: 30,
+  hysteresisBpm: 2.5,
+})
+
 /** Hard bounds. A plan outside them is refused, not silently corrected. */
 export const pacingBounds = Object.freeze({
   maxStepUpWatts: 10,

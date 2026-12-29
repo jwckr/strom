@@ -14,6 +14,7 @@ import {
 import { join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeLicenses } from './licenses.mjs'
+import { verifyWebAssets } from '../../scripts/asset-id.mjs'
 import { check, version as nodeVersion } from './runtime.mjs'
 
 const sources = fileURLToPath(new URL('.', import.meta.url))
@@ -68,7 +69,7 @@ function icon(output, resources) {
   rmSync(set, { recursive: true })
 }
 
-function build(output) {
+async function build(output) {
   const app = join(output, 'Strom.app')
   const contents = join(app, 'Contents')
   const resources = join(contents, 'Resources')
@@ -81,8 +82,14 @@ function build(output) {
   run('lipo', ble, '-verify_arch', 'arm64')
   run('codesign', '--verify', '--strict', '-R', '=identifier "app.strom.indoor.ble"', ble)
   copyWeb(dist, join(resources, 'dist'))
-  for (const script of ['scripts/start.mjs', 'scripts/ble-bridge.mjs'])
+  for (const script of [
+    'scripts/start.mjs',
+    'scripts/ble-bridge.mjs',
+    'scripts/asset-id.mjs',
+    'scripts/assets.sha256',
+  ])
     copy(join(project, script), join(resources, script))
+  await verifyWebAssets(resources, join(resources, 'dist'))
   // The official binary keeps its own signature, which also allows its just-in-time compiler.
   mkdirSync(join(resources, 'node'))
   for (const name of ['node', 'LICENSE']) copy(join(runtime, name), join(resources, 'node', name))
@@ -139,7 +146,7 @@ try {
   // No caller-supplied output, replacement or cleanup of any existing build.
   const output = mkdtempSync(join(cache, 'strom-app-'))
   try {
-    build(output)
+    await build(output)
   } catch (error) {
     rmSync(output, { recursive: true, force: true })
     throw error

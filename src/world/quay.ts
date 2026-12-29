@@ -240,6 +240,9 @@ export function createQuay(course: Circuit, manager?: THREE.LoadingManager) {
     people,
     lamps,
     pendants,
+    // At the far bank's visibility limit all the paving, brick and normal
+    // maps are first used together. Upload them on the loading pass instead.
+    warmup: () => bank.children,
     update(x: number, z: number) {
       // Skip the entire quay on remote parts of the circuit.
       const distance2 = (x - clock.point.x) ** 2 + (z - clock.point.z) ** 2

@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import {
   DoubleSide,
   MeshDepthMaterial,
@@ -217,8 +218,7 @@ export function materials(map: Texture) {
           .replace('#include <map_fragment>', read)
           .replace('#include <alphatest_fragment>', cutout)
       if (pass === surface) {
-        if (renderer.getContext().getContextAttributes()?.antialias)
-          shader.defines = { ...shader.defines, FOREST_MSAA: 1 }
+        if (hasCoverage(renderer)) shader.defines = { ...shader.defines, FOREST_MSAA: 1 }
         shader.vertexShader = shader.vertexShader.replace(
           '#include <color_vertex>',
           `

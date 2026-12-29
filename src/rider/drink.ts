@@ -1,7 +1,7 @@
-import { CubicBezierCurve3, Euler, Quaternion, type Group, type Mesh } from 'three'
+import { CubicBezierCurve3, Euler, Quaternion, type Group, type Mesh, type Object3D } from 'three'
 import { nozzleHeight } from './bicycle'
 import { X, Y, addPose, mix, smooth, tau, v } from './geometry'
-import { bottleWrist, hoodWrist, raisedWrist } from './glove'
+import { bottleWrist, raisedWrist } from './glove'
 import type { arm } from './limbs'
 
 const ease = (t: number, start: number, end: number) => smooth((t - start) / (end - start))
@@ -64,20 +64,26 @@ export function drinkPosture(upper: Group, head: Group, shirt: Mesh) {
  * the fixed down-tube socket and a point between the lips on the animated head.
  * The wrist flexes about the gripping fingers as the forearm rises.
  */
-export function drinking(bottle: Mesh, head: Group, { hand, pole }: ReturnType<typeof arm>) {
+export function drinking(
+  bottle: Mesh,
+  head: Group,
+  { hand, pole }: ReturnType<typeof arm>,
+  bars: Object3D,
+) {
   const base = bottle.position.clone()
   const docked = bottle.quaternion.clone()
   const axis = Y.clone().applyQuaternion(docked)
-  const rest = hoodWrist(1)
   const wrist = hand.wrist
+  // The hood moves with the handlebar in a bend.
+  const rest = v(),
+    held = new Quaternion()
   const hoodPole = pole.clone()
-  const down = v(1, -0.22, -0.34),
+  const down = v(1, -0.16, -0.586),
     raised = v(0.75, -1, 0.55)
   const gripHeight = 0.138
-  const draw = 0.113
-  const clear = docked.clone().multiply(new Quaternion().setFromAxisAngle(X, 0.158))
-  const away = Y.clone().applyQuaternion(clear)
-  const initialPitch = Math.atan2(away.z, away.y)
+  // Just past the cage lip. Further along, the cap would meet the top tube.
+  const draw = 0.101
+  const initialPitch = Math.atan2(axis.z, axis.y)
   const withdrawn = 0.214,
     besideBars = 0.266,
     atLips = 0.382
@@ -87,8 +93,8 @@ export function drinking(bottle: Mesh, head: Group, { hand, pole }: ReturnType<t
   const lift = new CubicBezierCurve3(side, v(0.35, 1.013, -0.308), v(0.252, 1.46, -0.456), v())
   // Match velocity on both sides of the join, accounting for segment duration.
   const exit = new CubicBezierCurve3(
-    base.clone().addScaledVector(axis, draw).addScaledVector(away, gripHeight),
-    v(0.051, 0.747, -0.265),
+    base.clone().addScaledVector(axis, draw + gripHeight),
+    v(0.071, 0.732, -0.251),
     mix(side, lift.v1, -exitTime / liftTime),
     side,
   )
@@ -100,35 +106,37 @@ export function drinking(bottle: Mesh, head: Group, { hand, pole }: ReturnType<t
   const grasp = new Quaternion()
 
   return (t: number, sip: number) => {
+    hand.hold(bars)
     if (t === 0) {
       bottle.position.copy(base)
       bottle.quaternion.copy(docked)
-      wrist.position.copy(rest)
-      wrist.quaternion.identity()
       pole.copy(hoodPole)
       hand.curl(0, 0)
       return
     }
 
+    rest.copy(wrist.position)
+    held.copy(wrist.quaternion)
     const free = ease(t, 0, 0.023)
     const close = ease(t, 0.127, 0.156)
     const tip = tilt(t)
+    // Start the elbow as the fingers loosen. A late start makes the arm snap
+    // when the shoulders are rocking in a sprint.
     pole
       .copy(hoodPole)
-      .lerp(down, ease(t, 0.018, 0.127))
+      .lerp(down, ease(t, 0, 0.135))
       .lerp(raised, ease(t, 0.208, 0.308))
     // The glove morph and IK must blend the very same two wrist offsets.
     const flex = ease(t, 0.301, 0.367)
     hand.curl(free - close, close, flex)
 
     if (t <= withdrawn) {
-      // Draw the base along the rail. The neck tilts clear of the deep
-      // aero down tube as the last few centimetres pass the cage lip.
+      // Draw the base along the rail, between the down tube and the top tube.
       const reach = ease(t, 0.028, 0.143)
       bottle.position.copy(base).addScaledVector(axis, draw * ease(t, 0.157, withdrawn))
-      bottle.quaternion.slerpQuaternions(docked, clear, ease(t, 0.164, withdrawn))
+      bottle.quaternion.copy(docked)
       grasp.copy(bottle.quaternion).multiply(twist)
-      wrist.quaternion.identity().slerp(grasp, ease(t, 0.03, 0.12))
+      wrist.quaternion.copy(held).slerp(grasp, ease(t, 0.03, 0.12))
       wrist.position
         .copy(bottleWrist)
         .applyQuaternion(grasp)
@@ -137,8 +145,8 @@ export function drinking(bottle: Mesh, head: Group, { hand, pole }: ReturnType<t
       // Lift over the end of the brake hood before folding down and in.
       const release = ease(t, 0.001, 0.039) * (1 - ease(t, 0.039, 0.114))
       wrist.position.x += 0.091 * Math.sin(Math.PI * reach)
-      wrist.position.y += 0.086 * release + 0.008 * ease(t, 0.096, 0.127) * (1 - ease(t, 0.127, 0.143))
-      wrist.position.z += 0.064 * release + 0.046 * ease(t, 0.022, 0.053) * (1 - ease(t, 0.088, 0.135))
+      wrist.position.y += 0.086 * release + 0.009 * ease(t, 0.096, 0.127) * (1 - ease(t, 0.127, 0.143))
+      wrist.position.z += 0.064 * release + 0.046 * ease(t, 0.022, 0.053) * (1 - ease(t, 0.088, 0.132))
       return
     }
 

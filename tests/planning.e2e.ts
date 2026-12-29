@@ -612,3 +612,243 @@ for (const [at, km, screens] of [
     expect(await current(page)).toMatchObject({ route: 'city', targetKm: km })
   })
 }
+
+// The coloured stripes extend past the button box. A crest can lift the label
+// above the profile, even when the button itself clears the slider.
+async function checkRouteSpace(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height })
+  const sheet = page.locator('.route-page')
+  await expect
+    .poll(
+      () =>
+        sheet.evaluate((p) => {
+          const box = (q: string) => p.querySelector(q)!.getBoundingClientRect()
+          const issues = []
+          if (box('.route-lanes').width !== innerWidth || box('.route-lanes').height !== innerHeight)
+            issues.push('resize')
+          const action = box('.route-go .lane-button')
+          const slider = box('.route-scrub')
+          const row = box('.route-shapes')
+          const copy = p.querySelector('.route-copy')!
+          if (copy.scrollHeight > copy.clientHeight + 1 || copy.scrollWidth > copy.clientWidth + 1)
+            issues.push('scroll')
+          if (action.bottom > slider.top + 1) issues.push('button')
+          if (row.top < box('.menu-bar nav').bottom) issues.push('navigation')
+          for (const mark of p.querySelectorAll('.route-from b, .route-to svg')) {
+            const r = mark.getBoundingClientRect()
+            if (
+              r.top < action.bottom + 5 ||
+              r.top < slider.top - 1 ||
+              r.left < 0 ||
+              r.right > innerWidth
+            )
+              issues.push('profile')
+          }
+          const distance = p.querySelector('.route-flag-beside')
+          if (distance) {
+            const start = document.createRange()
+            start.selectNodeContents(distance.parentElement!.firstChild!)
+            if (distance.getBoundingClientRect().left < start.getBoundingClientRect().right + 6)
+              issues.push('distance')
+          }
+          const labels = [...p.querySelectorAll('.route-labels .route-start b')]
+            .filter((el) => el.getClientRects().length)
+            .map((el) => el.getBoundingClientRect())
+          for (const r of labels) {
+            if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > slider.top)
+              issues.push('edge')
+            for (const other of [row, ...labels]) {
+              if (
+                other !== r &&
+                r.left < other.right &&
+                r.right > other.left &&
+                r.top < other.bottom &&
+                r.bottom > other.top
+              )
+                issues.push('signs')
+            }
+            for (const pin of p.querySelectorAll('.route-labels .route-start')) {
+              const { x, y } = pin.getBoundingClientRect()
+              if (x > r.left - 10 && x < r.right + 10 && y > r.top - 10 && y < r.bottom + 10)
+                issues.push('ring')
+            }
+          }
+          return issues
+        }),
+      { message: 'Route at ' + width + ' × ' + height, timeout: 2200 },
+    )
+    .toEqual([])
+}
+
+test('Apply stays above the profile on a wide display, including the longest title', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await enter(page)
+  await button(page, 'Strecke planen').click()
+  const plan = page.getByRole('dialog', { name: 'Strecke planen' })
+  await plan.getByRole('textbox', { name: 'Minuten' }).fill('52')
+  await plan.getByRole('radio', { name: 'Haxterberg und Almetal' }).click()
+  await page.evaluate(() => document.fonts.ready)
+  for (const [width, height] of [
+    [1366, 746],
+    [1280, 768],
+    [1536, 864],
+    [1920, 1080],
+  ])
+    await checkRouteSpace(page, width, height)
+})
+
+test.describe('landscape planner touch area', () => {
+  test.use({ hasTouch: true, viewport: { width: 1366, height: 746 } })
+  test('a tap near the bottom of Apply confirms the ride instead of moving the start', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await enter(page)
+    await button(page, 'Strecke planen').click()
+    const plan = page.getByRole('dialog', { name: 'Strecke planen' })
+    await plan.getByRole('textbox', { name: 'Minuten' }).fill('52')
+    await plan.getByRole('radio', { name: 'Havelrunde' }).click()
+    const start = await plan.getByRole('slider').getAttribute('aria-valuenow')
+    const go = button(page, 'Übernehmen')
+    await page.evaluate(() => document.fonts.ready)
+    const { x, y, width, height } = (await go.boundingBox())!
+    await page.touchscreen.tap(x + width / 2, y + height - 4)
+    await expect(plan).toBeHidden({ timeout: 1500 })
+    expect(await current(page)).toMatchObject({ route: 'havel', targetMinutes: 52 })
+    const saved = await page.evaluate(
+      () => JSON.parse(localStorage.getItem('strom.starts.1') ?? '{}').havel,
+    )
+    // The accessible slider reports whole metres, storage keeps the exact position.
+    expect(String(Math.round(saved))).toBe(start)
+  })
+})
+
+test('tablet planner keeps both rings and the summit flag clear of Apply', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await enter(page)
+  await button(page, 'Strecke planen').click()
+  const plan = page.getByRole('dialog', { name: 'Strecke planen' })
+  await button(page, 'Distanz').click()
+  await plan.getByRole('textbox').fill('20,5')
+  await plan.getByRole('radio', { name: 'Havelrunde' }).click()
+  await button(page, 'Startpunkt wählen').click()
+  await plan.getByRole('radio', { name: /Blick zum Grunewaldturm/ }).click()
+  await page.evaluate(() => document.fonts.ready)
+  await expect(plan.locator('.route-from b svg')).toBeVisible()
+  await expect(plan.locator('.route-labels .route-start')).toHaveCount(2)
+  for (const [w, h] of [
+    [768, 1024],
+    [1024, 600],
+    [1024, 768],
+    [1280, 720],
+    [1440, 900],
+    [820, 1180],
+  ])
+    await checkRouteSpace(page, w, h)
+  await expect(plan.getByRole('slider')).toHaveAttribute('aria-valuenow', '11184')
+  const go = button(page, 'Übernehmen')
+  const stripe = await go.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const edge = getComputedStyle(el, '::after')
+    return { x: r.x + parseFloat(edge.left), width: parseFloat(edge.width), y: r.y + r.height / 2 }
+  })
+  // Hover moves the stripes. The inner one must not slide out from under the pointer.
+  const inner = stripe.x + 3
+  await go.hover()
+  const hit = await go.evaluate(
+    async (el, { x, y }) => {
+      await new Promise(requestAnimationFrame)
+      await Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished))
+      return document.elementFromPoint(x, y)?.closest('button') === el
+    },
+    { x: inner, y: stripe.y },
+  )
+  expect(hit).toBe(true)
+  await page.mouse.dblclick(stripe.x + stripe.width * 0.8, stripe.y)
+  await expect(plan).toBeHidden()
+  expect(await current(page)).toEqual({ route: 'havel', targetKm: 20.5, targetMinutes: 0 })
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('strom.starts.1')!).havel)).toBe(
+    11184,
+  )
+})
+
+test('a second click after choosing a place cannot set a new start on the exposed map', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await page.goto('/')
+  await enter(page)
+  await button(page, 'Strecke planen').click()
+  const plan = page.getByRole('dialog', { name: 'Strecke planen' })
+  await button(page, 'Distanz').click()
+  await plan.getByRole('textbox').fill('20,5')
+  await plan.getByRole('radio', { name: 'Havelrunde' }).click()
+  const toggle = button(page, 'Startpunkt wählen')
+  await toggle.click()
+  await plan.getByRole('radio', { name: /Blick zum Grunewaldturm/ }).dblclick()
+  const start = plan.getByRole('slider')
+  await expect(start).toHaveAttribute('aria-valuenow', '11184')
+  await toggle.press('Enter')
+  await expect(plan.getByRole('radio', { name: /Blick zum Grunewaldturm/ })).toBeFocused()
+  const ferry = plan.getByRole('radio', { name: /Fähre Lindwerder/ })
+  await ferry.focus()
+  await page.keyboard.down('Enter')
+  await expect(toggle).toBeFocused()
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(plan.getByTestId('route-place')).toHaveText('Fähre Lindwerder')
+  await page.keyboard.press('Escape')
+  await expect(plan).toBeHidden()
+  expect(await page.evaluate(() => localStorage.getItem('strom.starts.1'))).toBeNull()
+})
+
+test.describe('tablet route selection', () => {
+  test.use({ hasTouch: true })
+  test('a short target and a near lap keep their exact starts and English labels', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('strom-sprache', 'en'))
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    await button(page, 'Start workout').tap()
+    await button(page, 'Route').tap()
+    const sheet = page.locator('.route-page')
+    await sheet.getByRole('radio', { name: 'Haxterberg und Almetal' }).tap()
+    await button(page, 'All places').tap()
+    await sheet.getByRole('radio', { name: /Flugplatz Haxterberg/ }).tap()
+    await page.keyboard.press('Escape')
+    await checkRouteSpace(page, 768, 1024)
+    const start = sheet.getByRole('slider')
+    await expect(start).toHaveAttribute('aria-valuenow', '4767')
+    await sheet.getByRole('button', { name: 'Plan route' }).tap()
+    await button(page, 'Distance').tap()
+    const field = sheet.getByRole('textbox', { name: 'Kilometres' })
+    const flag = sheet.locator('.route-flag-beside')
+    await field.fill('0.1')
+    await expect(flag).toHaveText('100 m')
+    await checkRouteSpace(page, 820, 1180)
+    await field.fill('24.5')
+    await expect(sheet.getByRole('status')).toContainText('almost 1 lap')
+    await expect(flag).toHaveText('24.50 km')
+    await checkRouteSpace(page, 1024, 600)
+    await expect(start).toHaveAttribute('aria-valuenow', '4767')
+    const go = (await button(page, 'Apply').boundingBox())!
+    const x = go.x + go.width / 2,
+      y = go.y + go.height / 2
+    await page.touchscreen.tap(x, y)
+    await page.touchscreen.tap(x + 18, y)
+    await expect(sheet).toBeHidden()
+    expect(await current(page)).toEqual({ route: 'haxterberg', targetKm: 24.5, targetMinutes: 0 })
+    expect(
+      await page.evaluate(() => JSON.parse(localStorage.getItem('strom.starts.1')!).haxterberg),
+    ).toBeCloseTo(4766.84, 1)
+    await page.getByRole('button', { name: /^Plan route/ }).tap()
+    await expect(sheet.getByTestId('route-place')).toHaveText('Flugplatz Haxterberg')
+    await expect(start).toHaveAttribute('aria-valuenow', '4767')
+  })
+})

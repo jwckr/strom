@@ -152,6 +152,36 @@ describe('changes from now on', () => {
     expect(r.view.phase).toBe('free')
   })
 
+  it.each(
+    [120, 125, 130].flatMap((bpm) =>
+      [100, 140].flatMap((power) => [true, false].map((skip) => ({ bpm, power, skip }))),
+    ),
+  )(
+    'carries $power W into the pulse phase at $bpm bpm without a step (skip=$skip)',
+    ({ bpm, power, skip }) => {
+      const r = rig(
+        { warmup: { goal: watts(power), seconds: 5 }, main: { goal: zone } },
+        { heartRateBpm: bpm },
+      )
+      expect(r.engage()).toBeUndefined()
+      r.ride(3)
+      expect(r.view.requested.answer).toBe('confirmed')
+      if (skip) expect(r.send({ type: 'next' })).toBeUndefined()
+      r.ride(3)
+      expect(r.view).toMatchObject({
+        phase: 'main',
+        pulse: 'holding',
+        requested: { watts: power, answer: 'confirmed' },
+      })
+      expect(r.state.requests.map((req) => req.watts)).toEqual([power])
+      r.ride(66)
+      expect(r.watts).toBe(power)
+      r.set({ heartRateBpm: 105 })
+      r.ride(62)
+      expect(r.watts).toBe(power + zone.pacing.stepUpWatts)
+    },
+  )
+
   it('takes over new pulse bounds at the present watts', () => {
     const r = rig({ main: { goal: zone } })
     r.engage()

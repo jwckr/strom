@@ -7,10 +7,56 @@
   height: 100%;
 }
 .fitting {
-  background: #0b100f;
+  /* Light the studio before its first 3D frame. Align the softbox with the
+   * same slot as the rider when the controls move below the bike. */
+  background: radial-gradient(
+    ellipse calc(var(--stage-span) * 1.7) calc(var(--stage-span) * 1.15) at
+      calc(var(--stage-x) - var(--stage-span) * 0.12) var(--stage-y),
+    #465363,
+    #25303b 58%,
+    #101419
+  );
 }
 .fitting.on-course {
   background: none;
+}
+/* From and to another page of the menu. The start page stays covered, the header stands still and the
+ * lanes keep flowing. Only the content between them fades in. */
+.app[data-passing] {
+  background: var(--ground);
+}
+.app[data-passing] .home {
+  opacity: 0;
+}
+.app[data-passing] > :is(.data-page, .route-page),
+.app[data-passing] > :is(.data-page, .route-page) > .menu-bar {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app[data-passing]
+    > :is(.data-page, .route-page)
+    > :not(.menu-bar, .data-lanes, .route-lanes, .route-list, .fitting > .lane-rows) {
+    /* Already on its way in the first frame, which would be empty otherwise. */
+    animation: page-in 0.3s -0.08s both;
+  }
+  /* Route profiles used to sweep across the rider and the jerseys. Follow the
+   * canvas's real transition, including an interrupted or shortened journey.
+   * Keep the controls legible on a faint tint until their lanes are in place. */
+  .fitting .data-lanes[data-morphing] {
+    mask-image: linear-gradient(
+      to bottom,
+      #0002 calc(var(--kit-top) - var(--u) * 84),
+      #0005 var(--kit-top)
+    );
+  }
+  .fitting .data-lanes[data-morphing] ~ .lane-rows > .lane-row {
+    background: color-mix(in srgb, var(--lit) 9%, transparent);
+    animation: page-in 0.26s 0.39s both;
+  }
+  .fitting .data-lanes[data-morphing] ~ .lane-rows:is(:focus-within, :hover) > .lane-row {
+    /* Keep the same animation clock when the pointer leaves the control. */
+    opacity: 1 !important;
+  }
 }
 .fit-photo {
   inset: 0;
@@ -53,13 +99,6 @@
   background: var(--lime);
   transform: skewX(var(--slant));
 }
-.fit-hint {
-  right: calc(var(--u) * 500);
-  top: calc(var(--u) * 158);
-  font-size: max(12px, calc(var(--u) * 16));
-  color: var(--soft);
-  pointer-events: none;
-}
 .fit-photo:active {
   cursor: grabbing;
 }
@@ -72,7 +111,12 @@
   width: 100%;
   height: 100%;
 }
-.fit-photo canvas:not([data-ready]),
+.fit-photo canvas {
+  transition: opacity 0.18s;
+}
+.fit-photo canvas:not([data-ready]) {
+  opacity: 0;
+}
 .fit-photo[data-track='true'] canvas {
   visibility: hidden;
 }
@@ -187,7 +231,7 @@
   padding-top: calc(var(--u) * 116);
 }
 .lane-options button:has(canvas) {
-  width: calc(var(--u) * 116);
+  width: var(--hanger);
   padding: 0;
 }
 .lane-options canvas {
@@ -201,7 +245,11 @@
   filter: brightness(0.72);
   transition:
     transform 0.25s var(--smooth),
-    filter 0.25s;
+    filter 0.25s,
+    opacity 0.25s;
+}
+.lane-options canvas:not([data-ready]) {
+  opacity: 0;
 }
 .lane-options :is(button:hover, [aria-pressed='true']) canvas {
   filter: drop-shadow(0 calc(var(--u) * 8) calc(var(--u) * 14) #000a);
@@ -228,4 +276,142 @@
 }
 .fitting[data-narrow] .fit-turn {
   height: 24px;
+}
+
+/* Compact landscape: set the controls beside the bike even under the
+ * two-line header. Keep the rider's outline clear when a title grows. */
+.fitting[data-compact] .lane-copy {
+  left: 3.5vw;
+  right: auto;
+  width: 49vw;
+  gap: calc(var(--u) * 12);
+}
+.fitting[data-compact] .lane-title {
+  width: 100%;
+  gap: 1.65vw;
+  height: clamp(34px, 6.8vw, calc(var(--u) * 75));
+}
+.fitting[data-compact] .lane-title button {
+  min-height: 24px;
+  font-size: min(2.85vw, calc(var(--u) * 38));
+  white-space: nowrap;
+}
+.fitting[data-compact] .lane-title [aria-pressed='true'] {
+  font-size: min(6.45vw, calc(var(--u) * 72));
+}
+.fitting[data-compact] .lane-actions {
+  gap: 0 clamp(6px, 1.3vw, 16px);
+}
+.fitting[data-compact] .lane-actions > :not(.lane-button) {
+  font-size: clamp(12px, 1.6vw, 15px);
+  min-height: 32px;
+}
+.fitting .lane-actions button:has(svg) {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+}
+.fitting[data-compact] .lane-actions .lane-button {
+  margin-right: calc(var(--u) * 34 + 16px);
+  padding-inline: clamp(12px, 1.9vw, 24px);
+  font-size: clamp(18px, 2.6vw, 27px);
+  height: calc(var(--u) * 58);
+  min-height: 36px;
+}
+.fitting[data-compact] .fit-place span {
+  display: none;
+}
+.fitting[data-compact] .fit-view {
+  top: calc(var(--u) * 94);
+  right: 3.5vw;
+  left: auto;
+}
+.fitting[data-compact] .fit-turn {
+  width: min(22vw, 260px);
+  flex: none;
+  margin-right: 2vw;
+}
+.fitting[data-compact] .fit-turn button {
+  font-size: min(1.45vw, 12px);
+}
+.fitting[data-narrow][data-compact] .fit-view {
+  top: calc(var(--u) * 126);
+  gap: clamp(3px, 1vw, 8px);
+}
+.fitting[data-narrow][data-compact] .fit-turn {
+  width: max(32px, calc(44vw - 155px));
+  margin: 0 1vw 0 0;
+}
+.fitting[data-compact] .lane-veil {
+  background: linear-gradient(0deg, #0b100f 6%, #0b100fb3 18%, #0b100f00 30%);
+}
+
+/* Keep lettering and number on one line. */
+.fitting:is([data-compact], [data-narrow]) .lane-fields {
+  gap: clamp(6px, 1.5vw, 12px);
+  width: 100%;
+  flex-wrap: nowrap;
+}
+.fitting:is([data-compact], [data-narrow]) .lane-fields :is(input, label) {
+  min-width: 0;
+}
+.fitting:is([data-compact], [data-narrow]) .lane-fields label {
+  font-size: clamp(11px, 1.8vw, 15px);
+}
+.fitting:is([data-compact], [data-narrow]) .lane-fields label:first-child {
+  flex: auto;
+}
+.fitting:is([data-compact], [data-narrow]) .lane-fields input {
+  font-size: clamp(14px, 2.1vw, 20px);
+}
+.fitting:is([data-compact], [data-narrow]) .lane-fields label + label input {
+  width: 2.5em;
+}
+
+/* The padding above a horizontally scrolling row can capture clicks even
+ * with the thumbnails hidden. Remove both when they would cover a button. */
+.fitting[data-short] .lane-options:has(canvas) {
+  padding-top: 0;
+}
+.fitting[data-short] .lane-options canvas {
+  visibility: hidden;
+}
+.fitting[data-short][data-compact] .lane-copy {
+  gap: 5px;
+}
+.fitting[data-short][data-compact] .lane-note {
+  font-size: 13px;
+}
+.fitting[data-short][data-compact] .lane-title {
+  height: 30px;
+}
+.fitting[data-short][data-compact] .lane-title [aria-pressed='true'] {
+  font-size: min(6vw, 34px);
+}
+.fitting[data-short][data-compact] .lane-title button:not([aria-pressed='true']) {
+  font-size: min(2.85vw, 18px);
+}
+.fitting[data-short][data-compact] .fit-turn button {
+  display: none;
+}
+.fitting[data-short][data-compact] .fit-turn {
+  height: 24px;
+}
+@media (width<430px) {
+  .fitting[data-narrow] .lane-copy {
+    gap: 7px;
+  }
+  .fitting[data-narrow] .lane-actions {
+    gap: 0 10px;
+  }
+  .fitting[data-narrow] .lane-actions .lane-button {
+    padding-inline: 18px;
+    height: 40px;
+    min-height: 36px;
+    font-size: 20px;
+    margin-right: 38px;
+  }
+  .fitting[data-narrow] .lane-actions > :not(.lane-button) {
+    font-size: 12px;
+  }
 }

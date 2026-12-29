@@ -23,7 +23,7 @@ const bends = new WeakMap<Path, Float32Array>()
 function bankProfile(path: Path) {
   const n = Math.ceil(path.length)
   const dx = path.length / n
-  const forward = Array.from({ length: n }, (_, i) => path.at(i * dx, 4 * dx))
+  const forward = Array.from({ length: n }, (_, i) => path.ride(i * dx, 4 * dx))
   const upper = Float32Array.from(forward, (_, i) =>
     curvature(forward[(i + n - 4) % n], forward[(i + 4) % n], 8 * dx),
   )

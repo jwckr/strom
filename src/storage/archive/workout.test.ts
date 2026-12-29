@@ -607,7 +607,7 @@ it('fits one ride with pauses, bottle cues and workout at their limits into one 
   const entry: Entry = {
     ...session('day', {
       workout,
-      pauses: Array.from({ length: 2000 }, (_, i) => ({ at: at(i, 2000), duration: 12345 + third })),
+      pauses: Array.from({ length: 10_000 }, (_, i) => ({ at: at(i, 10_000), duration: 1234 + third })),
       bottleMovesMs: Array.from(
         { length: Math.floor((seconds * 1000) / BOTTLE_GAP_MS) },
         (_, i) => i * BOTTLE_GAP_MS,
@@ -618,7 +618,7 @@ it('fits one ride with pauses, bottle cues and workout at their limits into one 
     updatedAt: Date.UTC(2026, 0, 3),
     state: { ...state, frame: { ...state.frame, seconds }, samples: [] },
   }
-  expect(JSON.stringify(entry).length).toBeGreaterThan(256 * 1024)
+  expect(JSON.stringify(entry).length).toBeGreaterThan(512 * 1024)
   async function* lines() {
     yield entry
   }

@@ -22,7 +22,8 @@ Most READMEs and notes are in German. New ones may be in English. Read the READM
 
 ```sh
 npm ci
-npm run assets:sync   # terrain, city models and films, about 340 MB
+npm run assets:sync   # optional published pack, about 344 MB
+npm run assets:check  # add -- --current to require the full development pack
 npm run dev           # development server on port 5187
 npm run build         # type check and production build
 npm test              # unit tests
@@ -34,7 +35,7 @@ Port 5190 is the app people ride with. Never stop it, restart it or test against
 
 ## Working rules
 
-- One branch and one worktree per task. Keep changes small.
+- Use a branch and a worktree per task, starting from the public main branch. Follow [Contributing](CONTRIBUTING.md). Keep changes small.
 - Format with Prettier. Reuse what is there before you add something, and avoid new dependencies.
 - Every text in the interface exists in German and English: `t('Deutsch', 'English')`.
 - Route IDs such as `city` or `havel` are stored in saved rides. Never rename them.

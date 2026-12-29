@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import {
   CustomBlending,
   DoubleSide,
@@ -86,7 +87,7 @@ export function foliage(air: Vector4, map: Texture) {
   mat.name = 'Havel · Röhricht, Ried und Weiden'
   mat.onBeforeCompile = (shader, renderer) => {
     shader.uniforms.air = { value: air }
-    const msaa = renderer.getContext().getContextAttributes()?.antialias
+    const msaa = hasCoverage(renderer)
     shader.vertexShader =
       varyings +
       `

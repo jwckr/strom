@@ -59,7 +59,7 @@ Ein zweiter Test geht die weggelassene Uferlinie in Schritten von höchstens 1 m
 | Automatisch | 512 × 288 | 3 Frames |
 | Eco | 352 × 198 | 5 Frames |
 
-Bei unveränderter Kamera und laufender Simulation erfolgt die Aktualisierung für fahrende Schiffe frühestens nach 80 ms. Bei stehendem Bild und pausierter Zeit bleibt die Aufnahme gültig. Die Normalen werden in jedem sichtbaren Bild aus der aktuellen Zeit berechnet.
+Bei unveränderter Kamera und laufender Simulation erfolgt die Aktualisierung für fahrende Schiffe frühestens nach 80 ms. Bei stehendem Bild und pausierter Zeit bleibt die Aufnahme gültig, bis eine Quelle über `reflectionRevision` eine geänderte Helligkeit meldet, etwa der aufblendende Lichtzeitpegel. Die Normalen werden in jedem sichtbaren Bild aus der aktuellen Zeit berechnet.
 
 ### Baumkronen im Wasser
 

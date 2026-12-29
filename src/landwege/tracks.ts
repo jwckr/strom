@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
-import { Path, clamp, mix, offset, type XYZ } from '../world/path'
-import type { Ground } from '../deichweg/profile'
+import { Path, bendSteps, clamp, mix, offset, type XYZ } from '../world/path'
+import { LANE_SAG, type Ground } from '../deichweg/profile'
 import type { Lane } from './sites'
 
 export type Clearing = { x: number; z: number; radius: number }
@@ -15,14 +15,19 @@ function segment(path: Path, s: number) {
   return i
 }
 
-// DikeRoad's single-lane edge is a straight line between offset knots,
-// not the offset of an interpolated tangent (noticeable inside tight turns).
+// DikeRoad's single-lane edge is a chain of straight lines between offset
+// stations, not the offset of an interpolated tangent. Bends divide it further.
 function edge(path: Path, s: number, side: number) {
   const d = path.distances,
     i = segment(path, s)
-  const start = offset(path.at(d[i]), side * 1.6)
-  const end = offset(path.at(d[i + 1]), side * 1.6)
-  return new Vector3().copy(start).lerp(end, (s - d[i]) / (d[i + 1] - d[i]))
+  const p = path.at(d[i]),
+    q = path.at(d[i + 1])
+  const steps = bendSteps(p, q, LANE_SAG)
+  const u = ((s - d[i]) / (d[i + 1] - d[i])) * steps,
+    k = Math.floor(u)
+  const knot = (n: number) =>
+    offset(n === 0 ? p : n === steps ? q : path.ride(mix(d[i], d[i + 1], n / steps)), side * 1.6)
+  return new Vector3().copy(knot(k)).lerp(new Vector3().copy(knot(k + 1)), u - k)
 }
 
 /** Each row follows the road at the mouth, then settles into the local

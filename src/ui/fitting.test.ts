@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { normalize, standardBike } from '../training/profile'
-import { clubDesign, createFittingTour, jerseys } from './fitting'
+import { clubDesign, createFittingTour, jerseys, sameOutfit } from './fitting'
 
 describe('Umkleide', () => {
+  it('compares the worn kit by the choices themselves, including optional details', () => {
+    const saved = { ...standardBike, kit: 'club' as const, raceNumber: '07', callsign: 'STROM' }
+    const reset = { ...Object.fromEntries(Object.entries(saved).reverse()) } as typeof saved
+    expect(sameOutfit(saved, reset)).toBe(true)
+    expect(sameOutfit({ ...saved, clubColor: undefined }, reset)).toBe(true)
+    expect(sameOutfit({ ...saved, raceNumber: '7' }, reset)).toBe(false)
+    expect(sameOutfit(reset, { ...saved, clubColor: '#fffaaa' })).toBe(false)
+    expect(sameOutfit({ ...saved, clubColor: '#fffaaa' }, reset)).toBe(false)
+  })
+
   it('retains the custom garment, bike and all jersey variants after restoring a profile', () => {
     for (const [kit] of jerseys) {
       const look = {

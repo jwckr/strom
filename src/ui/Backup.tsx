@@ -1,3 +1,4 @@
+import { scenes } from './routeMedia'
 import { locale, t } from '../i18n'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { ArchivePreview, DamagedRides } from '../storage/archive'
@@ -197,7 +198,7 @@ export function Backup({ journal, entries, back, home, open, imported }: Props) 
         returnToDashboard()
       }}
     >
-      <img className="data-ground" src="/scenes/ausklang.webp" alt="" />
+      <img className="data-ground" src={scenes.picture('north', 'dusk')} alt="" />
       <div className="lane-veil" aria-hidden="true" />
       <canvas ref={canvas} className="data-lanes" aria-hidden="true" />
       <MenuBar

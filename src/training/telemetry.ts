@@ -23,26 +23,50 @@ const valid = (key: Channel, n: number) =>
 /** A split FTMS packet must not refresh any channel it didn't actually send. */
 class Feed {
   constructor(readonly trace?: PowerTrace) {}
-  private samples = new Map<Channel, { value: number; until: number }>()
+  private stream = Symbol()
+  private samples = new Map<
+    Channel,
+    { value: number; until: number; wallMs: number; packet?: { source: symbol; atMs: number } }
+  >()
   clear() {
+    this.stream = Symbol()
     this.samples.clear()
     this.trace?.clear()
   }
-  ingest(update: SensorReading, time: number) {
+  /** Only report watts accepted from this packet. A speed-only packet cannot signal pedalling. */
+  ingest(update: SensorReading, time: number, wallMs = Date.now()): number | undefined {
+    let watts: number | undefined
     for (const key of channels) {
       const value = update[key]
       if (value === undefined || !valid(key, value)) continue
-      if (key === 'powerW') this.trace?.push(time, Math.max(0, value))
-      this.samples.set(key, { value: Math.max(0, value), until: time + lifetimes[key] })
+      if (key === 'powerW') {
+        watts = Math.max(0, value)
+        this.trace?.push(time, watts)
+      }
+      this.samples.set(key, {
+        value: Math.max(0, value),
+        until: time + lifetimes[key],
+        wallMs,
+        packet: key === 'heartRateBpm' ? { source: this.stream, atMs: time } : undefined,
+      })
     }
+    return watts
+  }
+  sample(key: Channel, at: number) {
+    const sample = this.samples.get(key)
+    return sample && sample.until > at ? sample : undefined
   }
   get(key: Channel, at: number) {
-    const sample = this.samples.get(key)
-    return sample && sample.until > at ? sample.value : undefined
+    return this.sample(key, at)?.value
   }
-  ageSeconds(key: Channel, at: number) {
-    const sample = this.samples.get(key)
-    if (sample && sample.until > at) return (at - (sample.until - lifetimes[key])) / 1000
+  /** For control, count sleep since the actual packet even if performance.now() paused.
+   * The ride integrator still reads previous values on its own timeline. */
+  controlSample(key: Channel, at: number) {
+    const sample = this.sample(key, at)
+    if (!sample) return
+    const elapsed = at - (sample.until - lifetimes[key])
+    const ageMs = Math.max(elapsed, Date.now() - sample.wallMs)
+    return { value: sample.value, wallMs: sample.wallMs, ageMs, packet: sample.packet }
   }
   snapshot(at: number): SensorReading {
     return {
@@ -67,8 +91,27 @@ export class Telemetry {
     for (const feed of [this.trainer, this.heart, this.cadence]) feed.clear()
   }
   /** Keep selection and age on the same channel, even if a different feed is newer. */
+  private pulse(time: number) {
+    return (
+      this.heart.controlSample('heartRateBpm', time) ?? this.trainer.controlSample('heartRateBpm', time)
+    )
+  }
   heartRateAgeSeconds(time: number) {
-    return this.heart.ageSeconds('heartRateBpm', time) ?? this.trainer.ageSeconds('heartRateBpm', time)
+    const pulse = this.pulse(time)
+    return pulse && pulse.ageMs / 1000
+  }
+  /** Keep the HR source shown to the rider. A stale strap cannot be replaced
+   * just for an increase by a more recent, lower reading from the bike. */
+  forControl(time: number) {
+    const power = this.trainer.controlSample('powerW', time)
+    const pulse = this.pulse(time)
+    return {
+      powerW: power && power.ageMs < lifetimes.powerW ? power.value : undefined,
+      heartRateBpm: pulse?.value,
+      heartRateAgeSeconds: pulse && pulse.ageMs / 1000,
+      heartRateWallMs: pulse?.wallMs,
+      heartRatePacket: pulse?.packet,
+    }
   }
   read(time: number): SensorReading {
     return {

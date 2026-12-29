@@ -50,7 +50,9 @@ export function contactShadow() {
   const transform = new Object3D()
   return {
     mesh,
-    add(a: Cyclist) {
+    add(a: Cyclist, coverage = 1) {
+      // Narrow all three contact patches together as their bike dissolves.
+      transform.scale.x = coverage
       transform.position.set(a.x, a.y + 0.008, a.z)
       transform.rotation.set(a.pitch, a.yaw, 0, 'YXZ')
       transform.updateMatrix()

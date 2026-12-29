@@ -8,7 +8,7 @@ import { renderStudio } from '../rides/render-studio.mjs'
 import { selection, fps, viewport, loop } from './routes.mjs'
 
 const clips = selection(process.argv.slice(2))
-const cache = join(homedir(), '.cache/strom-review')
+const cache = process.env.STROM_FILM_OUTPUT || join(homedir(), '.cache/strom-review')
 await mkdir(cache, { recursive: true })
 const output = await mkdtemp(join(cache, 'streckenfilme-'))
 console.log(output)
@@ -16,9 +16,6 @@ const ff = (...args) =>
   execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-threads', '1', ...args])
 function finish(source, target, shot) {
   const { filter } = loop(shot.frames)
-  // Keep the optional Paderborn preview pack small.
-  // Spend more time encoding to keep the three downloads small.
-  const compact = shot.route === 'haxterberg'
   ff(
     '-f',
     'mjpeg',
@@ -46,13 +43,13 @@ function finish(source, target, shot) {
     '-color_range',
     'tv',
     '-preset',
-    compact ? 'slow' : 'veryfast',
+    'veryfast',
     '-crf',
-    compact ? '24' : '21',
+    '21',
     '-maxrate',
-    compact ? '3200k' : '7600k',
+    '7600k',
     '-bufsize',
-    compact ? '2700k' : '5400k',
+    '5400k',
     '-threads',
     '2',
     '-g',

@@ -1,4 +1,4 @@
-import { routePicture } from './routeMedia'
+import { scenes } from './routeMedia'
 import { locale, t } from '../i18n'
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { compareMetric, type TrendDays, type Trends, type TrendPeriod } from '../trends'
@@ -21,7 +21,8 @@ import { RouteLine } from './RouteLine'
 import { LaneSlider } from './LaneSlider'
 import { mix, clamp } from './lanes'
 import { useLanePage, useLaneShape } from './lanePage'
-import { barHeight, dataBands, laneRows, leaning, strip, type Bar } from './dataLanes'
+import { barHeight, dataBands, leaning, strip, type Bar } from './dataLanes'
+import { peakRoom, trendLayout, trendSize } from './trendLayout'
 import './data-page.css'
 
 const choices: [TrendDays, string][] = [
@@ -144,15 +145,15 @@ function Amount({ metric, raw }: { metric: TrendMetric; raw: number }) {
   )
 }
 
-const pictures: Record<RouteId, string[]> = {
-  city: ['burg-abend', 'spurt', 'burg-tag'],
-  long: ['kaiserswerth', 'uerdingen-nacht', 'ilverich'],
-  north: ['heuss', 'hafen', 'ausklang'],
-  haxterberg: ['haxterberg-day', 'haxterberg-sunset', 'haxterberg-dusk'],
-  havel: ['steinlanke', 'grunewaldturm', 'heerstrasse'],
-}
+const lights = {
+  city: ['sunset', 'dusk', 'day'],
+  long: ['day', 'dusk', 'sunset'],
+  north: ['sunset', 'day', 'dusk'],
+  haxterberg: ['day', 'sunset', 'dusk'],
+  havel: ['sunset', 'day', 'dusk'],
+} as const
 const pictureOf = ({ route, startedAt }: Entry) =>
-  routePicture(pictures[route][Math.floor(startedAt / 86_400_000) % 3] + '.webp')
+  scenes.picture(route, lights[route][Math.floor(startedAt / 86_400_000) % 3])
 
 function RideCard({
   entry,
@@ -236,8 +237,8 @@ interface TrendViewProps {
 export function TrendView(props: TrendViewProps) {
   const { source, setSource, days, setDays, trends, earlier, route, filter, openRides } = props
   const { hasActivity, loading, busy, sample, toggleSample, resetFilter, show, close, open } = props
-  const { page, canvas, painter, size } = useLanePage()
-  const { u, width, height, narrow } = size
+  const { page, canvas, painter, size } = useLanePage(trendSize)
+  const { u, width, narrow } = size
   const [metric, setMetric] = useState<TrendMetric>('distanceM')
   const [spare, setSpare] = useState<TrendMetric>('avgPowerW')
   const [accumulate, accum] = useState(false)
@@ -258,11 +259,7 @@ export function TrendView(props: TrendViewProps) {
   const key = lanes.includes(metric) ? metric : 'distanceM'
   const big = lanes.indexOf(key)
   const empty = totals.count === 0
-  const film = (narrow ? 150 : 196) * u
-  const rows = useMemo(
-    () => laneRows(size, big, (narrow ? 288 : 196) * u, height - film - (narrow ? 106 : 78) * u),
-    [size, big, narrow, u, height, film],
-  )
+  const { rows, film, hint, tight, upright } = useMemo(() => trendLayout(size, big), [size, big])
   const across = (t: number) => mix(rows.from, rows.to, t)
 
   const { shown, prior, bars, segments, heights, bands, ticks } = useMemo(() => {
@@ -296,7 +293,8 @@ export function TrendView(props: TrendViewProps) {
     const heights = shown.map((s, lane) => {
       const compared = s.running ? (priors[lane]?.points ?? []) : []
       const peak = Math.max(1e-9, ...[...s.points, ...compared].map((p) => p.total ?? 0))
-      const room = rows.heights[lane] * (lane === big ? 0.84 : 0.86) - strip(rows, lane, u)
+      const room =
+        (lane === big ? peakRoom(rows, lane, size) : rows.heights[lane] * 0.86) - strip(rows, lane, u)
       return { of: (total: number | null) => ((total ?? 0) / peak) * room, running: s.running }
     })
     const ramp = (s: Series, t: number) => {
@@ -347,9 +345,9 @@ export function TrendView(props: TrendViewProps) {
     : main.points.flatMap((p, i) => {
         if (!p.count || p.value === null) return []
         const y = rows.bases[big] - strip(rows, big, u) - heights[big].of(p.total) - 8 * u
-        const x = leaning(rows, (bars[i].from + bars[i].to) / 2, y)
         const text = barLabel(key, p.value / metrics[key].factor)
         const half = (text.length * 5 + 3) * Math.max(u, 0.75)
+        const x = Math.min(leaning(rows, (bars[i].from + bars[i].to) / 2, y), width - half - 4)
         if (x - half < free && i !== looked) return []
         free = x + half
         return [{ i, x, y, text }]
@@ -383,13 +381,15 @@ export function TrendView(props: TrendViewProps) {
       className="data-page dash"
       aria-label={t('Dashboard', 'Dashboard')}
       data-narrow={narrow || undefined}
+      data-upright={upright || undefined}
+      data-tight={tight || undefined}
       style={{ '--u': u + 'px' } as CSSProperties}
       onCancel={(e) => {
         e.preventDefault()
         close()
       }}
     >
-      <img className="data-ground" src="/scenes/ausklang.webp" alt="" />
+      <img className="data-ground" src={scenes.picture('north', 'dusk')} alt="" />
       <div className="data-veil" aria-hidden="true" />
       <canvas ref={canvas} className="data-lanes" aria-hidden="true" />
       <MenuBar
@@ -627,7 +627,7 @@ export function TrendView(props: TrendViewProps) {
           </div>
         </>
       )}
-      <p className="data-hint" style={{ bottom: film + 14 * u }}>
+      <p className="data-hint" style={{ bottom: hint }}>
         {cursor !== null && !empty ? (
           <span aria-hidden="true">{displayPoint(key, main.points[cursor], main.running)}</span>
         ) : prior && previous ? (
@@ -635,12 +635,7 @@ export function TrendView(props: TrendViewProps) {
             {period(previous.start, previous.end)} {t('zum Vergleich', 'to compare')}
           </span>
         ) : (
-          !!(list.length || openRides.length) && (
-            <>
-              {sample ? t('Beispieldaten: ', 'Example data: ') : ''}
-              {t('Fahrt antippen und auswerten', 'Tap a ride to analyse it')}
-            </>
-          )
+          sample && t('Beispieldaten', 'Example data')
         )}
       </p>
       <div className="dash-film" style={{ height: film }}>

@@ -69,6 +69,31 @@ describe('road physics', () => {
     expect(heavierRider).toBeLessThan(speed(config))
   })
 
+  it.each([
+    { grade: 0, kg: 55, tick: 0.813 },
+    { grade: 0.2, kg: 83, tick: 0.017 },
+    { grade: 4, kg: 115, tick: 2.5 },
+    { grade: 16, kg: 83, tick: 0.947 },
+  ])('stops the clock inside a $tick s tick on a $grade% grade', ({ grade, kg, tick }) => {
+    const ride = new RideEngine({ ...config, weightKg: kg - config.bikeKg }, () => grade)
+    const start = ride.advance(2.24, { powerW: 180 })
+    // For constant slope and zero power, dv/dt = -a - b v². Integrate
+    // analytically so the reference never calls the engine's stop callback.
+    const slope = grade / 100
+    const a = (9.81 * (slope + 0.004)) / Math.hypot(1, slope)
+    const b = (0.5 * 1.225 * 0.32) / kg
+    const time = Math.atan(start.speedMps * Math.sqrt(b / a)) / Math.sqrt(a * b)
+    const distance = Math.log1p((start.speedMps ** 2 * b) / a) / (2 * b)
+    const ticks = Math.ceil(time / tick)
+    for (let i = 0; i < ticks; i++) ride.advance(tick, coast, 'moving')
+    const stop = ride.frame
+    expect(stop.speedMps).toBe(0)
+    expect(stop.seconds - start.seconds).toBeCloseTo(time, 3)
+    expect(stop.zoneSeconds[0]).toBeCloseTo(time, 3)
+    expect(Math.abs(stop.distanceM - start.distanceM - distance)).toBeLessThan(0.002)
+    expect(ride.advance(tick, coast, 'moving')).toBe(stop)
+  })
+
   it('coasts to a stop, stays still uphill and can start again', () => {
     const ride = new RideEngine(config, () => 3)
     expect(ride.advance(2, coast).distanceM).toBe(0)

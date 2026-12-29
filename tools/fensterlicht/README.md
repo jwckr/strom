@@ -32,6 +32,7 @@ das übrige Material der Stage. Am TWN1-Format und am Asset-Cache ändert sich n
   Materialattributs. Der Vertexshader trennt Oberflächenart und Licht wieder.
   Die beiden Ebenen des Rheinturmkorbs und das Foyer leuchten unterschiedlich.
   Der Lichtzeitpegel behält seinen eigenen Takt, seine Punkte und seine Farben.
+  Er leuchtet nur zur Blauen Stunde und blendet beim Wechsel auf.
   Weitere Akzente liegen auf den Bögen des Schlossturms, an St. Lambertus,
   in den Foyers von Tonhalle und Landtag, im Stadttor und in den Fensterkästen
   der drei Zollhofhäuser.

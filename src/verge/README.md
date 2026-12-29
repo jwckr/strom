@@ -55,8 +55,10 @@ Böschungen und verwerfen Stufen, Wände und Standorte unter 65 cm über Wasser.
 - Zwei versetzte, geneigte Flächen pro Standort nutzen einen prozeduralen
   512²-Atlas mit vier Varianten aus je 118 Halmen. Vorab mit Alpha
   multiplizierte Farben erhalten feine Spitzen in den Mipmaps. MSAA nutzt
-  Alpha-to-Coverage und erhält das Alpha der Leinwand. Ohne MSAA greift
-  ein fester Schwellwert.
+  Alpha-to-Coverage und erhält das Alpha der Leinwand. Die Deckung wird
+  dabei auf ganze Abtastpunkte des aktiven Puffers gerundet. Manche
+  Grafikkarten verteilen Zwischenwerte sonst als Punktmuster, das am
+  Bildschirm klebt. Ohne MSAA greift ein fester Schwellwert.
 - Gebogene Einzelhalme und gelbliche Rispen reichen bis 13 m, kleine
   cremefarbene und gelbe Blüten bis 15 m, das Untergras bis 54 m.
   Zwei Windwellen bewegen Spitzen und Lichtreflexe. Jeder Standort hat

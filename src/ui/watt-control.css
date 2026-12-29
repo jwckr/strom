@@ -1,0 +1,22 @@
+/* Keep the target level with the buttons, even while the trainer reports a different value. */
+.watt-control > span {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  /* Three digits and the confirmation keep the buttons in place at every step. */
+  min-width: 5.4em;
+  line-height: 1.12;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.watt-control b {
+  font-size: 1.14em;
+  font-weight: 650;
+}
+.watt-control small {
+  position: absolute;
+  top: 100%;
+  font-size: 0.8em;
+  font-weight: 550;
+  opacity: 0.82;
+}

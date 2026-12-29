@@ -1,6 +1,9 @@
 /** Shared by the training clock and model, without importing Three into the ride engine. */
 export const DRINK_DURATION_S = 6.6
 export const BOTTLE_GAP_MS = Math.round((DRINK_DURATION_S + 1) * 1000)
+/** The usual frame, and the slowest one that still has to show the right direction. */
+export const FRAME_S = 1 / 60
+export const SLOWEST_FRAME_S = 1 / 30
 
 /** Animation cue points use the ride's active clock. They carry no sensor data. */
 export function validBottleMoves(value: unknown, seconds: number): value is number[] {

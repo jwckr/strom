@@ -5,6 +5,7 @@ import { circuits, type RouteId } from '../world/course'
 import type { WorldOptions } from '../world/renderer'
 import { standardGearing, type Gearing } from './cadence'
 import { validPulseTarget, type PulseTarget } from './pulse'
+import { validPulseBands, type PulseBands } from './pulseBands'
 
 export interface Profile extends RideConfig, WorldOptions, Gearing {
   scenicCamera: boolean
@@ -13,7 +14,10 @@ export interface Profile extends RideConfig, WorldOptions, Gearing {
   climbProfile: boolean
   calibrated: boolean
   zoneGuide: boolean
+  /** The rider's own zone 2 */
   pulseTarget?: PulseTarget
+  /** The other personal zones. Read them together with zone 2 through `personalBands`. */
+  pulseBands?: PulseBands
   targetMinutes: number
   targetKm: number
   sound: boolean
@@ -87,6 +91,7 @@ export function normalize(input: Partial<Profile>): Profile {
     markCue: input.markCue !== false,
     zoneGuide: input.zoneGuide !== false,
     pulseTarget: validPulseTarget(input.pulseTarget),
+    pulseBands: validPulseBands(input.pulseBands),
     route:
       typeof input.route === 'string' && Object.hasOwn(circuits, input.route) ? input.route : 'city',
     scenicCamera: input.scenicCamera !== false,

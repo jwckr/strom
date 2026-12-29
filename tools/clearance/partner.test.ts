@@ -5,6 +5,7 @@ import { bankAngle, bendAt } from '../../src/world/cornering'
 import { besideAt, FASTEST, figure } from '../../src/world/partnerLane'
 import { offset, Path } from '../../src/world/path'
 import { berlinVehicles, berlinVisitors } from '../encounters/berlin'
+import { player } from '../encounters/bikes'
 import { groundFor } from '../encounters/ground'
 import { paderbornVisitors } from '../encounters/paderborn'
 import { people } from '../encounters/people'
@@ -24,21 +25,24 @@ afterEach(() => {
 })
 
 /** Right edge of the partner in the hardest lean. Zero where nobody rides beside the player. */
-function edge(course: Circuit, s: number) {
+function edge(course: Circuit, s: number, bankedRight = Infinity) {
   const { right } = besideAt(course, s)
   if (!right) return 0
   const lean = -Math.sin(bankAngle(bendAt(course, s), FASTEST)) * figure.height
-  return right + figure.right + Math.max(0, lean)
+  // Adding helmet lean to the drinking hand puts the hand at helmet height.
+  // For pedestrians use both bounds. partnerLane.test.ts checks the second
+  // one per vertex across all bank angles, including stops and restarts.
+  return right + Math.min(figure.right + Math.max(0, lean), bankedRight)
 }
 
 /** The swept corridor is as wide as the player's. Lay its right side along the partner's right edge.
  * The rest covers the partner's left and the space between both bikes. */
-function corridor(course: Circuit) {
+function corridor(course: Circuit, bankedRight = Infinity) {
   const n = Math.ceil(course.length / 2)
   return new Path(
     Array.from({ length: n }, (_, i) => {
       const s = (i * course.length) / n
-      return offset(course.at(s, 3.8), Math.max(0, edge(course, s) - rider.right))
+      return offset(course.at(s, 3.8), Math.max(0, edge(course, s, bankedRight) - rider.right))
     }),
   )
 }
@@ -93,6 +97,23 @@ function bands(near: Float32Array) {
   return list.map(([a, b, room]) => `[${a - 2}, ${b + 2}, ${room}]`).join(', ')
 }
 
+it('Haxterberg detects a runner entering only the second lane in the Almetal bend', () => {
+  const course = circuits.haxterberg
+  const p = course.ride(15420.6, 3.8)
+  expect(besideAt(course, p.distance).clear).toBe(1)
+  const both = corridor(course, player.right)
+  // Follow the tangent at the runner's 3.40 m offset, then move the same segment
+  // 20 cm inwards. It must still be safe for someone riding alone.
+  const pass = (path: Path, right: number, up = -0.09) =>
+    sweep(path, (test) =>
+      test.walk('runner', offset(p, right, up, -1), offset(p, right, up, 1), 1.05, 2.2),
+    )
+  expect(() => pass(course, 3.2)).not.toThrow()
+  expect(() => pass(both, 3.2)).toThrow(/runner/)
+  expect(() => pass(both, 3.2, 4)).not.toThrow()
+  expect(() => pass(both, 3.4)).not.toThrow()
+})
+
 describe.each(Object.values(circuits))('partner beside the player on $title', (course) => {
   it.runIf(course.region === 'paderborn')('keeps the second rider inside the bridge rails', () => {
     for (let d = 0; d < course.length; d += 1) expect(edge(course, d)).toBeLessThan(3.3 - 0.6)
@@ -105,7 +126,7 @@ describe.each(Object.values(circuits))('partner beside the player on $title', (c
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) })
     const { near, walk } = closest(course)
     let visited = 0
-    sweep(corridor(course), (test) => {
+    sweep(corridor(course, player.right), (test) => {
       const both: Sweep = {
         place: test.place,
         walk(...step) {
@@ -126,12 +147,13 @@ describe.each(Object.values(circuits))('partner beside the player on $title', (c
       where = 0
     near.forEach((d, i) => {
       const s = (i * course.length) / near.length
-      const right = edge(course, s)
+      const right = edge(course, s, player.right)
       if (!right || d - right >= least) return
       least = d - right
       where = i
     })
     console.info(course.id, 'closest person', least.toFixed(3), 'm at', where)
+    expect(Number.isFinite(least)).toBe(true)
     expect(least, `${where}`).toBeGreaterThan(-1e-3)
   }, 60_000)
 

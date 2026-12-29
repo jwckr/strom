@@ -12,6 +12,7 @@ import {
   type Goal,
   type PhaseName,
   type Section,
+  type StoredWorkout,
 } from '../workout'
 import { elapsed, fixed, num, pulseTime } from './format'
 import { along, lean, type Band, type Size } from './lanes'
@@ -22,6 +23,10 @@ export type Detail = { label: string; text: string }
 export type Row = SectionSummary & {
   /** What the rider changed compared with the section before. Only for adjustments. */
   adjusted?: string
+  /** One known power target applied to the whole section, so its mean may be compared with the goal. */
+  compared: boolean
+  /** Single watts may have moved the goal. Then only the one at the end is known. */
+  goalAtEnd?: true
   /** Missing measurements. Always visible. */
   gaps: string[]
   /** What a reader rarely needs. Shown on request. */
@@ -87,7 +92,7 @@ export function adjustment(before: Section, { goal, seconds, from }: Section) {
   const old = before.goal
   const found: string[] = []
   if (goalValue(old) !== goalValue(goal))
-    found.push('vorher ' + (goalValue(old) ?? t('ohne Vorgabe', 'no target')))
+    found.push(t('vorher ', 'previously ') + (goalValue(old) ?? t('ohne Vorgabe', 'no target')))
   if (old.kind === 'pulse' && goal.kind === 'pulse') {
     if (num(old.startWatts) !== num(goal.startWatts))
       found.push(t('Startwert vorher ', 'Starting value before ') + num(old.startWatts) + ' W')
@@ -109,12 +114,68 @@ export function adjustment(before: Section, { goal, seconds, from }: Section) {
   return found.join(', ')
 }
 
+/** The controller accepts no coarser grid. A request may lie this far below its goal, but not further. */
+const coarsestStepWatts = 10
+/** Share of a section that may pass before the click or in a short stop. A wish hidden within one step
+ * of the grid then shifts the mean target by less than the rounding. */
+const briefShare = 0.05
+
+/**
+ * Whether the record shows one power target for the whole section. `goal` alone does not: `adjust`
+ * replaces it in place, and on a coarse grid not even a request tells of it. That takes a main part
+ * and a control that is on. There only requests for exactly this goal count, whatever was wished for
+ * in between. Elsewhere the goal is certain, but a ramp may lead to it.
+ */
+function heldGoal(section: SectionSummary, { requests, clock }: StoredWorkout) {
+  const { phase, goal, from, to, seconds } = section
+  // Neither beyond the stored part nor before the oldest request that is left is anything known.
+  if (goal.kind !== 'power' || to - clock >= 1) return false
+  if (requests.length && requests[0].seq > 1 && requests[0].activeSeconds > from) return false
+  const before = requests.filter(({ activeSeconds }) => activeSeconds <= from).at(-1)?.watts ?? null
+  const asked = requests.filter(({ activeSeconds }) => activeSeconds > from && activeSeconds < to)
+  const levels = [{ watts: before, activeSeconds: from }, ...asked]
+  const targets = levels.flatMap(({ watts }) => watts ?? [])
+  // Never switched on, so nothing could move the goal.
+  if (!targets.length) return true
+  const correctable = phase === 'main'
+  const target = correctable ? goal.watts : targets[targets.length - 1]
+  if (target > goal.watts || target <= goal.watts - coarsestStepWatts) return false
+  // A cooldown never asks for more than the phase before it. That bound is not the grid.
+  const bound = requests.filter(
+    (request) =>
+      request.watts !== null &&
+      (request.activeSeconds < from || (request.activeSeconds === from && request.phase !== phase)),
+  )
+  if (phase === 'cooldown' && target < goal.watts && target === bound.at(-1)?.watts) return false
+  // After a stop the trainer is led back in small steps, and so into every later phase of that ride.
+  // Like a release this may only be brief. Any other request counts as a change, unless it moves the
+  // mean target by less than the rounding.
+  let climbing = before !== target
+  let moved = 0
+  for (const [i, { watts, activeSeconds }] of asked.entries()) {
+    if (watts === null) climbing = true
+    else if (watts === target) climbing = false
+    else if (!climbing || watts > target)
+      moved += Math.abs(watts - target) * ((asked[i + 1]?.activeSeconds ?? to) - activeSeconds)
+  }
+  if (moved >= seconds / 2) return false
+  // The request of the phase before stays until the next tick, or until the pedals turn.
+  const other = levels.reduce((sum, { watts, activeSeconds }, i) => {
+    const holds = watts === target || (watts === null && !correctable)
+    return holds ? sum : sum + (levels[i + 1]?.activeSeconds ?? to) - activeSeconds
+  }, 0)
+  return other <= seconds * briefShare
+}
+
 /** Distance of the mean from a power goal. Uses the rounded values, so it fits what stands beside it. */
 export function offTarget({ goal, power }: Pick<SectionSummary, 'goal' | 'power'>) {
   if (goal.kind !== 'power' || !power) return undefined
   const off = Math.round(power.meanWatts) - Math.round(goal.watts)
   return off
-    ? Math.abs(off) + ' W ' + (off > 0 ? t('über', 'above') : 'unter') + t(' Soll', ' Target')
+    ? Math.abs(off) +
+        ' W ' +
+        (off > 0 ? t('über', 'above') : t('unter', 'below')) +
+        t(' Soll', ' target')
     : t('im Soll', 'on target')
 }
 
@@ -186,6 +247,9 @@ export function workoutReport(activity: Activity): Report | Unusable {
   const groups: Group[] = []
   const ids = new Map<PhaseName, number>()
   const { sections } = workout
+  // As it was saved. Restoring adds a release that nobody recorded.
+  const stored = entry.workout
+  const { clock } = stored
   const another = (i: number) => i > 0 && startsPlan(sections[i - 1], sections[i])
   // Free riding comes first only if the plan before it was left at once.
   let plan = sections[0].phase === 'free' ? 0 : 1
@@ -201,8 +265,13 @@ export function workoutReport(activity: Activity): Report | Unusable {
       section.begunBy === 'change' && sections[i - 1]?.phase === phase && !begins
         ? adjustment(sections[i - 1], sections[i])
         : undefined
+    const compared = heldGoal(section, stored)
+    // What began after the stored part only follows the plan.
+    const correctable = phase === 'main' && goal.kind === 'power' && section.from < clock
     const row: Row = {
       ...section,
+      compared,
+      ...(correctable && !compared && { goalAtEnd: true as const }),
       ...(adjusted !== undefined && { adjusted }),
       gaps: gapsOf(section),
       details: detailsOf(section, adjusted, sections[i + 1], entry.status === 'open'),
@@ -220,7 +289,7 @@ export function workoutReport(activity: Activity): Report | Unusable {
     if (row.adjusted !== undefined) group.adjustments++
     seconds += section.seconds
     mixedSeconds += section.mixedSeconds
-    peak = Math.max(peak, power?.meanWatts ?? 0, goal.kind === 'power' ? goal.watts : 0)
+    peak = Math.max(peak, power?.meanWatts ?? 0, compared && goal.kind === 'power' ? goal.watts : 0)
   })
 
   const last = sections[sections.length - 1]
@@ -233,7 +302,6 @@ export function workoutReport(activity: Activity): Report | Unusable {
     ...(workout.main ? (['main'] as const) : []),
     ...(workout.cooldown ? (['cooldown'] as const) : []),
   ]
-  const { clock } = entry.workout
   const before = sections[0].from
   let pulse: Report['pulse']
   let earlier: Earlier | undefined

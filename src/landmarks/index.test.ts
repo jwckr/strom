@@ -1,6 +1,7 @@
-import { Box3, Group, Mesh, Points, type BufferGeometry } from 'three'
+import { Box3, Group, Mesh, Points, type BufferGeometry, type PointsMaterial } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLandmarks, locations } from './index'
+import { FADE_IN_MS } from './rheinturm'
 
 describe('Düsseldorfer Landmarken', () => {
   let scene: ReturnType<typeof createLandmarks>
@@ -72,6 +73,106 @@ describe('Düsseldorfer Landmarken', () => {
     expect(digits()).toEqual([0, 4, 4, 2, 9, 1])
     scene.update(0, 0, 4 * 3600 + 35 * 60 + 23)
     expect(digits()).toEqual([0, 0, 0, 0, 0, 0])
+  })
+
+  describe('Lichtzeitpegel and daylight', () => {
+    const { x, z } = locations[0]
+    let ms = 0
+    let dots: Points<BufferGeometry, PointsMaterial>
+    beforeEach(() => {
+      ms = 5000
+      vi.spyOn(performance, 'now').mockImplementation(() => ms)
+      dots = scene.root.getObjectByName('Lichtzeitpegel') as typeof dots
+    })
+    afterEach(() => { vi.restoreAllMocks() })
+    const shine = () => dots.visible ? dots.material.opacity : 0
+    // The first lamp of the seconds bank, on at 19:24:37.
+    const mirrored = () => scene.reflectionLights[3]
+
+    it('stays dark by day and at sunset, while the time runs on unseen', () => {
+      scene.setDusk(false)
+      for (const seconds of [0, 1, 7200]) {
+        scene.update(x + 300, z, seconds)
+        expect(shine()).toBe(0)
+      }
+    })
+
+    it('shows the full clock in the first frame of a ride that starts at night', () => {
+      scene.setDusk(true)
+      scene.update(x + 300, z, 0)
+      expect(shine()).toBe(1)
+      expect(mirrored()).toBeCloseTo(.29 * 5)
+    })
+
+    it('comes up softly while the clock stands still, together with its reflection', () => {
+      scene.update(x + 300, z, 0)
+      scene.setDusk(true)
+      const levels: number[] = []
+      const glints: number[] = []
+      for (let i = 0; i <= 20; i++) {
+        scene.update(x + 300, z, 0)
+        levels.push(shine())
+        glints.push(mirrored())
+        ms += FADE_IN_MS / 20
+      }
+      expect(levels[0]).toBe(0)
+      expect(levels[20]).toBe(1)
+      for (let i = 1; i <= 20; i++) {
+        expect(levels[i]).toBeGreaterThan(levels[i - 1])
+        expect(levels[i] - levels[i - 1]).toBeLessThan(.15)
+      }
+      glints.forEach((value, i) => expect(value).toBeCloseTo(.29 * 5 * levels[i]))
+      // Repeating the same light must not restart it.
+      scene.setDusk(true)
+      scene.update(x + 300, z, 0)
+      expect(shine()).toBe(1)
+    })
+
+    it('announces every step of the fade to the mirror and nothing afterwards', () => {
+      scene.setDusk(true)
+      scene.update(x + 300, z, 0)
+      scene.setDusk(false)
+      scene.update(x + 300, z, 0)
+      scene.setDusk(true)
+      scene.update(x + 300, z, 0)
+      const before = scene.reflectionRevision
+      ms += FADE_IN_MS / 2
+      scene.update(x + 300, z, 0)
+      expect(scene.reflectionRevision).toBe(before + 1)
+      ms += FADE_IN_MS
+      scene.update(x + 300, z, 0)
+      expect(scene.reflectionRevision).toBe(before + 2)
+      ms += FADE_IN_MS
+      scene.update(x + 300, z, 1)
+      expect(scene.reflectionRevision).toBe(before + 2)
+    })
+
+    it('goes out at once by daylight and returns with the current time', () => {
+      scene.setDusk(true)
+      scene.update(x + 300, z, 0)
+      scene.setDusk(false)
+      expect(shine()).toBe(0)
+      scene.update(x + 300, z, 3.2)
+      expect(shine()).toBe(0)
+      scene.setDusk(true)
+      ms += FADE_IN_MS
+      scene.update(x + 300, z, 3.2)
+      expect(shine()).toBe(1)
+      // 19:24:40 has no single seconds left, but four tens.
+      const colors = dots.geometry.getAttribute('color')
+      expect([0, 9, 12, 13].map(i => colors.getX(i))).toEqual([0, 5, 5, 0])
+      expect(mirrored()).toBe(0)
+      expect(scene.reflectionLights[6 * 9 + 3]).toBeCloseTo(.29 * 5)
+    })
+
+    it('settles on a cut to another place', () => {
+      scene.update(x + 300, z, 0)
+      scene.setDusk(true)
+      scene.update(x + 300.2, z, 0)
+      expect(shine()).toBe(0)
+      scene.update(x + 900, z, 0)
+      expect(shine()).toBe(1)
+    })
   })
 
   it('detaches from the parent and frees all GPU resources exactly once', () => {

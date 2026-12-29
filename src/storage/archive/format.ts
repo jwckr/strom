@@ -28,6 +28,8 @@ export const format = 'strom-rides'
 export const version = 2
 export const blockSize = 256
 export const maxRides = 10_000
+// Automatic stops can produce far more pause records than manual pauses.
+export const maxRidePauses = 10_000
 
 export class ArchiveError extends Error {}
 
@@ -391,7 +393,7 @@ export class ArchiveValidator {
     check(Array.isArray(e.pauses))
     this.pauses += e.pauses.length
     check(
-      e.pauses.length <= 2000 && this.pauses <= 100_000,
+      e.pauses.length <= maxRidePauses && this.pauses <= 100_000,
       t('Das Archiv enthält zu viele Pausen.', 'The archive contains too many pauses.'),
     )
     let previous = 0

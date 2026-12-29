@@ -1,5 +1,5 @@
-// Large files are not part of the repository, only the allowlist and their hashes. They come from the
-// pack attached to a release (assets.json), or from STROM_ASSETS: a folder or an rsync address like host:path/.
+// A public pack can predate the code on main. STROM_ASSETS points to the
+// development pack in a directory or at an rsync address like host:path/.
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { createWriteStream } from 'node:fs'
@@ -9,34 +9,13 @@ import path from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
+import { parseIndex } from './asset-id.mjs'
+
+export { installedAssets, parseIndex } from './asset-id.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const remote = /^[\w.@-]{2,}:/
-const allowed =
-  /^(?:atmo|facades|fernrelief|grunewald|havel-terrain|havelstadt|materials|nordgruen|nordstadt|portraits|quay|scenes|terrain|twin)\/[A-Za-z0-9_-]+\.(?:webp|hdr|jpg|bin|csv|mp3|mp4)$/
-const panorama =
-  /^panorama\/(?:lights\.json|rider\.webp|(?:rhein|grunewald|bruecke|messedamm)-(?:tall|wide)\.webp)$/
 const hash = (buffer) => createHash('sha256').update(buffer).digest('hex')
-
-export function parseIndex(text) {
-  const keys = new Set()
-  const records = text
-    .trim()
-    .split(/\r?\n/)
-    .map((line) => {
-      const [sha256, name, ...extra] = line.split('  ')
-      if (
-        extra.length ||
-        !/^[a-f0-9]{64}$/.test(sha256) ||
-        (!allowed.test(name) && !panorama.test(name)) ||
-        keys.has(name)
-      )
-        throw new Error('Ungültiger Eintrag im Anlagenverzeichnis')
-      keys.add(name)
-      return { name, sha256 }
-    })
-  return records
-}
 
 async function safeDirectory(dir) {
   const stat = await lstat(dir).catch((e) => {
@@ -116,30 +95,66 @@ export async function restore(directory, records, source) {
   }
 }
 
+async function installation(directory, requireCurrent) {
+  const index = async (name) => parseIndex(await readFile(new URL(name, import.meta.url), 'utf8'))
+  const current = await index('assets.sha256')
+  const missing = await inspect(directory, current)
+  const development = { current: true, list: current, missing }
+  if (requireCurrent || !missing.length) return development
+
+  // Keep newer files even if the development pack is incomplete. Only files
+  // with a different digest need a second check against the published pack.
+  const published = await index('assets-release.sha256')
+  const expected = new Map(current.map(({ name, sha256 }) => [name, sha256]))
+  const changed = published.filter(({ name, sha256 }) => expected.get(name) !== sha256)
+  const absent = new Set(missing.map(({ name }) => name))
+  if (changed.some(({ name }) => expected.has(name) && !absent.has(name))) return development
+  const sharedMissing = published.filter(
+    ({ name, sha256 }) => expected.get(name) === sha256 && absent.has(name),
+  )
+  return {
+    current: false,
+    list: published,
+    missing: [...sharedMissing, ...(await inspect(directory, changed))],
+  }
+}
+
 async function main() {
-  const list = parseIndex(await readFile(new URL('assets.sha256', import.meta.url), 'utf8'))
   const target = path.join(root, 'public')
-  if (process.argv[2] === 'sync') {
-    const own = process.env.STROM_ASSETS
+  const sync = process.argv[2] === 'sync'
+  const own = sync && process.env.STROM_ASSETS
+  const { current, list, missing } = await installation(
+    target,
+    own || process.argv.includes('--current'),
+  )
+  const label = current ? 'Entwicklungspaket' : 'Veröffentlichtes Paket'
+  if (sync) {
     let count = 0
-    if (own) count = await restore(target, list, own)
-    else if ((await inspect(target, list)).length) {
+    if (own) count = await restore(target, missing, own)
+    else if (missing.length) {
+      if (current)
+        throw Error(
+          'Entwicklungspaket unvollständig. Bitte mit STROM_ASSETS ergänzen. Die vorhandenen Dateien bleiben erhalten.',
+        )
       const pack = JSON.parse(await readFile(new URL('assets.json', import.meta.url), 'utf8'))
       console.log('Lade das Datenpaket, rund ' + pack.megabytes + ' MB – ' + pack.url)
-      count = await withPack(pack, (files) => restore(target, list, files))
+      count = await withPack(pack, (files) => restore(target, missing, files))
     }
-    console.log(count + ' Dateien übernommen. Alle ' + list.length + ' Dateien geprüft.')
+    console.log(label + ' · ' + count + ' Dateien übernommen. Alle ' + list.length + ' Dateien geprüft.')
     return
   }
-  const missing = await inspect(target, list)
   if (missing.length) {
-    console.error(missing.length + ' von ' + list.length + ' Dateien fehlen oder weichen ab.')
+    console.error(
+      label + ' · ' + missing.length + ' von ' + list.length + ' Dateien fehlen oder weichen ab.',
+    )
     for (const name of new Set(missing.map((x) => x.name.split('/')[0]))) console.error(' · ' + name)
     console.error(
-      'Mit npm run assets:sync aus dem Datenpaket ergänzen. Die Basisversion bleibt verfügbar.',
+      current
+        ? 'Mit STROM_ASSETS und npm run assets:sync ergänzen. Die Basisversion bleibt verfügbar.'
+        : 'Mit npm run assets:sync aus dem Datenpaket ergänzen. Die Basisversion bleibt verfügbar.',
     )
     process.exitCode = 1
-  } else console.log('Alle ' + list.length + ' Dateien geprüft.')
+  } else console.log(label + ' · Alle ' + list.length + ' Dateien geprüft.')
 }
 if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   main().catch((e) => {

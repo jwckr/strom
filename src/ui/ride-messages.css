@@ -1,0 +1,314 @@
+/* Messages of a running ride, between the cockpit readings and the rider.
+ * Lettering of the menus straight on the scene, never a box: a wash without an edge keeps it
+ * readable in front of a bright sky. No blur, because blurring the live 3D view is costly. */
+.ride-messages {
+  /* The brand's three colours as one painted line, as below the current page of the menu bar. */
+  --painted: linear-gradient(
+    90deg,
+    var(--lime) 0 56%,
+    transparent 0 61%,
+    #5fd070 0 80%,
+    transparent 0 85%,
+    #2aa79f 0
+  );
+  --alarm: #ff978a;
+  /* Its shade reaches up behind the sensor strip and never dims a reading. */
+  position: relative;
+  z-index: -1;
+  grid-column: 2;
+  display: grid;
+  justify-items: center;
+  gap: clamp(10px, 2vh, 24px);
+  min-width: 0;
+  text-align: center;
+  color: #fff;
+  text-shadow:
+    0 1px 3px #080a0ec7,
+    0 1px 14px #080a0ea3;
+}
+.ride-top {
+  isolation: isolate;
+  /* However much there is to say, the messages give way and the controls stay on the screen. */
+  min-height: 0;
+}
+.cockpit .ride-bottom {
+  flex: none;
+}
+.ride-messages p {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+.ride-messages:not(:has(.ride-notice, .ride-cheer, .kilometre-mark, .motor-alert)) {
+  display: none;
+}
+.ride-alerts {
+  display: contents;
+}
+.ride-messages :is(.ride-notice, .ride-cheer, .kilometre-mark, .motor-alert) {
+  position: relative;
+  isolation: isolate;
+  max-width: 100%;
+}
+.ride-messages :is(.ride-notice, .ride-cheer, .kilometre-mark, .motor-alert)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  /* Wide and low in contrast, like the shade behind the cockpit. A small, dark spot looks like smoke. */
+  inset: -3.2em calc(50% - min(50vw, 34em + 9vw));
+  background: linear-gradient(
+    #0b101900,
+    #0b10192e 16%,
+    #0b101973 38%,
+    #0b101973 62%,
+    #0b10192e 84%,
+    #0b101900
+  );
+  mask-image: linear-gradient(90deg, transparent, #0003 12%, #000 36% 64%, #0003 88%, transparent);
+}
+
+/* Pause, short notices and warnings. They stay as long as they apply. */
+.ride-notice {
+  display: grid;
+  justify-items: center;
+  gap: clamp(3px, 0.8vh, 9px);
+  font-size: clamp(14px, 1.12vw, 20px);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  animation: message-in 0.42s var(--smooth);
+}
+.notice-title,
+.ride-cheer b {
+  font:
+    italic 800 clamp(34px, min(4.6vw, 7.4vh), 78px) / 0.95 'Strom Race',
+    var(--number);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+.notice-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 1.3em;
+  max-width: 44em;
+}
+.notice-line p {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.notice-line p svg {
+  display: inline-block;
+  margin-right: 0.4em;
+  font-size: 1.25em;
+  vertical-align: -0.22em;
+  color: var(--alarm);
+}
+.ride-notice .replay-trigger {
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-weight: 650;
+}
+
+/* The trainer may still hold a resistance. Said here, it no longer covers the watts. */
+.ride-alerts > .motor-alert {
+  display: grid;
+  justify-items: center;
+  gap: 0.3em;
+  max-width: min(100%, 46em);
+  font-size: clamp(14px, 1.12vw, 20px);
+  font-weight: 640;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+/* A lap, ten minutes in the zone or a landmark on the river. */
+.ride-cheer {
+  display: grid;
+  justify-items: center;
+  gap: 0.45em;
+  font-size: clamp(14px, 1.12vw, 20px);
+  animation:
+    message-in 0.48s var(--smooth),
+    fade 0.35s 4.65s reverse forwards;
+}
+.ride-cheer small {
+  font-size: 1em;
+  font-weight: 600;
+}
+.ride-cheer b::after,
+.mark-line {
+  content: '';
+  display: block;
+  height: max(4px, 0.085em);
+  margin-top: 0.14em;
+  transform: skewX(var(--slant));
+  background: var(--painted);
+  animation: paint 0.75s 0.12s var(--smooth) both;
+}
+
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+@keyframes paint {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (max-width: 719px) and (min-height: 521px), (max-width: 559px) {
+  .ride-messages {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-height: 520px) {
+  .ride-messages {
+    gap: 6px;
+  }
+  .ride-messages :is(.ride-notice, .ride-cheer, .kilometre-mark, .motor-alert)::before {
+    inset-block: -1.4em;
+  }
+  .ride-notice,
+  .ride-cheer,
+  .ride-alerts > .motor-alert {
+    font-size: 13px;
+  }
+  .notice-title,
+  .ride-cheer b {
+    font-size: clamp(25px, 8.4vh, 38px);
+  }
+  .ride-notice {
+    gap: 0;
+  }
+  .ride-cheer {
+    gap: 0.25em;
+  }
+  /* Both at once do not fit above the controls. The main button already says that the ride rests. */
+  .ride-messages:has(.kilometre-mark, .motor-alert) .notice-title {
+    display: none;
+  }
+}
+/* A narrow and low window, as at 300 % zoom. Messages and goals use the free middle between the logo and
+ * the map, so that they never push pause and finish below the edge of the screen. */
+@media (max-width: 559px) and (max-height: 430px) {
+  .app .cockpit {
+    --top: 5px;
+    --bottom: 5px;
+  }
+  .cockpit .ride-top {
+    row-gap: 4px;
+  }
+  .cockpit :is(.identity, .mini-map) {
+    grid-row: 2;
+  }
+  .cockpit .identity {
+    grid-column: 1;
+    row-gap: 0;
+  }
+  .cockpit .mini-map {
+    grid-column: 2;
+  }
+  .ride-messages {
+    grid-row: 2;
+    align-self: start;
+    margin-inline: 106px 126px;
+  }
+  .ride-messages .notice-title,
+  .ride-messages:has(.ride-notice, .motor-alert) .kilometre-mark {
+    display: none;
+  }
+  .ride-notice,
+  .ride-alerts > .motor-alert {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .ride-notice .replay-trigger {
+    min-height: 24px;
+  }
+  .ride-messages .kilometre-mark {
+    --size: 36px;
+    column-gap: 9px;
+    font-size: 11px;
+  }
+  .ride-messages .mark-words {
+    max-width: 11em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ride-messages .kilometre-mark em {
+    font-size: 1.35em;
+  }
+  .ride-cheer b {
+    font-size: 25px;
+  }
+  .cockpit .ride-actions:has(.goal-note) {
+    padding-top: 0;
+  }
+  .cockpit .goal-note {
+    top: auto;
+    /* Above the row of the place and the ride menu */
+    bottom: calc(100% + 60px);
+    min-height: 0;
+    font-size: 11px;
+  }
+  .cockpit .goal-arrival {
+    font-size: 1.15em;
+  }
+}
+/* The shade behind a training goal belongs below the messages, or it greys out a warning beside it. */
+.ride-top > .identity:has(.ride-target[data-active]) {
+  isolation: auto;
+}
+/* On a phone a warning of the trainer leaves less room. The number gives way first, then the title: the
+ * main button already says that the ride rests. */
+@media (max-width: 719px) and (max-height: 700px) {
+  .ride-messages:has(.motor-alert) .notice-title,
+  .ride-messages:has(.motor-alert):has(.ride-notice) .kilometre-mark {
+    display: none;
+  }
+  .ride-messages:has(.motor-alert) .kilometre-mark {
+    --size: 40px;
+    grid-template-columns: auto auto;
+    align-items: center;
+    column-gap: 14px;
+    margin-top: 0;
+    text-align: left;
+  }
+  .ride-messages:has(.motor-alert) .kilometre-mark > b {
+    grid-row: 1 / 3;
+  }
+  .ride-messages:has(.motor-alert) .kilometre-mark :is(.mark-words, em) {
+    justify-self: start;
+  }
+  .ride-messages:has(.motor-alert) .kilometre-mark .mark-line {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    width: 100%;
+    margin-block: 4px 0;
+  }
+}
+@media (max-width: 719px) and (max-height: 520px) {
+  .ride-messages:has(.motor-alert) {
+    gap: 2px;
+  }
+  .ride-messages:has(.motor-alert) .ride-cheer b {
+    font-size: 22px;
+  }
+}
+@media (max-width: 559px) and (max-height: 430px) {
+  .ride-messages:has(.motor-alert) :is(.replay-trigger, .ride-cheer small),
+  .cockpit:has(.motor-alert):has(.ride-notice, .ride-cheer) .goal-note {
+    display: none;
+  }
+}

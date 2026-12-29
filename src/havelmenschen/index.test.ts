@@ -1,4 +1,16 @@
-import { Group, InstancedMesh, Mesh, MeshBasicMaterial, Raycaster, SkinnedMesh, Vector3 } from 'three'
+import {
+  BufferGeometry,
+  Color,
+  MeshStandardMaterial,
+  Texture,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  Raycaster,
+  SkinnedMesh,
+  Vector3,
+} from 'three'
 import { expect, it, vi } from 'vitest'
 import { sections, spans } from '../havel-course'
 import { roadWidth } from '../havelweg/profile'
@@ -260,6 +272,34 @@ it('keeps planted shoes still through both turns, on soil and on raised paths', 
   expect(contacts).toBeGreaterThan(100 * cast.length)
   expect(jump).toBeLessThan(0.0005)
   expect(slip).toBeLessThan(0.001)
+})
+
+it('registers the actual face, clothing and contact passes before the first encounter', () => {
+  const faces = Array.from({ length: 8 }, () => ({
+    map: new Texture<ImageBitmap>(),
+    geometry: new BufferGeometry(),
+    reference: new Color(),
+  }))
+  const stage = createHavelPeople(road, ground, faces)
+  try {
+    stage.update(-20000, 20000, 3)
+    const draws = stage.warmup?.() ?? []
+    const people = stage.root.children.filter(
+      (m): m is InstancedMesh<BufferGeometry, MeshStandardMaterial> => m instanceof InstancedMesh,
+    )
+    expect(people.length).toBeGreaterThan(8)
+    expect(draws).toEqual([
+      ...people,
+      stage.root.children.find((m) => m.name === 'Havelrunde · Bodenkontakt'),
+    ])
+    expect(
+      people.filter((m) => m.material.map && faces.some((page) => page.map === m.material.map)),
+    ).toHaveLength(8)
+    expect(people.every((m) => !m.visible && !m.count && m.customDepthMaterial)).toBe(true)
+    expect(stage.root.visible).toBe(false)
+  } finally {
+    stage.dispose()
+  }
 })
 
 it('seeks without walking through skipped frames and releases the shared batches and skeleton once', () => {

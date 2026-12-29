@@ -1,85 +1,110 @@
-/* Takes its own row below the instruments, so it never covers a reading.
- * A plain tint instead of a blur, because blurring the live 3D view is costly. */
+/* A full 5 km mark: the one big moment between two goals. It stands alone in the open scene, well below
+ * the sensor strip and far above the running goals, and shares the lettering with the watts. */
 .kilometre-mark {
-  position: relative;
-  isolation: isolate;
-  grid-column: 2;
-  justify-self: center;
-  display: flex;
-  align-items: baseline;
-  max-width: 100%;
-  padding: 0.5em 2.5em 0.5em 1.4em;
-  white-space: nowrap;
-  color: #e4e6ea;
-  font-size: clamp(13px, 1.04vw, 18px);
-  font-weight: 560;
-  line-height: 1.1;
+  --size: clamp(76px, min(10.4vw, 16.5vh), 190px);
+  display: grid;
+  justify-items: center;
+  margin-top: clamp(0px, 1.6vh, 20px);
+  font-size: clamp(14px, 1.18vw, 21px);
+  font-weight: 600;
+  line-height: 1.25;
   letter-spacing: -0.01em;
-  text-shadow: 0 1px 4px #08091066;
   animation:
-    arrival 0.48s var(--smooth),
+    message-in 0.6s var(--smooth),
     fade 0.35s 4.65s reverse forwards;
 }
-.kilometre-mark::before,
-.kilometre-mark::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  transform: skewX(-14.574deg);
-}
-.kilometre-mark::before {
-  left: 0;
-  background: linear-gradient(100deg, #1b1f26d1, #171a21ad);
-}
-.kilometre-mark::after {
-  width: 1.1em;
-  background: linear-gradient(
-    90deg,
-    var(--lime) 0 22%,
-    transparent 0 39%,
-    #5fd070 0 61%,
-    transparent 0 78%,
-    #2aa79f 0
-  );
-}
-.kilometre-mark b {
-  margin-right: 0.24em;
+.kilometre-mark > b {
   font:
-    italic 800 2.1em/1 'Strom Race',
+    italic 800 var(--size) / 0.8 'Strom Race',
     var(--number);
   font-variant-numeric: tabular-nums;
-  color: #fff;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.kilometre-mark > b i {
+  font-size: 0.5em;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--lime);
+}
+.kilometre-mark .mark-line {
+  width: calc(var(--size) * 1.55);
+  height: max(5px, calc(var(--size) * 0.058));
+  margin-block: calc(var(--size) * 0.14) calc(var(--size) * 0.1);
 }
 .kilometre-mark small {
-  position: relative;
-  min-width: 0;
-  margin-left: 0.9em;
-  padding-left: 1em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: max(11px, 0.86em);
+  font-size: 1em;
 }
 .kilometre-mark small::before {
   content: '';
-  position: absolute;
-  left: 0.2em;
-  top: 0;
-  bottom: 0;
+  display: inline-block;
   width: 1px;
-  transform: skewX(-14.574deg);
-  background: #ffffff52;
+  height: 0.95em;
+  margin: 0 0.75em 0 0.5em;
+  vertical-align: -0.1em;
+  transform: skewX(var(--slant));
+  background: #ffffff8f;
 }
-@media (max-width: 719px) and (min-height: 521px), (max-width: 559px) {
+.kilometre-mark em {
+  margin-top: 0.12em;
+  font:
+    italic 800 1.65em/1.1 'Strom Race',
+    var(--number);
+  text-transform: uppercase;
+  color: var(--lime);
+}
+/* The mark of a ride that is paused at the same moment steps back behind the pause. */
+.ride-notice[data-paused] ~ .kilometre-mark {
+  --size: clamp(46px, min(4.4vw, 7vh), 76px);
+  margin-top: 0;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 1.1em;
+  text-align: left;
+}
+.ride-notice[data-paused] ~ .kilometre-mark > b {
+  grid-row: 1 / 3;
+}
+.ride-notice[data-paused] ~ .kilometre-mark :is(.mark-words, em) {
+  justify-self: start;
+}
+.ride-notice[data-paused] ~ .kilometre-mark .mark-line {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-block: 0.45em 0;
+}
+/* Low windows: the words move beside the number instead of below it. */
+@media (max-height: 520px) {
   .kilometre-mark {
-    grid-column: 1 / -1;
+    --size: clamp(46px, 17vh, 80px);
+    grid-template-columns: auto auto;
+    align-items: center;
+    column-gap: 16px;
+    margin-top: 0;
+    font-size: 13px;
+    text-align: left;
   }
-}
-@media (max-width: 719px), (max-height: 520px) {
-  .kilometre-mark {
-    padding-block: 0.35em;
-    font-size: 12px;
+  .kilometre-mark > b {
+    grid-row: 1 / 3;
+  }
+  .kilometre-mark .mark-words {
+    align-self: end;
+    justify-self: start;
+  }
+  .kilometre-mark em {
+    align-self: start;
+    justify-self: start;
+    font-size: 1.5em;
+  }
+  .kilometre-mark .mark-line {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 4px;
+    margin-block: 6px 0;
+  }
+  .ride-notice[data-paused] ~ .kilometre-mark {
+    --size: 40px;
   }
 }

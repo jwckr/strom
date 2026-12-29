@@ -171,6 +171,7 @@ export function Dashboard(props: DashboardProps) {
       const release = await reserveRecording(id)
       try {
         await ride.journal.remove(id, revision)
+        ride.forgetReturn(id)
       } finally {
         release()
       }

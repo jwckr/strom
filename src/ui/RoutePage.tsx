@@ -29,6 +29,8 @@ import { useLanePage } from './lanePage'
 import { distance, grade, km, routeLines } from './format'
 import './route-page.css'
 
+const profileBase = 112,
+  profileRise = 66
 const steps = 400,
   pixels = 2300,
   tilt = (54 * Math.PI) / 180
@@ -206,12 +208,20 @@ function bounds(land: Survey, camera: Camera) {
 /** Keep the scale on a turn until a marker would reach the live toolbar,
  * profile or the copy on the left. Scaling distance, ground and relief
  * together leaves the perspective intact. */
-function turnMap(land: Survey, base: Camera, by: number, size: Size, top: number, bottom: number) {
+function turnMap(
+  land: Survey,
+  base: Camera,
+  by: number,
+  size: Size,
+  top: number,
+  bottom: number,
+  controls: number,
+) {
   const c = { ...base, heading: base.heading + by }
   if (!by || !top) return c
   const { width, u, narrow } = size
   const gap = 15 * u + 4
-  const left = gap + (narrow ? 0 : Math.min(width * 0.49, 558 * u))
+  const left = gap + (narrow ? 0 : controls || Math.min(width * 0.49, 558 * u))
   const right = width - gap
   const ceiling = top + gap,
     floor = bottom - gap
@@ -227,15 +237,21 @@ function turnMap(land: Survey, base: Camera, by: number, size: Size, top: number
 }
 
 /** Frame the whole loop with room for the controls. */
-function frame(land: Survey, { width, height, u, narrow }: Size, mapBottom: number): Camera {
+function frame(
+  land: Survey,
+  { width, height, u, narrow }: Size,
+  mapBottom: number,
+  mapTop: number,
+  mapLeft: number,
+): Camera {
   const box = narrow
     ? {
         left: 32 * u,
-        top: Math.min(mapBottom - 60, 200 * u + 22),
+        top: Math.min(mapBottom - 60, mapTop),
         right: width - 32 * u,
         bottom: mapBottom - 14 * u,
       }
-    : { left: 590 * u, top: Math.min(196 * u, height * 0.28), right: width - 90 * u, bottom: mapBottom }
+    : { left: mapLeft, top: Math.min(196 * u, height * 0.28), right: width - 90 * u, bottom: mapBottom }
   // Keep the relief proportional to the available space. The extrusion alone
   // used to fill a short window and the camera would shrink the course to a dot.
   const relief = Math.min(u, Math.max(0.08, (box.bottom - box.top) / 390))
@@ -339,10 +355,14 @@ export function RoutePage(props: RoutePageProps) {
   const landscape = measured.width >= 520 && measured.width >= measured.height * 1.16
   const compact = landscape && measured.height < 630 && !live && !plan
   const stacked = !landscape || (!live && !compact)
-  const size = useMemo(
-    () => (measured.narrow && !stacked ? { ...measured, narrow: false } : measured),
-    [measured, stacked],
-  )
+  // Portrait tablets stack the whole editor between the map and the profile.
+  // Leave room for two title lines and the pennants above the highest climb.
+  const portraitTablet = !live && measured.narrow && measured.width >= 680
+  const size = useMemo(() => {
+    if (portraitTablet)
+      return { ...measured, u: Math.min(measured.u, measured.height / 1080, measured.width / 740) }
+    return measured.narrow && !stacked ? { ...measured, narrow: false } : measured
+  }, [measured, stacked, portraitTablet])
   const ground = useRef<HTMLCanvasElement>(null)
   const wallCanvas = useRef<HTMLCanvasElement>(null)
   const [turned, turnTo] = useState<{ course: Circuit; by: number }>()
@@ -353,14 +373,24 @@ export function RoutePage(props: RoutePageProps) {
   const land = surveyOf(course)
   const profileScale = Math.min(u, height / (narrow || height < 540 ? 1350 : 900))
   const mapBottom = narrow ? height * (plan ? 0.445 : 0.47) : height - profileScale * 268
-  const settled = useMemo(() => frame(land, size, mapBottom), [land, size, mapBottom])
+  const pickerBottom = Math.max(86, 118 * u) + 52 * u + 12
+  const mapTop = portraitTablet ? pickerBottom + 72 * u : 200 * u + 22
+  const fullEditor = !live && width >= 680 && height > 540
+  const mapLeft = fullEditor && !compact ? (plan ? 630 : 720) * u : 590 * u
+  // Room for the start picker, or the wider row of navigation arrows.
+  const controls = fullEditor && !narrow ? mapLeft - 24 * u : 0
+  const settled = useMemo(
+    () => frame(land, size, mapBottom, mapTop, mapLeft),
+    [land, size, mapBottom, mapTop, mapLeft],
+  )
   const by = turned?.course === course ? turned.by : 0
   const barBottom = live
     ? (narrow ? 18 * u + Math.max(40, 42 * u) : 52 * u + Math.max(20, 24 * u)) + 4
     : 0
+  const labelTop = narrow && !live ? pickerBottom : fullEditor ? (plan ? 90 : 155) * u : barBottom
   const camera = useMemo(
-    () => turnMap(land, settled, by, size, barBottom, mapBottom),
-    [land, settled, by, size, barBottom, mapBottom],
+    () => turnMap(land, settled, by, size, fullEditor ? labelTop : barBottom, mapBottom, controls),
+    [land, settled, by, size, fullEditor, labelTop, barBottom, mapBottom, controls],
   )
   const wall = useMemo<Wall>(
     () =>
@@ -409,6 +439,13 @@ export function RoutePage(props: RoutePageProps) {
   // Elevation strip along the lower edge
   const max = Math.floor(course.length)
   const strip = { top: height - 198 * profileScale, height: 198 * profileScale, side: 48 * u }
+  // The graph scales with height, but the start sign and its stem scale with
+  // the type. Include both in the slider's hit area, independent of position.
+  const crest = (profileBase - profileRise) * profileScale
+  const stem = 18 * u
+  // The shared flag is 1.05 em high, with another 0.58 em of vertical padding.
+  const headroom = 1.63 * Math.max(13, 20 * u) + stem + 8
+  const scrubHeight = strip.height + (fullEditor ? Math.max(0, headroom - crest) : 0)
   const across = (at: number) => strip.side + (at / course.length) * (width - 2 * strip.side)
   // The return action extends into the profile in portrait. Reserve its footprint
   // plus the label height even where a hill would lift the marker behind it.
@@ -441,7 +478,7 @@ export function RoutePage(props: RoutePageProps) {
   const leg = partial ? routeLeg() : undefined
   const drop = useMemo(() => {
     const y = (at: number) =>
-      (112 - ((elevation(course, at) - land.low) / land.rise) * 66) * profileScale
+      (profileBase - ((elevation(course, at) - land.low) / land.rise) * profileRise) * profileScale
     const points = Array.from({ length: 431 }, (_, i) => {
       const x = -10 + ((width + 20) * i) / 430
       return [x, y(((x - 48 * u) / (width - 96 * u)) * course.length)]
@@ -474,13 +511,13 @@ export function RoutePage(props: RoutePageProps) {
     : finishAt !== undefined &&
       Math.min(Math.abs(finishAt - position), course.length - Math.abs(finishAt - position)) <= 15
   const picker = useCoursePicker(!live && !narrow, size)
-  const labelTop = narrow && !live ? Math.max(86, 118 * u) + 52 * u + 12 : barBottom
   const signs = mapPennants(start, same ? undefined : finish, {
     width,
     u,
     top: labelTop,
+    left: controls,
     picker: picker.box,
-    bottom: narrow ? mapBottom : strip.top,
+    bottom: narrow ? mapBottom : height - scrubHeight,
     live: !!live,
     combined: same,
   })
@@ -660,7 +697,12 @@ export function RoutePage(props: RoutePageProps) {
   const wasListed = useRef(false)
   const planning = !!plan
   useLayoutEffect(() => {
-    if (listed) list.current?.children[current]?.scrollIntoView({ block: 'nearest' })
+    if (listed) {
+      const selected = list.current?.children[current]
+      selected?.scrollIntoView({ block: 'nearest' })
+      if (planning && !wasListed.current && selected instanceof HTMLElement)
+        selected.focus({ preventScroll: true })
+    }
     if (planning && !listed && wasListed.current) {
       page.current
         ?.querySelector<HTMLButtonElement>('.wish-places button')
@@ -693,7 +735,7 @@ export function RoutePage(props: RoutePageProps) {
       }
       data-narrow={narrow || undefined}
       data-compact={compact || undefined}
-      style={{ '--u': u + 'px', '--profile-height': strip.height + 'px' } as CSSProperties}
+      style={{ '--u': u + 'px', '--profile-height': scrubHeight + 'px' } as CSSProperties}
       onCancel={(e) => {
         e.preventDefault()
         if (listed) showList(false)
@@ -906,7 +948,12 @@ export function RoutePage(props: RoutePageProps) {
               </ol>
             )}
             <div className="route-go">
-              <button type="button" className="lane-button" onClick={live ? close : apply}>
+              <button
+                type="button"
+                className="lane-button"
+                data-plan-switch={live ? undefined : ''}
+                onClick={live ? close : apply}
+              >
                 <span>
                   {live ? t('Zurück zur Fahrt', 'Back to the ride') : t('Hier starten', 'Start here')}
                 </span>
@@ -942,7 +989,7 @@ export function RoutePage(props: RoutePageProps) {
         )}
       </div>
       {listed && (
-        <div className="route-list">
+        <div className="route-list" data-plan-switch={plan ? 'places' : undefined}>
           <header>
             <h2>{t('Startpunkt', 'Start point')}</h2>
             <button
@@ -1078,7 +1125,7 @@ export function RoutePage(props: RoutePageProps) {
           className="route-from"
           style={{
             left: across(position),
-            top: Math.max(profileLabelTop, strip.top + drop.y(position) - 18 * u),
+            top: Math.max(profileLabelTop, strip.top + drop.y(position) - stem),
             bottom: 52 * profileScale,
           }}
         >
@@ -1104,7 +1151,7 @@ export function RoutePage(props: RoutePageProps) {
           'aria-valuetext': Math.round(position) + ' m · ' + nameAt(position),
           onKeyDown: key,
         })}
-        style={{ height: strip.height }}
+        style={{ height: scrubHeight }}
         onPointerDown={(e) => {
           if (e.button) return
           e.currentTarget.setPointerCapture(e.pointerId)

@@ -5,6 +5,7 @@ import { loadDetailImages, makeMaterial } from './material'
 import { buildMesh, meshFromRadii, refine } from './mesh'
 import { levelPromenade } from './promenade'
 import { cutWall } from './wall'
+import { cutTerrace, guards, onTerrace } from '../golzheim/terrace'
 import { inTurns } from './turns'
 
 type Point = { x: number; y: number; z: number }
@@ -36,7 +37,10 @@ export async function createTerrain(options: Options, signal?: AbortSignal, step
   signal?.throwIfAborted()
   levelPromenade(heights, grid, options.route)
   cutWall(heights, grid, options.lowerQuay ?? [])
-  const ground = groundSampler(heights, grid)
+  cutTerrace(heights, grid, options.route)
+  const relief = groundSampler(heights, grid)
+  const ground = onTerrace(relief, options.route)
+  const kept = guards(relief, options.route)
   const start = options.route[0]
   if (!start || options.route.some(p =>
     p.x < grid.X + 4 || p.x > grid.X + grid.W - 4 || p.z < grid.Z + 4 || p.z > grid.Z + grid.H - 4 ||
@@ -49,13 +53,13 @@ export async function createTerrain(options: Options, signal?: AbortSignal, step
   try {
     signal?.throwIfAborted()
     if (step) {
-      const radii = await inTurns(refine(heights, grid, options.route, options.lowerQuay), step, signal)
+      const radii = await inTurns(refine(heights, grid, options.route, options.lowerQuay, kept), step, signal)
       // Allocating the buffers and the first triangulation share a fresh turn.
       await step()
       signal?.throwIfAborted()
       mesh = meshFromRadii(heights, radii, material, grid)
     } else {
-      mesh = buildMesh(heights, material, grid, options.route, options.lowerQuay)
+      mesh = buildMesh(heights, material, grid, options.route, options.lowerQuay, kept)
     }
     mesh.update(start.x, start.z)
   } catch (error) {
@@ -71,6 +75,7 @@ export async function createTerrain(options: Options, signal?: AbortSignal, step
       mesh.update(x, z)
     },
     ground,
+    relief,
     dispose() {
       if (!mesh) return
       mesh.dispose()

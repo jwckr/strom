@@ -53,5 +53,15 @@ const sections = restored.ok
 
 - Jeder Abschnitt nennt sein eigenes Soll und daneben die Messung. Die Zeit im Pulsbereich ist die Summe der
   Abschnitte mit ihren jeweiligen Grenzen, nie die ganze Fahrt mit dem letzten Bereich.
+- Im Hauptteil kann ein Tastendruck das Wattziel ändern, ohne einen neuen Abschnitt anzulegen.
+  Steht das letzte Ziel nur für einen Teil der Fahrt fest, zeigt der Rückblick „zuletzt“ und lässt
+  den Vergleich mit der mittleren Leistung weg. Das gilt auch, wenn die Rolle beispielsweise 120 W
+  anfordert und ein Wunsch von 122 W auf demselben Rasterschritt liegt. Eine fehlende oder gekürzte
+  Vorgeschichte wird nicht ergänzt.
+- Die Auswertung vergleicht bei einem festen Ziel ohne Regelung weiterhin mit dem Plan. Mit Regelung
+  darf die Aktivierung oder ein sanfter Wiederantritt zusammen höchstens fünf Prozent der Abschnittszeit
+  ausmachen. Kurz zurückgenommene Änderungen zählen, sobald ihre Abweichungen die mittlere Vorgabe
+  um mindestens ein halbes Watt verschieben können. Ein durch den Hauptteil begrenzter Cooldown
+  wird nicht am höheren Planwert gemessen.
 - Lag die gespeicherte Uhr mindestens eine Sekunde zurück, nennt die Ansicht die Stelle, ab der Wechsel aus dem Plan folgen.
 - Ohne Workout, bei Probefahrten und bei unbrauchbaren Daten erscheint nur der Grund, kein Wert.

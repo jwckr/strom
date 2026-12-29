@@ -1,10 +1,10 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RideFrame } from '../ride'
 import type { Activity } from '../storage/journal'
-import type { Section } from '../workout'
-import { watts, zone } from '../workout/testing'
+import { storeWorkout, type Section } from '../workout'
+import { rig, watts, zone } from '../workout/testing'
 import { WorkoutReport } from './WorkoutReport'
 
 vi.stubGlobal('innerWidth', 1600)
@@ -24,7 +24,11 @@ const workout = {
   ceilingWatts: null,
   heldWatts: null,
 }
-function markup(entry: object = {}, recorded: (second: number) => object = () => ({})) {
+function markup(
+  entry: object = {},
+  recorded: (second: number) => object = () => ({}),
+  Page = WorkoutReport,
+) {
   const samples = Array.from(
     { length: 180 },
     (_, i) =>
@@ -41,7 +45,7 @@ function markup(entry: object = {}, recorded: (second: number) => object = () =>
     entry: { source: 'trainer', status: 'saved', route: 'long', startedAt, workout, state, ...entry },
     samples,
   } as unknown as Activity
-  return renderToStaticMarkup(createElement(WorkoutReport, { activity, close: () => {} }))
+  return renderToStaticMarkup(createElement(Page, { activity, close: () => {} }))
 }
 
 /** What is on the page before anything is opened. */
@@ -180,4 +184,57 @@ it.each([
   expect(html).toContain('Zur Auswertung')
   expect(html).not.toContain('workout-row')
   expect(html).not.toMatch(/\d (W|bpm)\b/)
+})
+
+describe('a goal corrected by single watts', () => {
+  afterEach(() => void vi.resetModules())
+  /** The trainer only takes steps of 5 W, so two watts more never became a request. */
+  function corrected(by = 2) {
+    const r = rig({ main: { goal: watts(120) } })
+    r.engage({ device: { minWatts: 30, maxWatts: 600, stepWatts: 5 } })
+    r.ride(170)
+    for (let i = 0; i < by; i++) r.send({ type: 'adjust', by: 1 })
+    r.ride(10)
+    expect(r.state.requests.map((request) => request.watts)).toEqual([120])
+    return { workout: storeWorkout(r.state) }
+  }
+
+  it('is named as the last one, without a distance and without a mark', () => {
+    const html = markup(corrected())
+    const [row] = html.split('<li class="workout-row').slice(1)
+    expect(row).toContain('<strong><small>zuletzt</small> 122 W</strong>')
+    expect(row).toContain('101<small> W')
+    expect(html).not.toMatch(
+      /W (über|unter) Soll|im Soll|Strich = Soll|class="workout-lane"[^>]*><i[^>]*><\/i><b/,
+    )
+    expect(html).toContain('<b>Zuletzt</b> Ziel am Ende des Abschnitts.')
+    expect(closed(html)).not.toContain('Ziel am Ende')
+  })
+
+  it('leaves an untouched goal and its comparison as they were', () => {
+    const html = markup(corrected(0))
+    expect(html).toContain('<strong>120 W</strong>')
+    expect(html).toContain('19 W unter Soll')
+    expect(html).toContain('Strich = Soll')
+    expect(html).not.toMatch(/zuletzt/i)
+  })
+
+  it('says the same in English', async () => {
+    vi.resetModules()
+    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'strom-sprache' ? 'en' : null) })
+    const { WorkoutReport: English } = await import('./WorkoutReport')
+    vi.stubGlobal('localStorage', undefined)
+    const html = markup(corrected(), undefined, English)
+    expect(html).toContain('<strong><small>last</small> 122 W</strong>')
+    expect(html).toContain('<b>Last</b> Goal at the end of the section.')
+    expect(html).not.toMatch(/(above|below) Target|on target|Line = target|zuletzt/i)
+    expect(markup(corrected(0), undefined, English)).toContain('19 W below target')
+    const adjusted = markup({ workout: { ...workout, clock: 160 } }, undefined, English)
+    expect(adjusted).toContain('previously 120–130 bpm')
+    expect(adjusted).toContain('1 adjustment')
+    expect(adjusted).toContain('Added from the plan</b> from 02:40')
+    expect(adjusted).toContain('Workout saved until 02:40.')
+    expect(adjusted).not.toMatch(/vorher|angepasst|>Ab | ab |02:40 \./)
+    expect(adjusted).toContain('<span class="hidden">From </span>')
+  })
 })

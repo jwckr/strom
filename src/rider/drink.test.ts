@@ -50,6 +50,30 @@ describe.each(['man', 'woman'] as const)('drinking while riding · %s', (athlete
     }
   }
 
+  it('keeps the reaching elbow smooth at high cadence, also when the bars turn', () => {
+    const { seek, dispose, elbow } = setup('slim')
+    const forearm = elbow('Right')
+    const last = new Quaternion()
+    let fastest = 0
+    // At full effort the shoulders rock with the crank; vary the phase at which
+    // the hand leaves the hood instead of sampling one revolution in one gear.
+    for (const turn of [-0.08, 0, 0.08]) {
+      for (const rpm of [60, 109, 120]) {
+        for (let start = 0; start < 12; start++) {
+          for (let i = 20; i <= 50; i++) {
+            const t = i / 60
+            const phase = 2 * Math.PI * (start / 12 + (rpm * t) / 60)
+            seek({ seconds: 1 + t, along: 0, phase }, 11, rpm, 1, turn, 0, t / DRINK_DURATION_S)
+            if (i > 20) fastest = Math.max(fastest, last.angleTo(forearm.quaternion))
+            last.copy(forearm.quaternion)
+          }
+        }
+      }
+    }
+    dispose()
+    expect(fastest).toBeLessThan(0.18)
+  })
+
   it('can seek directly and restores the entire normal pose, including the fingers and shirt', () => {
     const { root, update, dispose } = setup()
     function snapshot(phase?: number) {
@@ -199,6 +223,72 @@ describe.each(['man', 'woman'] as const)('drinking while riding · %s', (athlete
       }
     }
     dispose()
+  })
+
+  it('lifts the bottle out of its cage without touching the lip again', () => {
+    const { seek, root, get, bottle, dispose } = setup()
+    // The bottle is round. Its outline gives the radius at every height.
+    const shape = bottle.geometry.attributes.position
+    const outline = new Map<number, number>()
+    for (let i = 0; i < shape.count; i++) {
+      const height = +shape.getY(i).toFixed(5)
+      outline.set(height, Math.max(outline.get(height) ?? 0, Math.hypot(shape.getX(i), shape.getZ(i))))
+    }
+    const rows = [...outline].sort((a, b) => a[0] - b[0]).map(([y, r]) => v(r, y))
+    // Faces of the lower cage, found by place. Sample them along both edges.
+    const mesh = get('Contact points and cages') as Mesh
+    const { position } = mesh.geometry.attributes
+    const index = mesh.geometry.index!.array
+    const cage: Vector3[] = []
+    for (let i = 0; i < index.length; i += 3) {
+      const face = [0, 1, 2].map((k) => v().fromBufferAttribute(position, index[i + k]))
+      if (!face.every(({ y, z }) => z < 0 && z > -0.26 && y > 0.43 && y < 0.74)) continue
+      for (let a = 0; a <= 4; a++)
+        for (let b = 0; a + b <= 4; b++)
+          cage.push(
+            v()
+              .addScaledVector(face[0], 1 - (a + b) / 4)
+              .addScaledVector(face[1], a / 4)
+              .addScaledVector(face[2], b / 4),
+          )
+    }
+    expect(cage.length).toBeGreaterThan(1000)
+    const local = new Matrix4(),
+      p = v(),
+      on = v(),
+      run = new Line3()
+    let least = Infinity
+    // From the end of the straight draw to well beside the bars, eight steps per frame.
+    for (let t = 0.214; t <= 0.25; t += 1 / (8 * 60 * DRINK_DURATION_S)) {
+      seek({ seconds: 1, along: 0, phase: 0 }, 8, 80, 0.5, 0, 0, t)
+      root.updateMatrixWorld()
+      local.copy(bottle.matrixWorld).invert().multiply(mesh.matrixWorld)
+      for (const point of cage) {
+        p.copy(point).applyMatrix4(local)
+        p.set(Math.hypot(p.x, p.z), p.y, 0)
+        if (p.x > 0.06 || p.y > 0.12) continue
+        // The base closes the outline towards the axis.
+        const inside =
+          p.y > 0 &&
+          rows.some(
+            (r, i) =>
+              i &&
+              p.y <= r.y &&
+              p.y >= rows[i - 1].y &&
+              p.x <
+                rows[i - 1].x +
+                  ((r.x - rows[i - 1].x) * (p.y - rows[i - 1].y)) / (r.y - rows[i - 1].y || 1),
+          )
+        if (inside) least = -1
+        for (let i = 0; i < rows.length; i++) {
+          run.set(i ? rows[i - 1] : v(0, rows[0].y), rows[i])
+          least = Math.min(least, run.closestPointToPoint(p, true, on).distanceTo(p))
+        }
+      }
+    }
+    dispose()
+    expect(Number.isFinite(least)).toBe(true)
+    expect(least).toBeGreaterThan(0.0008)
   })
 
   it('clears the knees at different crank angles and passes beside the bars, frame and jersey', () => {

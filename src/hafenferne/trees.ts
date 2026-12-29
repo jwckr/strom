@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import {
   Float32BufferAttribute,
   InstancedBufferAttribute,
@@ -104,8 +105,7 @@ export function trees(crowns: Crown[]) {
     },
   })
   material.onBeforeCompile = (shader, renderer) => {
-    if (renderer.getContext().getContextAttributes()?.antialias)
-      shader.defines = { ...shader.defines, CANOPY_MSAA: 1 }
+    if (hasCoverage(renderer)) shader.defines = { ...shader.defines, CANOPY_MSAA: 1 }
   }
   const mesh = new Mesh(geometry, material)
   mesh.name = 'Hafenferne · Bäume auf der Lausward'

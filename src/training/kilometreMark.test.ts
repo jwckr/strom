@@ -6,6 +6,7 @@ import { click } from '../ambience/cue'
 import { Journal } from '../storage/journal'
 import { Hud } from '../ui/Hud'
 import { KilometreMark } from '../ui/KilometreMark'
+import { RideMessages } from '../ui/RideMessages'
 import { defaults, normalize, readProfile, type Profile } from './profile'
 import { Workout } from './session'
 import { rideSound } from './sound'
@@ -127,7 +128,7 @@ function hudProps(ride: Workout, message = '') {
 }
 const hud = (ride: Workout, message = '') =>
   renderToStaticMarkup(createElement(Hud, hudProps(ride, message)))
-/** Where React finds the mark in the cockpit. The same place and key keep the element on the page,
+/** Where React finds the mark among the messages of the cockpit. The same place and key keep the element on the page,
  * so that neither its animation starts over nor a screen reader announces it again. */
 function slot(ride: Workout, message = '') {
   const find = (node: ReactNode, path: string): string | undefined => {
@@ -141,7 +142,7 @@ function slot(ride: Workout, message = '') {
       return find((node as ReactElement<{ children?: ReactNode }>).props.children, path + '>')
     }
   }
-  return find(Hud(hudProps(ride, message)), '')
+  return find(RideMessages({ ride, message, lookBack: () => {} }), '')
 }
 const settle = () => new Promise((done) => setTimeout(done))
 /** Ride up to a few metres before 5000 m, then on in display frames until the mark is crossed. */
@@ -178,7 +179,7 @@ it('announces 5000 m once after 14:50 of active riding, a rest not counted', asy
   // The readings come first and stay complete, the message follows outside of them.
   expect(html.indexOf('kilometre-mark')).toBeGreaterThan(html.indexOf('</section>'))
   expect(text).toMatch(/Distanz 5,0\d? km.*Fahrzeit 00:14:\d\d/)
-  expect(html).not.toContain('class="highlight"')
+  expect(html).not.toContain('ride-cheer')
 
   for (let i = 0; i < 6; i++) second()
   expect(hud(ride)).not.toContain('kilometre-mark')
@@ -211,7 +212,7 @@ it.each([0, 1, 2, 3])(
     if (frames < 3) expect(open()).toBe(1)
     await vi.waitFor(() => expect(open()).toBe(0))
     expect(clicks).toHaveLength(1)
-    expect(words(hud(ride))).toMatch(/Manuell pausiert.*5 km gefahren/)
+    expect(words(hud(ride))).toMatch(/Pause Rückblick 5 km gefahren/)
     expect(slot(ride)).toBe(place)
 
     ms += 1000

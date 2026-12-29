@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
+import { bays, outlet } from '../../golzheim/profile'
 import { circuits, type Circuit } from '../course'
-import { placement } from '../finishLine/placement'
+import { banner, placement, plate } from '../finishLine/placement'
 import { surveyed, terrain } from '../finishLine/terrain.fixture'
 import { offset } from '../path'
 import { obstacle } from './openGround.fixture'
-import { gather, pointAt, type Spot } from './sites'
+import { along, body, gather, pointAt, type Spot } from './sites'
 import { track } from './survey.fixture'
 import { tracks, points } from './zones'
 
@@ -56,6 +57,44 @@ it.each([circuits.long, circuits.havel])(
 const share = { long: [11, 42], havel: [12, 50] } as const
 const kinds = ['DGM1', 'Rückfall'] as const
 const same = (a: Spot, b: Spot) => a.member === b.member && Math.hypot(a.x - b.x, a.z - b.z) < 1e-6
+
+it.each(kinds)(
+  'fills gaps beside both ends of the Golzheim walk on %s',
+  async (kind) => {
+    const course = circuits.city
+    if (kind === 'DGM1' && !surveyed(course)) return
+    const ground = await terrain(course, kind)
+    for (const back of [bays[0].from, bays[bays.length - 1].to]) {
+      const end = Math.floor(course.length - back)
+      let recovered = 0
+      for (let s = end - outlet - along; s <= end + outlet + along; s += 0.25) {
+        const old = strips(course, s, ground)
+        const now = gather(course, s, ground)
+        expect(old.every((p) => now.some((q) => same(p, q)))).toBe(true)
+        if (!old.length && now.length) {
+          recovered++
+          // View from beyond the finish: a group in line with the left panel
+          // needs the raised lettering. The new places on the right stand outside the mast.
+          for (const m of placement(course, s, ground).masts)
+            for (const p of now) {
+              if (p.right > 0 && m.side > 0)
+                expect(p.right - m.pole).toBeGreaterThan(plate.half + body.reach)
+              if (m.side < 0 && p.along > 0 && Math.abs(p.right - m.centre) < body.feet)
+                expect(m.bottom).toBe(banner.raised)
+            }
+        }
+        for (const p of now) {
+          const neighbours = now.filter((q) => q !== p)
+          const distance = Math.min(...neighbours.map((q) => Math.hypot(p.x - q.x, p.z - q.z)))
+          expect(distance).toBeGreaterThanOrEqual(0.9)
+          expect(distance).toBeLessThan(2.1)
+        }
+      }
+      expect(recovered).toBeGreaterThan(0)
+    }
+  },
+  30_000,
+)
 
 describe.each([circuits.long, circuits.havel])('$title', (course: Circuit) => {
   it.each(kinds)('keeps clear positions at the lap finish on %s', { timeout: 30_000 }, async (kind) => {
@@ -125,7 +164,7 @@ describe.each([circuits.long, circuits.havel])('$title', (course: Circuit) => {
 })
 
 it('reads each surveyed seat at the exact metre and lateral offset', () => {
-  for (const course of [circuits.long, circuits.havel]) {
+  for (const course of [circuits.city, circuits.long, circuits.havel]) {
     for (const [key, side] of [
       ['left', -1],
       ['right', 1],

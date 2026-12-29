@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import { DoubleSide, MeshDepthMaterial, RGBADepthPacking, MeshLambertMaterial, Vector3 } from 'three'
 import { grainMap, plants } from './atlas'
 
@@ -64,6 +65,16 @@ const crop = /* glsl */ `
   fieldUv=grain;
 `
 
+// Graphics cards may dither a partial alpha over neighbouring pixels. On dense
+// grass that adds up to a dot pattern fixed to the screen. A whole number of
+// samples leaves nothing to dither. Zero or one keeps the alpha as it is.
+const wholeSamples = /* glsl */ `
+  uniform float fieldSamples;
+  float wholeSamples(const in float alpha) {
+    return fieldSamples>1. ? floor(alpha*fieldSamples+.5)/fieldSamples : alpha;
+  }
+`
+
 const cards = /* glsl */ `
   vec4 texel = textureGrad(map,fieldUv.xy,clamp(dFdx(fieldUv.xy),-.018,.018),
     clamp(dFdy(fieldUv.xy),-.018,.018));
@@ -71,6 +82,19 @@ const cards = /* glsl */ `
   float planar=abs(dx.x*dy.y-dx.y*dy.x)/max(.00000001,dot(dx,dx)+dot(dy,dy));
   float cover = smoothstep(.1,.77,texel.a) * fieldUv.z * smoothstep(.004,.086,planar);
   #ifdef FIELD_AA
+    // Intermediate alpha values can lock a whole distant crown to a
+    // screen-space sample pattern. Choose the closest complete sample count.
+    // Keep the original close-up and ease into the far edge while fading.
+    if (crownSamples>1. && fieldUv.z<1.) {
+      const float leafBlendStart = .76;
+      const float nativeCoverageStart = .91;
+      float t=fieldUv.z;
+      float farCover=smoothstep(.13,.43,texel.a)*t*(1.-.14*(1.-t))*smoothstep(.004,.086,planar);
+      float leaf=mix(farCover,cover,smoothstep(leafBlendStart,1.,t));
+      float stepCover=floor(leaf*crownSamples+.5)/crownSamples;
+      cover=mix(stepCover,cover,smoothstep(nativeCoverageStart,1.,t));
+    }
+    cover=wholeSamples(cover);
     if(cover<.045) discard;
     diffuseColor.a = cover;
   #else
@@ -100,6 +124,10 @@ export function materials() {
   const viewer = new Vector3()
   const grain = grainMap(),
     atlas = plants()
+  // Movie and canvas can use different sample counts, even with the same
+  // shader. Share one GPU query per output across all the field layers.
+  const counts = new WeakMap<object, number>()
+  const samples = { value: 0 }
   function layer(sprays: boolean, range: number) {
     const m = new MeshLambertMaterial({
       map: sprays ? atlas : grain,
@@ -108,11 +136,29 @@ export function materials() {
       alphaToCoverage: true,
     })
     m.customProgramCacheKey = () => 'Ackerbogen-' + sprays
+    const crown = sprays && range === reach.trees
+    const field = range === reach.close || range === reach.stand
+    if (crown || field)
+      m.onBeforeRender = (renderer) => {
+        const gl = renderer.getContext()
+        const output = renderer.getRenderTarget() ?? gl
+        let count = counts.get(output)
+        if (count === undefined) {
+          const n = hasCoverage(renderer) ? Number(gl.getParameter(gl.SAMPLES)) : 0
+          count = n > 1 ? n : 0
+          counts.set(output, count)
+        }
+        samples.value = count
+      }
     m.onBeforeCompile = (shader, renderer) => {
       shader.uniforms.viewer = { value: viewer }
       shader.uniforms.endRange = { value: range }
-      if (renderer.getContext().getContextAttributes()?.antialias)
-        shader.defines = { ...shader.defines, FIELD_AA: 1 }
+      const aa = hasCoverage(renderer)
+      if (aa) shader.defines = { ...shader.defines, FIELD_AA: 1 }
+      // Layers share programs. Set other uniforms explicitly to zero so
+      // an adjoining row of leaves never inherits the treatment of the grass.
+      if (sprays) shader.uniforms.crownSamples = crown ? samples : { value: 0 }
+      shader.uniforms.fieldSamples = field ? samples : { value: 0 }
       const io = 'centroid varying vec3 fieldUv;\n'
       const begin =
         crop +
@@ -136,6 +182,8 @@ export function materials() {
         shader.vertexShader.replace('#include <begin_vertex>', begin)
       shader.fragmentShader =
         varying +
+        (sprays ? 'uniform float crownSamples;\n' : '') +
+        wholeSamples +
         shader.fragmentShader
           .replace(
             '#include <map_fragment>',
@@ -144,6 +192,7 @@ export function materials() {
               : surface +
                   `
           #ifdef FIELD_AA
+            coverage=wholeSamples(coverage);
             if (coverage<.04) discard;
             diffuseColor.a=coverage;
           #else

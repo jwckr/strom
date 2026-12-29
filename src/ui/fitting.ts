@@ -3,6 +3,13 @@ import { drinkPhase } from '../rider/timing'
 import type { Motion } from '../world/renderer'
 import type { RiderStyle } from '../rider'
 
+/** The profile writer can reorder fields and omit undefined options. All choices are scalars. */
+export function sameOutfit(a: RiderStyle, b: RiderStyle) {
+  if (a === b) return true
+  const keys = Object.keys({ ...a, ...b }) as (keyof RiderStyle)[]
+  return keys.every((key) => a[key] === b[key])
+}
+
 export type Kit = NonNullable<RiderStyle['kit']>
 export const jerseys = [
   ['solid', t('Einfarbig', 'Plain'), t('Freie Farbwahl', 'Any colour')],
@@ -48,6 +55,21 @@ export function clubDesign(style: RiderStyle) {
     raceNumber: style.raceNumber ?? '759',
   }
 }
+
+export type Picture = { kit: Kit; style: RiderStyle }
+/** Changes with everything that is visible on the thumbnail of a kit. */
+export const pictureId = ({ kit, style }: Picture) =>
+  JSON.stringify([
+    style.athlete ?? 'man',
+    kit === 'club' ? clubDesign(style) : kit === 'solid' ? style.jersey : kit,
+  ])
+
+/** The kit room opens with the jerseys. An own design is seen closer, and from behind. */
+export const opening = ({ kit }: RiderStyle) =>
+  kit === 'club' ? { angle: -0.08, zoom: 1.5 } : { angle: -0.78, zoom: 1 }
+/** Height of the point in the middle of the picture. `low` looks at the feet or the bike. */
+export const focusAt = (zoom: number, low = false) =>
+  low ? 0.69 - (zoom - 1) * 0.31 : 0.775 + (zoom - 1) * 0.57
 
 /** Kept entirely separate from Workout. The preview has no clock, journal or sensor connections. */
 export function createFittingTour(distanceM: number) {

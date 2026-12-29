@@ -78,7 +78,7 @@ it('keeps the planted shoe in place as the player approaches and passes a stoppe
   const other = createCompanion(course, style, scene, lamps, contact)
   const stopped = at(300, 0)
   function draw(ms: number, ownM: number) {
-    const p = course.at(ownM, 3.8)
+    const p = course.ride(ownM, 3.8)
     other.update(ms, stopped, p, rideCamera(course, ownM, 'chase', false, p).eye, 720)
   }
   try {
@@ -121,7 +121,7 @@ it.each([
     const lamps = lamplight([], new Group())
     const contact = new Mesh(undefined, new MeshBasicMaterial())
     const other = createCompanion(course, style, scene, lamps, contact)
-    const p = course.at(m - 4, 3.8)
+    const p = course.ride(m - 4, 3.8)
     const { eye } = rideCamera(course, m - 4, 'cockpit', false, p)
     const follow = new Follow()
     const fix = {
@@ -294,7 +294,7 @@ it('uses the actual eye, surveyed lane, private materials and independent dusk l
     lamps,
     contact,
   )
-  const p = course.at(1500, 3.8)
+  const p = course.ride(1500, 3.8)
   const { eye } = rideCamera(course, p.distance, 'chase')
   const motion = { ...at(p.distance + course.length), opacity: 0.7 }
   for (let i = 0; i < 75; i++) companion.update(i * 20, motion, p, eye, 720)
@@ -326,7 +326,7 @@ it('uses the actual eye, surveyed lane, private materials and independent dusk l
   expect(scene.children).toHaveLength(0)
   const { clear } = preparePartnerLane(course)
   const s = (clear.findIndex((c) => c === 0) * course.length) / clear.length
-  companion.update(1530, at(s), course.at(s, 3.8), rideCamera(course, s, 'chase').eye, 720)
+  companion.update(1530, at(s), course.ride(s, 3.8), rideCamera(course, s, 'chase').eye, 720)
   expect(scene.children).toHaveLength(0)
   lamps.setDusk(false)
   companion.update(1600, motion, p, eye, 720)

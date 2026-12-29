@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Curtain, routeOrder } from './curtain'
+import { scenes, stills } from './routeMedia'
 import { curtainRest, measure, type Drawn, type LanePainter } from './lanes'
 
 /** Counts what reaches the page. */
@@ -18,16 +19,27 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   vi.stubGlobal('performance', { now: () => clock })
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 function setup() {
   const boxes = Object.fromEntries(
     routeOrder.map((id) => {
-      const image = { style: style(), src: '' }
+      const image = {
+        style: style(),
+        src: '',
+        onload() {},
+        getAttribute() {
+          return this.src
+        },
+      }
       const shade = { style: style() }
       const take = { style: style() }
       const box = {
         image,
+        take,
         style: style(),
         dataset: {} as Record<string, string>,
         classList: { add() {}, remove() {}, contains: () => false },
@@ -156,4 +168,26 @@ it('counts quick key presses from the new destination without dropping the secon
   curtain.advance(-1)
   frame(3250)
   expect(arrive).toHaveBeenLastCalledWith('city')
+})
+
+it('centres both riders in portrait even when only older photographs accompany the films', () => {
+  vi.spyOn(scenes, 'cover').mockReturnValue(undefined)
+  const { curtain, boxes } = setup()
+  curtain.resize(measure(768, 1024))
+  curtain.peek(true, false)
+  const x = (style: Record<string, string>) =>
+    style.transform ? parseFloat(style.transform.slice('translate3d('.length)) : 0
+  for (const light of ['day', 'sunset', 'dusk'] as const) {
+    curtain.setLight(light)
+    for (const id of routeOrder) {
+      curtain.setRoute(id)
+      const { image, take, style } = boxes[id]
+      image.onload()
+      const left = x(style) + x(take.style)
+      const width = parseFloat(take.style.width)
+      expect(left + 0.707 * width).toBeCloseTo(384)
+      const photoWidth = parseFloat(image.style.width) || width
+      expect(left + x(image.style) + stills[id][light].x * photoWidth).toBeCloseTo(384)
+    }
+  }
 })

@@ -5,12 +5,16 @@ import type { PowerControl, SensorConnection } from '../sensors'
 import { PowerControlError } from '../sensors'
 import { defaults } from '../training/profile'
 import { Workout } from '../training/session'
-import { DriveSafety } from './PowerPanel'
+import { DriveSafety, PowerPanel } from './PowerPanel'
+import { ProgramStart } from './ProgramStart'
 
 // The alert waits for its host in the page. Without a DOM, it gets one here and renders in place.
 vi.mock('react', async (original) => ({
   ...(await original<object>()),
-  useState: (initial: unknown) => [initial ?? {}, () => {}],
+  useState: (initial: unknown) => [
+    typeof initial === 'function' ? initial() : (initial ?? {}),
+    () => {},
+  ],
   useLayoutEffect: () => {},
 }))
 vi.mock('react-dom', async (original) => ({
@@ -20,6 +24,7 @@ vi.mock('react-dom', async (original) => ({
 
 const text = (ride: Workout) =>
   renderToStaticMarkup(createElement(DriveSafety, { ride, menuOpen: false }))
+    .replace(/<\/?strong>/g, '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -61,7 +66,9 @@ it('words the warning by what is known about the connected trainer, across sever
   expect(ride.drive.activate(new Event('click'), ride.drive.view!.section, 200, 0)).toBeUndefined()
   await vi.waitFor(() => expect(ride.drive.uncertainW).toBe(150))
   a.lose()
-  expect(text(ride)).toBe('Die Rolle ' + rest + ' Die Verbindung zur Rolle ist beendet.')
+  expect(text(ride)).toBe(
+    'Rolle getrennt. 150 W könnten noch anliegen. Widerstand prüfen und Rolle neu verbinden.',
+  )
 
   for (let i = 0; i < 2; i++) {
     expect(await b.pair(ride)).toBe(true)
@@ -76,4 +83,62 @@ it('words the warning by what is known about the connected trainer, across sever
   expect(text(ride)).toBe('Die Rolle ' + rest)
   a.lose()
   expect(text(ride)).toBe('Die Rolle ' + rest)
+})
+
+it('keeps the current return visible alongside a previous trainer’s warning', () => {
+  const ride = new Workout(undefined, defaults, () => 0)
+  vi.spyOn(ride.drive, 'releasing', 'get').mockReturnValue(true)
+  const target = { watts: 110, latest: false, connected: false }
+  const targets = vi.spyOn(ride.drive, 'uncertainTargets', 'get').mockReturnValue([target])
+  expect(text(ride)).toContain('Eine andere Rolle kann noch auf 110 W stehen.')
+  expect(text(ride)).toContain('Warte auf die Rolle')
+  targets.mockReturnValue([target, { watts: 275, latest: true, connected: true }])
+  expect(text(ride)).toContain('Die Rolle kann noch auf 275 W stehen.')
+  expect(text(ride)).not.toContain('Warte auf die Rolle')
+})
+
+it('explains a blocked link before either click, even after a clean return', async () => {
+  const ride = new Workout(undefined, defaults, () => 0)
+  const radio: PowerControl = {
+    needsReconnect: true,
+    inspect: async () => ({ supported: true, range: { minW: 0, maxW: 600, stepW: 5 } }),
+    activate: vi.fn(),
+    authorizeWorkout: vi.fn(),
+  }
+  await ride.pair('trainer', async () => ({
+    name: 'Test',
+    protocol: 'FTMS',
+    disconnect: async () => {},
+    powerControl: radio,
+  }))
+  const plan = { main: { goal: { kind: 'power' as const, watts: 150 } } }
+  ride.plan(plan, 200)
+  ride.drive.prepare(plan)
+  await ride.drive.inspect()
+  ride.drive.handback = 'reset'
+  const advice = 'Trenne und verbinde die Rolle neu.'
+  expect(text(ride)).toBe(advice)
+  const panel = renderToStaticMarkup(
+    createElement(PowerPanel, {
+      ride,
+      view: ride.drive.view!,
+      close: vi.fn(),
+      locked: false,
+    }),
+  )
+  expect(panel).toContain(advice)
+  expect(panel).not.toContain('enable-drive')
+  const start = renderToStaticMarkup(
+    createElement(ProgramStart, {
+      ride,
+      start: { plan, ready: true, edit: vi.fn(), sensors: vi.fn() },
+      done: vi.fn(),
+      locked: false,
+    }),
+  )
+  expect(start).toContain(advice)
+  expect(start).toContain('Sensoren')
+  expect(start).toMatch(/<button[^>]*disabled[^>]*>Freigeben/)
+  expect(radio.activate).not.toHaveBeenCalled()
+  expect(radio.authorizeWorkout).not.toHaveBeenCalled()
 })

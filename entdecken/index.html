@@ -6,66 +6,223 @@
     <meta name="theme-color" content="#0b100f" />
     <meta
       name="description"
-      content="Indoor Cycling mit Strom. Entdecke die Rheinrunde in Düsseldorf und die Havelrunde in Berlin."
+      content="Urban Indoor Cycling mit Strom. Vier Strecken in Düsseldorf und Berlin. Fahre mit deinem Smarttrainer oder starte eine Probefahrt."
     />
     <link rel="icon" href="/strom-klein.svg" />
     <link rel="stylesheet" href="./style.css" />
-    <title>Strom – Indoor Cycling in Düsseldorf und Berlin</title>
+    <link rel="stylesheet" href="./story.css" />
+    <title>Strom – Urban Indoor Cycling in Düsseldorf und Berlin</title>
   </head>
   <body>
-    <main>
-      <div class="stage">
-        <div class="world" aria-hidden="true">
-          <div class="plates"></div>
-          <div class="wipe"></div>
-          <div class="cyclist">
-            <img src="/panorama/rider.webp" alt="" fetchpriority="high" />
-            <canvas></canvas>
+    <main id="anfang">
+      <div class="journey">
+        <div class="stage">
+          <div class="world" aria-hidden="true">
+            <div class="plates"></div>
+            <div class="wipe"></div>
+            <div class="cyclist">
+              <img src="/panorama/rider.webp" alt="" fetchpriority="high" />
+              <canvas></canvas>
+            </div>
+            <div class="veil"></div>
+            <svg class="lanes"></svg>
           </div>
-          <div class="veil"></div>
-          <svg class="lanes"></svg>
+          <header>
+            <h1>
+              <img src="/strom-marke.svg" alt="" /><strong>STROM</strong
+              ><span>Urban Indoor Cycling</span>
+            </h1>
+            <div class="options">
+              <a class="discover" href="#strom" data-en="Discover Strom">Strom entdecken</a>
+              <button class="locale" type="button" aria-label="Switch to English" lang="en" hidden>
+                EN
+              </button>
+              <a class="open" href="/">
+                <span data-en="Open app">App öffnen</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13" /></svg>
+              </a>
+            </div>
+          </header>
+          <div class="caption" aria-live="polite" aria-atomic="true">
+            <p class="place">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z" />
+                <circle cx="12" cy="10" r="2.7" />
+              </svg>
+              <span>Rheinuferpromenade</span>
+            </p>
+            <h2>Düsseldorf</h2>
+            <p class="route">
+              <span>Rheinrunde</span><i></i><span>9,15 km</span><i></i><span>32 m Aufstieg</span>
+            </p>
+          </div>
+          <footer>
+            <button class="next" type="button">
+              <span class="disc"
+                ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7" /></svg
+              ></span>
+              <span class="label">Weiter nach Berlin</span>
+            </button>
+            <nav aria-label="Szenen" data-aria-en="Scenes">
+              <b>01</b>
+              <div></div>
+              <span>04</span>
+            </nav>
+            <button class="motion disc" aria-label="Animation anhalten" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
+            </button>
+          </footer>
+          <a
+            class="credit"
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+            >© OpenStreetMap contributors</a
+          >
+          <noscript>Für den Szenenwechsel benötigt Strom JavaScript.</noscript>
         </div>
-        <header>
-          <h1><img src="/strom-marke.svg" alt="" /><strong>STROM</strong><span>Indoor Cycling</span></h1>
-          <a class="open" href="/">
-            <span>App öffnen</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13" /></svg>
-          </a>
-        </header>
-        <div class="caption" aria-live="polite" aria-atomic="true">
-          <p class="place">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z" />
-              <circle cx="12" cy="10" r="2.7" />
-            </svg>
-            <span>Rheinuferpromenade</span>
-          </p>
-          <h2>Düsseldorf</h2>
-          <p class="route">
-            <span>Rheinrunde</span><i></i><span>9,15 km</span><i></i><span>32 m Aufstieg</span>
-          </p>
-        </div>
-        <footer>
-          <button class="next">
-            <span class="disc"
-              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7" /></svg
-            ></span>
-            <span class="label">Weiter nach Berlin</span>
-          </button>
-          <nav aria-label="Szenen">
-            <b>01</b>
-            <div></div>
-            <span>04</span>
-          </nav>
-          <button class="motion disc" aria-label="Animation anhalten" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
-          </button>
-        </footer>
-        <a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer"
-          >© OpenStreetMap contributors</a
-        >
-        <noscript>Für den Szenenwechsel benötigt Strom JavaScript.</noscript>
       </div>
+      <article id="strom" class="story" aria-labelledby="story-title">
+        <div class="dispatch gutter">
+          <h2 tabindex="-1" id="story-title" class="headline">
+            <span data-en="Your ride.">Dein Tritt.</span><br /><span data-en="Your city."
+              >Deine Stadt.</span
+            >
+          </h2>
+          <div class="intro">
+            <p
+              data-en="Four loops along the Rhine and the Havel. Strom turns your power and the gradient into speed on the road."
+            >
+              Vier Runden zwischen Rhein und Havel. Deine Leistung und die Steigung bestimmen dein Tempo.
+            </p>
+            <a class="arrow" href="#strecken"
+              ><span data-en="Explore the routes">Strecken erkunden</span
+              ><svg aria-hidden="true"><use href="#arrow-down" /></svg
+            ></a>
+          </div>
+        </div>
+        <div class="cinema">
+          <video class="feature" muted playsinline loop preload="none" aria-hidden="true"></video>
+          <div class="screen-controls gutter">
+            <button type="button" class="watch" hidden>
+              <span class="disc"
+                ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg></span
+              ><span data-en="Watch the film">Film ansehen</span>
+            </button>
+            <span class="notice" role="status" tabindex="-1"></span>
+            <button type="button" class="feature-toggle disc" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
+            </button>
+          </div>
+        </div>
+        <dialog class="theatre" aria-label="Strom im Film" data-aria-en="Strom film">
+          <button type="button" class="disc close" aria-label="Film schließen" data-aria-en="Close film">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M5 19 19 5" /></svg>
+          </button>
+          <video playsinline controls preload="none"></video>
+        </dialog>
+        <section class="atlas" id="strecken" aria-labelledby="routes-title">
+          <div class="atlas-inner gutter">
+            <div class="selector">
+              <h2 id="routes-title" class="headline" data-en="The routes">Die Strecken</h2>
+              <div class="courses" role="group" aria-labelledby="routes-title"></div>
+            </div>
+            <figure class="selected" aria-live="polite" aria-atomic="true">
+              <div class="cover">
+                <img loading="lazy" decoding="async" alt="" />
+                <video
+                  class="route-film"
+                  muted
+                  playsinline
+                  loop
+                  preload="none"
+                  aria-hidden="true"
+                ></video>
+                <button type="button" class="route-film-toggle disc" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
+                  </svg>
+                </button>
+                <span class="notice" role="status" tabindex="-1"></span>
+                <svg class="trace" viewBox="0 0 480 380" aria-hidden="true">
+                  <path pathLength="1"></path>
+                  <circle r="9"></circle>
+                </svg>
+              </div>
+              <figcaption>
+                <h3></h3>
+                <div class="facts">
+                  <span><strong class="km"></strong> km</span
+                  ><span
+                    ><svg aria-hidden="true" viewBox="0 0 26 20">
+                      <path d="m1 18 9-16 9 16H1Zm13-9 4-5 7 14h-6" /></svg
+                    ><strong class="up"></strong>
+                    <span data-en="m elevation gain">m Aufstieg</span></span
+                  >
+                </div>
+                <p></p>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+        <section hidden class="training gutter" id="training" aria-labelledby="training-title">
+          <div class="training-copy">
+            <h2 class="headline" id="training-title">
+              <span data-en="Ride your">Dein eigenes</span><br /><span data-en="own pace.">Tempo.</span>
+            </h2>
+            <div class="training-options"></div>
+          </div>
+          <div class="proof">
+            <img loading="lazy" decoding="async" width="1440" height="900" alt="" />
+          </div>
+        </section>
+        <section class="early gutter" aria-labelledby="test-title">
+          <h2 id="test-title" data-en="Early preview for Mac and Chrome">
+            Frühe Testversion für Mac und Chrome
+          </h2>
+          <p
+            data-en="We’ve read power from one VAN RYSEL trainer and heart rate from WHOOP. Resistance control has only been simulated. Garmin and Apple devices are untested. Two riders can connect on the same local network."
+          >
+            Wir haben die Leistung an einer Rolle von VAN RYSEL und den Puls mit WHOOP gemessen. Die
+            Widerstandssteuerung ist bisher nur simuliert. Garmin und Apple sind noch ungetestet. Zu
+            zweit fahrt ihr im selben lokalen Netzwerk.
+          </p>
+        </section>
+        <section class="launch" aria-labelledby="launch-title">
+          <div class="gutter">
+            <h2 id="launch-title" class="headline" data-en="Ready to ride?">Bereit zur Fahrt?</h2>
+            <div class="invitation">
+              <a class="arrow" href="/"
+                ><span data-en="Start Strom">Strom starten</span
+                ><svg aria-hidden="true"><use href="#arrow-up" /></svg
+              ></a>
+              <p data-en="Try a ride without a trainer. No account needed.">
+                Auch als Probefahrt ohne Rolle. Ohne Anmeldung.
+              </p>
+            </div>
+          </div>
+        </section>
+        <footer class="end gutter">
+          <div class="signature">
+            <img src="/strom-marke.svg" alt="" width="44" height="44" loading="lazy" /><strong
+              >STROM</strong
+            ><span>Urban Indoor Cycling</span>
+          </div>
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer"
+            >© OpenStreetMap contributors</a
+          >
+          <a class="back" href="#anfang"
+            ><span data-en="Back to top">Zum Anfang</span
+            ><svg aria-hidden="true"><use href="#arrow-down" /></svg
+          ></a>
+        </footer>
+      </article>
+      <svg class="symbols" aria-hidden="true" width="0" height="0">
+        <defs>
+          <symbol id="arrow-down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7" /></symbol>
+          <symbol id="arrow-up" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol>
+        </defs>
+      </svg>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>

@@ -7,6 +7,7 @@ import { circuits, type Circuit } from '../course'
 import { wrap, type XYZ } from '../path'
 import { photoRoom } from '../photoCamera'
 import { rideCamera } from '../rideCamera'
+import { trafficSpace } from './traffic.fixture'
 import { mounts } from './mounts'
 import { strip } from './model'
 import { banner, plate, readMounts, type Mount, type Side } from './placement'
@@ -87,6 +88,9 @@ function occupancy(course: Circuit) {
         while (course.distances[i] > wrap(at, course.length)) i--
         mark(i, right - 0.18, right + 0.18)
       }
+  trafficSpace(course).forEach((row, i) => {
+    for (const { left, right } of row) mark(i, left, right)
+  })
   for (const line of people)
     for (let k = 0; k < line.length; k += 2) {
       const [x, z, u = x, v = z] = line.slice(k)

@@ -1,3 +1,4 @@
+import { scenes } from './routeMedia'
 import { t } from '../i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { UnknownWorkout, type Workout } from '../training/session'
@@ -6,12 +7,14 @@ import { availableRecordings, recentRecording, RecordingBusy } from '../storage/
 import { circuits } from '../world/course'
 import { run } from '../training/runtime'
 import { rideSound } from '../training/sound'
+import { wattTarget } from '../training/wattTarget'
 import { Hud, type Panel } from './Hud'
 import { CourseSheet } from './Map'
 import { Settings, cameraOrder, cameraText } from './Settings'
 import { Devices } from './Devices'
 import { Wardrobe } from './Wardrobe'
 import type { TryOn } from './fitting'
+import { fittingStudio } from './studioKeeper'
 import { Finish, History } from './History'
 import { LiveRide } from './LiveRide'
 import Scene, { type LoadState, type SceneHandle, type SceneStats } from './Scene'
@@ -20,8 +23,9 @@ import { Replay } from './Replay'
 import { downloadBlob } from './download'
 import { Home } from './Home'
 import { DriveSafety } from './PowerPanel'
-import { TrainingPage } from './TrainingPage'
+import { PHASE_GUARD_MS, TrainingPage } from './TrainingPage'
 import { usualPace } from './goals'
+import { adjustWatts, stepKey } from './wattAdjust'
 import { RoomProvider } from './RideRoom'
 import { Together } from './Together'
 
@@ -36,6 +40,10 @@ function editsText(element: EventTarget | null) {
   )
 }
 
+/** Solid pages of the main menu. The start page behind them is not to be seen. */
+const solid = (panel: Panel) =>
+  panel === 'routes' || panel === 'planner' || panel === 'history' || panel === 'wardrobe'
+
 export default function App({ ride }: { ride: Workout }) {
   useSyncExternalStore(ride.subscribe, ride.getRevision)
   const scene = useRef<SceneHandle>(null)
@@ -48,20 +56,27 @@ export default function App({ ride }: { ride: Workout }) {
   const home =
     !recap && !ride.session && !(import.meta.env.DEV && new URLSearchParams(location.search).has('ride'))
   const [panel, setPanel] = useState<Panel>(null)
+  /** Keep one header when switching main menu pages. Leave translucent dialogs over the home scene. */
+  const [passing, pass] = useState(false)
   // Only the start of the app opens on the welcome page. After a ride, the ride page follows.
   const [welcome, setWelcome] = useState(true)
-  const [film, setFilm] = useState(true)
+  const [film, setFilm] = useState(!!scenes.intro)
   useEffect(() => {
     if (ride.session) setWelcome(false)
   }, [ride.session])
   const [pace, setPace] = useState(usualPace)
   // Opening any menu or replay supersedes a pending cockpit action, even if closed again.
   const navigation = useRef(0)
-  const planSwitch = useRef<{ time: number; x: number; y: number; panel: Panel; radius: number } | null>(
-    null,
-  )
+  const planSwitch = useRef<{
+    time: number
+    x: number
+    y: number
+    layer: Panel | 'places'
+    radius: number
+  } | null>(null)
   const keyboardPlan = useRef(false)
   const touchPlan = useRef(false)
+  const spacePress = useRef(-Infinity)
   useLayoutEffect(() => {
     // The map and home open the same editor. Keep the software keyboard closed for taps.
     if (panel === 'planner' && keyboardPlan.current)
@@ -86,6 +101,11 @@ export default function App({ ride }: { ride: Workout }) {
   const [starting, setStarting] = useState<Source | null>(null)
   const standby = home && !starting && !preview
   const [load, setLoad] = useState<LoadState>('loading')
+  // The city needs the graphics memory of a fitting room that is only kept for the way back.
+  useEffect(() => {
+    if (!standby) fittingStudio.release()
+  }, [standby])
+  useEffect(() => () => fittingStudio.release(), [])
   // An in-flight Bluetooth chooser can outlive a WebGL context. Check the
   // current world at the time pairing finishes, not at the original click.
   const sceneReady = useRef(false)
@@ -107,6 +127,7 @@ export default function App({ ride }: { ride: Workout }) {
     if (p !== 'wardrobe') tryOn(null)
     if (p !== 'result') details(undefined)
     if (p === 'history') setSource(ride.source ?? 'trainer')
+    if (p !== panel) pass(!ride.session && solid(p) && (panel === null || solid(panel)))
     setPanel(p)
   }
   const close = () => open(null)
@@ -129,8 +150,11 @@ export default function App({ ride }: { ride: Workout }) {
     },
     [ride, onLoad],
   )
+  const trainer = ride.devices.trainer
+  const program =
+    starting === 'trainer' && trainer && load !== 'loading' ? ride.plannedWorkout : undefined
   useEffect(() => {
-    if (!starting || load === 'loading') return
+    if (!starting || load === 'loading' || program) return
     setStarting(null)
     // Initialisation is not part of a workout. The device may have disappeared in the meantime.
     if (starting === 'trainer' && !ride.devices.trainer) {
@@ -138,7 +162,7 @@ export default function App({ ride }: { ride: Workout }) {
       return
     }
     ride.start(starting)
-  }, [starting, load, ride])
+  }, [starting, load, ride, program, trainer])
   useEffect(() => {
     if (standby) onLoad('loading')
   }, [standby, onLoad])
@@ -262,7 +286,7 @@ export default function App({ ride }: { ride: Workout }) {
       }
       if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
       // The stop key also works over reports and in the trainer picker.
-      if (e.key.toLowerCase() === 'x' && ride.drive.view?.control.on && !editsText(e.target)) {
+      if (e.key.toLowerCase() === 'x' && ride.drive.enabled && !editsText(e.target)) {
         e.preventDefault()
         ride.releaseControl()
         return
@@ -274,14 +298,29 @@ export default function App({ ride }: { ride: Workout }) {
       )
         return
       if (e.repeat && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+      const step = stepKey(e)
+      if (step) {
+        if (ride.demoGear !== undefined) {
+          ride.shiftDemo(step)
+          e.preventDefault()
+          return
+        }
+        if (!wattTarget(ride)) return
+        const problem = adjustWatts(ride, step)
+        if (problem) flash(problem)
+        e.preventDefault()
+        return
+      }
       switch (e.key.toLowerCase()) {
         case ' ':
-          if (
-            !ride.session ||
-            (e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))
-          )
+          if (!ride.session) return
+          if (e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) {
+            if (e.target.matches('.phase-advance, .cut-drive')) spacePress.current = e.timeStamp
             return
-          if (ride.running) ride.pause()
+          }
+          // The button can be gone after the first press. A double press must not pause the ride.
+          if (e.timeStamp - spacePress.current < PHASE_GUARD_MS) break
+          if (ride.running || ride.autoPaused) ride.pause()
           else if (ride.session.conflict) open('finish')
           else if (ride.phase === 'paused' && sceneReady.current) ride.resume()
           break
@@ -316,6 +355,19 @@ export default function App({ ride }: { ride: Workout }) {
           break
         case 'm':
           open('routes')
+          break
+        case 'g':
+          if (!ride.canShiftDemo) return
+          ride.toggleDemoGear()
+          break
+        case 'arrowleft':
+        case 'arrowright':
+          if (ride.demoGear === undefined) return
+          ride.shiftDemo(e.key === 'ArrowRight' ? 1 : -1)
+          break
+        case '0':
+          if (!ride.canShiftDemo) return
+          ride.setDemoPower(0)
           break
         case 'arrowup':
         case 'arrowdown':
@@ -359,13 +411,16 @@ export default function App({ ride }: { ride: Workout }) {
   function guardPlanSwitch(event: React.MouseEvent) {
     const click = event.type === 'click'
     const last = planSwitch.current
+    // Picking a place uncovers the map without changing panels.
+    const switcher = event.target instanceof Element && event.target.closest('[data-plan-switch]')
+    const layer = switcher && switcher.getAttribute('data-plan-switch') === 'places' ? 'places' : panel
     if (!click)
       touchPlan.current = 'pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch'
     const { timeStamp: time, clientX: x, clientY: y } = event
     if (
       (!click || event.detail) &&
       last &&
-      last.panel !== panel &&
+      last.layer !== layer &&
       time - last.time < 450 &&
       Math.hypot(x - last.x, y - last.y) < last.radius
     ) {
@@ -374,10 +429,9 @@ export default function App({ ride }: { ride: Workout }) {
       return
     }
     if (click) {
-      const switcher = event.target instanceof Element && event.target.closest('[data-plan-switch]')
       keyboardPlan.current = !!switcher && !event.detail
       planSwitch.current =
-        switcher && event.detail ? { time, x, y, panel, radius: touchPlan.current ? 42 : 12 } : null
+        switcher && event.detail ? { time, x, y, layer, radius: touchPlan.current ? 42 : 12 } : null
     }
   }
   const content = (
@@ -398,6 +452,7 @@ export default function App({ ride }: { ride: Workout }) {
       data-scene={standby ? 'ready' : load}
       data-world={standby ? 'idle' : load}
       data-phase={ride.phase}
+      data-passing={(passing && home) || undefined}
     >
       <Scene
         ref={scene}
@@ -407,11 +462,28 @@ export default function App({ ride }: { ride: Workout }) {
         ride={ride}
         onLoad={onLoad}
         load={load}
-        frozen={!recap && !!panel && !seeThrough}
+        frozen={!!program || (!recap && !!panel && !seeThrough)}
         stats={report}
         preview={preview}
       />
-      {starting ? null : recap ? (
+      {program ? (
+        <TrainingPage
+          ride={ride}
+          close={() => setStarting(null)}
+          start={{
+            plan: program,
+            ready: load === 'ready',
+            edit: () => {
+              setStarting(null)
+              open('training')
+            },
+            sensors: () => {
+              setStarting(null)
+              open('devices')
+            },
+          }}
+        />
+      ) : starting ? null : recap ? (
         <Replay
           review={recap}
           change={showReplay}
@@ -455,6 +527,7 @@ export default function App({ ride }: { ride: Workout }) {
           toggleFullscreen={fullscreenSwitch}
           pair={() => void pair()}
           message={message}
+          tell={flash}
         />
       )}
       {panel === 'together' && <Together ride={ride} close={close} />}

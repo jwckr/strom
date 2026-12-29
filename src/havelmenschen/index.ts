@@ -113,6 +113,9 @@ export function createHavelPeople(
   update(course.points[0].x, course.points[0].z, 0)
   return {
     root,
+    // Each face uses a separate map. Even an empty stretch of forest
+    // should prepare the first close-up and shoe shadows before riding.
+    warmup: () => [...batches.meshes, shade.mesh],
     update,
     dispose() {
       if (disposed) return

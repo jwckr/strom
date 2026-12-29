@@ -108,6 +108,7 @@ export function createHafenmund(course: Circuit, ground: Ground): Stage {
   let disposed = false
   return {
     ...stage,
+    warmup: () => [mesh],
     dispose() {
       if (disposed) return
       disposed = true

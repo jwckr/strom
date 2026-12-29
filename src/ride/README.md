@@ -10,8 +10,12 @@ Start/Pause, Streckenwahl und Speicherung bleiben bei der Anwendung.
 leerem Protokoll. `advance(dtSeconds, input)` behandelt die Messung als gültig für das gesamte
 Intervall. Bei einem Wechsel das Intervall am Messzeitpunkt teilen. Während Pausen und bei
 unbekannter Leistung keine Zeit übergeben. Nach dem Fortsetzen den Zeitbezug neu setzen.
-`advance(0, input)` ändert nichts. **0 W** zählt dagegen zur aktiven Zeit, auch im Stand.
-Auf einem Gefälle kann das Rad ohne Antrieb beschleunigen.
+`advance(0, input)` ändert nichts. Im Standardmodus `continuous` der Probefahrt zählt
+**0 W** auch im Stand zur aktiven Zeit. Bei Fahrten mit der Rolle verwendet die App
+`advance(dtSeconds, input, 'moving')`. Ohne Leistung und ohne gemessenen Tritt zählt
+nur die Zeit bis zum Stillstand. Das Ausrollen gehört zur Fahrt. Auf einem Gefälle
+kann das Rad ohne Antrieb beschleunigen. Nach dem Halt wartet die App auf ein neues
+Tretsignal und erfasst die Wartezeit als Pause.
 
 - `frame` und der Rückgabewert von `advance` zeigen die letzte Messung und die bisherigen
   Summen einschließlich der angebrochenen Sekunde. Arbeit in kJ ist das Integral der

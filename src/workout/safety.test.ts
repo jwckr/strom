@@ -3,6 +3,7 @@ import {
   createWorkout,
   decodeWorkout,
   dispatch,
+  firstProgramPower,
   recordBounds,
   slowPacing,
   storeWorkout,
@@ -97,6 +98,26 @@ describe('switching on', () => {
     expect(r.view.requested).toEqual({ seq: 1, watts: 150, answer: 'pending' })
   })
 
+  it.each([14999, 15000, 15001])(
+    'checks the previous pulse at %i ms before using an arriving sample',
+    (gap) => {
+      const r = rig({ main: { goal: zone } }, { heartRateAgeSeconds: 2 })
+      expect(r.engage()).toBeUndefined()
+      // The sensor value stays visible for seven seconds. It is still the same beat.
+      for (let age = 3; age <= 6; age++) {
+        r.set({ heartRateAgeSeconds: age })
+        r.ride(1, 1)
+      }
+      r.set({ heartRateBpm: undefined, heartRateAgeSeconds: undefined })
+      r.ride(8, 1)
+      expect(r.view.control.on).toBe(true)
+      r.set({ heartRateBpm: 120, heartRateAgeSeconds: 0 })
+      const last = (gap - 14000) / 1000
+      r.jump(last, last)
+      if (gap < 15000) expect(r.view.control.on).toBe(true)
+      else expect(r.view.control).toEqual({ on: false, reason: 'pulse-lost' })
+    },
+  )
   it('counts the time since the last tick towards the age of the pulse', () => {
     const r = rig({ main: { goal: zone } }, { heartRateAgeSeconds: 2.5 })
     expect(r.engage({}, 900)).toBe('no-pulse')
@@ -236,6 +257,46 @@ describe('lowering the accepted watts', () => {
     r.send({ type: 'limit', acceptedMaxWatts: 20 })
     expect(r.view.control).toEqual({ on: false, reason: 'limit-too-low' })
     expect(r.watts).toBeNull()
+  })
+
+  it.each(['limit', 'engage'] as const)(
+    'releases instead of going below an attainable pulse setting on %s',
+    (type) => {
+      const r = rig({ main: { goal: zone } })
+      const grid = device({ minWatts: 7, stepWatts: 5 })
+      expect(r.engage({ ...grid, acceptedMaxWatts: 26 })).toBe('invalid-limits')
+      expect(r.state.requests).toHaveLength(0)
+      expect(r.engage(grid)).toBeUndefined()
+      expect(r.send({ type: 'limit', acceptedMaxWatts: 27 })).toBeUndefined()
+      expect(r.watts).toBe(27)
+      if (type === 'limit') expect(r.send({ type, acceptedMaxWatts: 26 })).toBeUndefined()
+      else expect(r.engage({ ...grid, acceptedMaxWatts: 26 })).toBeUndefined()
+      expect(r.view.control).toEqual({ on: false, reason: 'limit-too-low' })
+      expect(r.watts).toBeNull()
+    },
+  )
+
+  it('keeps the approved fixed target if a pulse edit would require a higher cap', () => {
+    const r = rig({ main: { goal: watts(15) } })
+    expect(r.engage({ ...device({ minWatts: 5, stepWatts: 5 }), acceptedMaxWatts: 20 })).toBeUndefined()
+    expect(r.send({ type: 'change', now: { goal: zone } })).toBe('invalid-limits')
+    expect(r.watts).toBe(15)
+    expect(r.view.goal).toEqual(watts(15))
+    expect(r.state.requests).toHaveLength(1)
+  })
+
+  it('does not round a low start up to reach the lower bound for automatic corrections', () => {
+    const plan = { main: { goal: { ...zone, startWatts: 25 } } }
+    const grid = device({ minWatts: 0, stepWatts: 4 })
+    const r = rig(plan)
+    const cap = { ...grid, acceptedMaxWatts: 28 }
+    expect(firstProgramPower(plan, cap)).toBe(24)
+    expect(r.engage(cap)).toBeUndefined()
+    expect(r.watts).toBe(24)
+    r.set({ heartRateBpm: 145 })
+    r.ride(90)
+    expect(r.watts).toBe(24)
+    expect(r.view.hold).toBe('at-limit')
   })
 
   it('does not let an overdue increase through', () => {

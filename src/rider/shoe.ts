@@ -31,6 +31,21 @@ const last = [
   [176, 4, 48, 93, 0],
 ]
 
+// Height of the spindle origin as the shoe rolls over the front tread,
+// cleat and heel. Only these five profile points can support the shoe
+// between tiptoe and flat. Coordinates are (z, y) in the shoe frame.
+export function soleHeight(pitch: number) {
+  const s = Math.sin(pitch),
+    c = Math.cos(pitch)
+  return Math.max(
+    -0.08509 * s - 0.028146 * c,
+    -0.07818 * s - 0.025146 * c,
+    -0.01099 * s - 0.009101 * c,
+    -0.007 * c,
+    0.141 * s - 0.017 * c,
+  )
+}
+
 export function shoe(parent: Group, side: number, materials: Finishes, upper: Paint = white) {
   const parts = new Surface(),
     sole = new Surface()

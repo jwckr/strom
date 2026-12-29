@@ -33,7 +33,10 @@ const albedo = /* glsl */ `
   float mottling = (age-.5)*.38 + (dust-.5)*.28 + (chips.g-.5)*.24;
   float u = roadST.x, s = roadST.y;
   vec2 pixel = max(fwidth(roadST),vec2(.0001));
-  float urban = finish.y, sharedPaint = finish.z, deck = finish.w;
+  // Below zero the surface is compacted gravel: down to -1 for the lane,
+  // on to -2 for the older, trodden footpath beside it.
+  float urban = max(finish.y,0.), gravel = clamp(-finish.y,0.,1.), footway = clamp(-finish.y-1.,0.,1.);
+  float sharedPaint = finish.z, deck = finish.w;
   float relief, grainRoughness;
   vec3 colour;
 
@@ -46,7 +49,7 @@ const albedo = /* glsl */ `
     float singleTrack = abs(u) - .32;
     float pathOffset = mix(singleTrack, abs(u)-1.4, smoothstep(1.7,2.4,finish.x));
     float polished = (1.-smoothstep(.045,.52,abs(pathOffset + (stone.g-.5)*.38))) * (.32+.85*dust);
-    float fissure = repairs.a * smoothstep(.35,.74,age+.24*(dust-.5)) * (1.-deck);
+    float fissure = repairs.a * smoothstep(.35,.74,age+.24*(dust-.5)) * (1.-deck) * (1.-gravel);
     float pale = smoothstep(.59,.82,dust + .15*(chips.g-.5));
 
     // Older, warm-grey binder on the floodplain and cooler dense asphalt
@@ -59,6 +62,23 @@ const albedo = /* glsl */ `
     relief = grit*.0022 + (chips.g-.5)*.0015 - .0028*fissure;
     grainRoughness = .924 - .084*polished - .16*fissure + .13*grit;
 
+    // Limestone fines rolled into the path, with loose chips along the
+    // edges, two paler tracks and darker damp patches. Weathered pink-grey
+    // and littered with single leaves on the footpath under the trees.
+    if (gravel > 0.) {
+      vec4 gravelly = texture2D(minerals, mat2(7.,4.,-4.,7.) * localXZ / 32.);
+      float loose = smoothstep(.55,.8,gravelly.r + .22*(chips.g-.5)) * (.3+.7*rim);
+      float damp = smoothstep(.5,.8,age + .42*(dust-.5) + .2*(stone.g-.5));
+      vec3 fines = mix(vec3(.375,.306,.207), vec3(.292,.24,.178), footway);
+      fines *= max(.3, 1. + .95*mottling + .38*grit + .42*(gravelly.g-.5) + .1*polished - .24*damp - .2*rim);
+      fines += loose * vec3(.085,.078,.064) * nearWeight;
+      float leaf = smoothstep(.735,.775,gravelly.b*.42 + gravelly.r*.5 + .3*(dust-.35)) * mix(.5*rim,.85,footway);
+      fines = mix(fines, mix(vec3(.15,.083,.032),vec3(.215,.141,.051),chips.b), leaf * nearWeight);
+      colour = mix(colour, fines, gravel);
+      relief = mix(relief, grit*.0024 + loose*.0016 + (gravelly.g-.5)*.004, gravel);
+      grainRoughness = mix(grainRoughness, .97, gravel);
+    }
+
     // Occasional saw-cut infills. Vary position, width, angle and age
     // independently of the repeating aggregate. Feather subpixel seals.
     float cell = floor(s/51.);
@@ -68,7 +88,7 @@ const albedo = /* glsl */ `
     vec2 cuts = abs(vec2(crossRoad,run)) - vec2(.28+.33*seed.y,.36+1.23*seed.x);
     float cut = max(cuts.x,cuts.y) + ragged*.55;
     float footprint = max(pixel.x,pixel.y);
-    float infill = (1.-deck)*nearWeight*smoothstep(.45,.7,seed.z);
+    float infill = (1.-deck)*(1.-gravel)*nearWeight*smoothstep(.45,.7,seed.z);
     float seal = stripe(cut,.014,footprint);
     float laid = 1.-smoothstep(-.01-footprint,.01+footprint,cut);
     colour = mix(colour, colour.bgr * (.74+.12*seed.y), laid * infill);
@@ -100,7 +120,7 @@ const albedo = /* glsl */ `
     #endif
     float side = stripe(edge-.148+wobble,.032,pixel.x) * deck;
     float paint = max(centre,side) * clamp(.82+.41*(chips.g-.5)+.46*grit,.13,1.);
-    paint *= 1.-smoothstep(68.,145.,metres);
+    paint *= (1.-smoothstep(68.,145.,metres)) * (1.-gravel);
     colour = mix(colour, vec3(.605,.564,.45) * (1.+.39*grit), paint);
     relief += paint*.001;
 
@@ -148,6 +168,12 @@ const albedo = /* glsl */ `
       vec3 cut = mix(vec3(.086,.126,.032),vec3(.087,.157,.041),age);
       cut = mix(cut, vec3(.224,.211,.075), speckle);
       cut *= clamp(.89 + .42*grit + .38*(dust-.5),.44,1.9);
+      // Beside the gravel the fines spill over a trodden, half bare sward.
+      float bare = gravel * smoothstep(.4,.66,dust*.55 + stone.g*.33 + age*.2 + .1*(chips.r-.5));
+      vec3 worn = mix(vec3(.172,.133,.08), vec3(.142,.133,.05), smoothstep(.35,.6,stone.r));
+      cut = mix(cut * mix(vec3(1.),vec3(1.12,.9,.95),gravel), worn*(1.+.55*grit+mottling), bare*.86);
+      vec3 spill = vec3(.33,.27,.185) * max(.3,1.+.45*grit+mottling);
+      colour = mix(colour, spill, gravel*.75);
       colour = mix(colour,cut,green*(1.-urban));
     #endif
   }

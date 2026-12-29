@@ -4,7 +4,7 @@ import { check } from './format'
 const maxFile = 128 * 1024 * 1024
 const maxText = 512 * 1024 * 1024
 /** Fits the metadata of one ride with every limit exhausted: pauses, bottle cues and workout. */
-const maxLine = 512 * 1024
+const maxLine = 1024 * 1024
 const fileLimit = t(
   'Das komprimierte Archiv ist größer als 128 MiB.',
   'The compressed archive is larger than 128 MiB.',

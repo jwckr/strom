@@ -1,8 +1,8 @@
-import { routePicture } from './routeMedia'
+import { scenes } from './routeMedia'
 import { t } from '../i18n'
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Activity } from '../storage/journal'
-import { circuits, type RouteId } from '../world/course'
+import { circuits } from '../world/course'
 import { clockTime, dateOf, num } from './format'
 import { CaretDown, CaretLeft } from './icons'
 import { stillMotion } from './lanes'
@@ -30,14 +30,6 @@ import {
 import './data-page.css'
 import './workout-report.css'
 
-/** The same views as in the ride report, so the picture stays when this page opens. */
-const views: Record<RouteId, string> = {
-  city: 'burg-abend',
-  long: 'kaiserswerth',
-  north: 'heuss',
-  haxterberg: 'haxterberg-sunset',
-  havel: 'steinlanke',
-}
 const rest = t(' Die übrige Auswertung bleibt gültig.', ' The rest of the analysis stays valid.')
 const reasons: Record<Unusable, [title: string, text: string]> = {
   none: [
@@ -80,9 +72,9 @@ const reasons: Record<Unusable, [title: string, text: string]> = {
 const percent = (part: number, whole: number) => Math.min(100, (100 * part) / whole) + '%'
 
 function Power({ row, scale }: { row: Row; scale?: number }) {
-  const { power, goal } = row
+  const { power, goal, compared } = row
   if (!power) return <p className="workout-missing">{t('Leistung fehlt', 'Power missing')}</p>
-  const off = offTarget(row)
+  const off = compared && offTarget(row)
   return (
     <div className="workout-measure">
       <strong>
@@ -94,7 +86,7 @@ function Power({ row, scale }: { row: Row; scale?: number }) {
         <div>
           <span className="workout-lane" aria-hidden="true">
             <i style={{ width: percent(power.meanWatts, scale) }} />
-            {goal.kind === 'power' && <b style={{ left: percent(goal.watts, scale) }} />}
+            {compared && goal.kind === 'power' && <b style={{ left: percent(goal.watts, scale) }} />}
           </span>
           {off && <p className="workout-off">{off}</p>}
         </div>
@@ -153,7 +145,7 @@ function SectionRow({ row, scale, hours }: { row: Row; scale?: number; hours: bo
     <li className="workout-row workout-columns">
       <p className="workout-time">
         <strong>
-          <span className="hidden">Ab </span>
+          <span className="hidden">{t('Ab', 'From')} </span>
           {from}
         </strong>
         <span>
@@ -163,7 +155,18 @@ function SectionRow({ row, scale, hours }: { row: Row; scale?: number; hours: bo
       </p>
       <div className="workout-goal">
         <span className="workout-label">{t('Soll', 'Target')}</span>
-        {value ? <strong>{value}</strong> : <em>{t('Frei', 'Free')}</em>}
+        {value ? (
+          <strong>
+            {row.goalAtEnd && (
+              <>
+                <small>{t('zuletzt', 'last')}</small>{' '}
+              </>
+            )}
+            {value}
+          </strong>
+        ) : (
+          <em>{t('Frei', 'Free')}</em>
+        )}
         {row.adjusted !== undefined && (
           <span className="workout-adjusted">{t('Angepasst', 'Adjusted')}</span>
         )}
@@ -226,7 +229,7 @@ function EarlierTarget({
         <li className="workout-row workout-columns">
           <p className="workout-time">
             <strong>
-              <span className="hidden">Ab </span>
+              <span className="hidden">{t('Ab', 'From')} </span>
               {timeAt(0, hours)}
             </strong>
             <span>
@@ -271,7 +274,14 @@ function groupFacts({ phase, plan, seconds, adjustments, rows }: Group, plans: n
     ...(plans > 1 ? [phase === 'free' ? besidePlan(plan) : t('Training ', 'Training ') + plan] : []),
     // A single section already shows its own time.
     ...(rows.length > 1 ? [lasting(seconds)] : []),
-    ...(adjustments ? [adjustments + '× angepasst'] : []),
+    ...(adjustments
+      ? [
+          t(
+            adjustments + '× angepasst',
+            adjustments === 1 ? '1 adjustment' : adjustments + ' adjustments',
+          ),
+        ]
+      : []),
   ].join(' · ')
 }
 
@@ -292,7 +302,9 @@ function Remarks({ report, open }: { report: Report; open: boolean }) {
       )}
       {plannedFrom !== undefined && (
         <p>
-          <b>{t('Nach Plan ergänzt', 'Added from the plan')}</b> ab {timeAt(plannedFrom)}
+          <b>{t('Nach Plan ergänzt', 'Added from the plan')}</b>
+          {t(' ab ', ' from ')}
+          {timeAt(plannedFrom)}
         </p>
       )}
       {pulseUnreadable && (
@@ -310,6 +322,15 @@ function Remarks({ report, open }: { report: Report; open: boolean }) {
             'The goal you set, not feedback from the trainer.',
           )}
         </p>
+        {report.groups.some(({ rows }) => rows.some(({ goalAtEnd }) => goalAtEnd)) && (
+          <p>
+            <b>{t('Zuletzt', 'Last')}</b>{' '}
+            {t(
+              'Ziel am Ende des Abschnitts. Frühere Vorgaben können abweichen.',
+              'Goal at the end of the section. Earlier targets may differ.',
+            )}
+          </p>
+        )}
         {pulse && (
           <p>
             <b>{t('Pulsbereich', 'Heart rate range')}</b>{' '}
@@ -333,10 +354,9 @@ function Remarks({ report, open }: { report: Report; open: boolean }) {
         {plannedFrom !== undefined && (
           <p>
             <b>{t('Nach Plan ergänzt', 'Added from the plan')}</b>{' '}
-            {t('Das Workout ist bis', 'The workout is saved until')} {timeAt(plannedFrom)}{' '}
             {t(
-              'gespeichert. Spätere Wechsel folgen dem Plan, die Messwerte sind aufgezeichnet.',
-              '. Later changes follow the plan, the readings are recorded.',
+              'Workout bis ' + timeAt(plannedFrom) + ' gespeichert. Spätere Wechsel folgen dem Plan.',
+              'Workout saved until ' + timeAt(plannedFrom) + '. Later changes follow the plan.',
             )}
           </p>
         )}
@@ -379,7 +399,7 @@ export function WorkoutReport({ activity, close }: { activity: Activity; close: 
   const report = useMemo(() => workoutReport(activity), [activity])
   const marked =
     typeof report === 'object' &&
-    report.groups.some(({ rows }) => rows.some(({ goal, power }) => goal.kind === 'power' && power))
+    report.groups.some(({ rows }) => rows.some(({ compared, power }) => compared && power))
   const hours = entry.state.frame.seconds >= 3600
   const overview = typeof report === 'object' ? jumps(report) : []
   const jump = (id: string) => {
@@ -402,7 +422,7 @@ export function WorkoutReport({ activity, close }: { activity: Activity; close: 
         close()
       }}
     >
-      <img className="data-ground" src={routePicture(views[entry.route] + '.webp')} alt="" />
+      <img className="data-ground" src={scenes.report(entry.route)} alt="" />
       <div className="data-veil" aria-hidden="true" />
       <canvas ref={canvas} className="data-lanes" aria-hidden="true" />
       <MenuBar

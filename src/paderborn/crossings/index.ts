@@ -11,12 +11,10 @@ import {
   RepeatWrapping,
   ShapeUtils,
   Vector2,
-  type LoadingManager,
   type Material,
 } from 'three'
 import { Builder, fabric, type P } from '../../kaiserswerth/fabric'
 import type { Circuit } from '../../world/course'
-import { bakedSurface } from '../../world/geometry'
 import { seeded } from '../../world/path'
 import type { Stage } from '../../world/renderer'
 import type { Field } from '../field'
@@ -175,12 +173,13 @@ function sleepers() {
 }
 
 /** The road bridges of the loop with their junction, carriageways and railway. */
-export function createCrossings(course: Circuit, { ground }: Field, manager?: LoadingManager): Stage {
+export function createCrossings(
+  course: Circuit,
+  { ground }: Field,
+  asphalt: MeshStandardMaterial,
+): Stage {
   const root = new Group()
   root.name = 'Paderborn · Straßen- und Bahnbrücken'
-  const asphalt = bakedSurface('asphalt', 0.3, manager, 0xffffff)
-  // As light as the riding strip, see road.ts
-  asphalt.color.setRGB(1.5, 1.42, 1.3)
   const layer = (over: number) => ({
     vertexColors: true,
     roughness: 0.9,
@@ -194,7 +193,7 @@ export function createCrossings(course: Circuit, { ground }: Field, manager?: Lo
   const track = new MeshStandardMaterial({ ...layer(1), map: sleepers() })
   const { material: work, map: courses } = fabric()
   work.name = 'Paderborn · Brücken, Gleise und Masten'
-  for (const m of [asphalt, coat, stone, track]) m.userData.roadLight = true
+  for (const m of [coat, stone, track]) m.userData.roadLight = true
   const clear = (x: number, z: number) => course.project({ x, z }).separation
 
   // The real width of the Alme beside and below the bridges, over the narrow line of terrain.ts
@@ -319,7 +318,8 @@ export function createCrossings(course: Circuit, { ground }: Field, manager?: Lo
       root.traverse((node) => {
         if (node instanceof Mesh) node.geometry.dispose()
       })
-      for (const m of [asphalt, coat, stone, track]) {
+      // The road owns its asphalt material and both of its textures.
+      for (const m of [coat, stone, track]) {
         m.map?.dispose()
         m.normalMap?.dispose()
         m.dispose()

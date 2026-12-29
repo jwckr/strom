@@ -117,7 +117,11 @@ function start(worker: unknown, light: LightMode = 'day') {
   const itemEnd = vi.spyOn(maps.manager, 'itemEnd')
   const itemError = vi.spyOn(maps.manager, 'itemError')
   const scene = new T.Scene()
-  const sky = createSky(scene, { toneMappingExposure: 1 } as T.WebGLRenderer, light, maps.manager)
+  const renderer = {
+    toneMappingExposure: 1,
+    extensions: { has: (name: string): boolean => name === 'EXT_color_buffer_float' },
+  } as T.WebGLRenderer
+  const sky = createSky(scene, renderer, light, maps.manager)
   const { uniforms } = (scene.getObjectByName('Himmel') as T.Mesh<T.SphereGeometry, T.ShaderMaterial>)
     .material
   return { ...maps, itemStart, itemEnd, itemError, scene, sky, uniforms }

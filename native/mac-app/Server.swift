@@ -148,7 +148,7 @@ final class Server {
         let version = try Endpoint.version(of: resources)
         if try await ready(version) { return }
         guard !ownsServer else { throw StartError.startup }
-        // start.mjs falls back to npm if the index is missing, even with --no-build.
+        // Detect an incomplete bundle before launching the server.
         for file in ["dist/index.html", "scripts/start.mjs", "scripts/ble-bridge.mjs", ".cache/strom-ble"] {
             guard FileManager.default.isReadableFile(atPath: resources.appendingPathComponent(file).path)
             else { throw StartError.bundle }

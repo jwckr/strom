@@ -44,7 +44,7 @@ producer="$tmp/Test Producer"
 web="$tmp/Abnahme 1"
 mkdir -p "$producer"/{native,scripts,public} "$web"/{assets,atmo,havelstadt}
 cp -R native/mac-app native/mac-ble "$producer/native/"
-cp scripts/{start,ble-bridge}.mjs "$producer/scripts/"
+cp scripts/{start,ble-bridge,asset-id}.mjs scripts/assets.sha256 "$producer/scripts/"
 cp public/strom.svg public/strom-klein.svg "$producer/public/"
 mkdir -p "$producer/node_modules" "$producer/src/ort"
 cp -cR node_modules/{three,react,react-dom,scheduler,idb,@phosphor-icons,@fontsource,@fontsource-variable} "$producer/node_modules/"
@@ -55,6 +55,19 @@ echo '<title>Strom</title><script type="module" src="/assets/test.js"></script>'
 echo 'export {}' > "$web/assets/test.js"
 echo 'audio' > "$web/atmo/riverside.mp3"
 echo 'geometry' > "$web/havelstadt/lake.bin"
+node --input-type=module - "$producer" "$web" <<'JS'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {installedAssets,webManifest} from './scripts/asset-id.mjs'
+const [project, dist] = process.argv.slice(2)
+const {id}=await installedAssets(project,dist)
+const html=readFileSync(dist+'/index.html','utf8')+'<meta name="strom-assets" content="'+id+'">'
+mkdirSync(dist+'/entdecken')
+writeFileSync(dist+'/index.html',html)
+writeFileSync(dist+'/entdecken/index.html',html)
+writeFileSync(dist+'/strom-web.json',webManifest({
+  'index.html':html, 'entdecken/index.html':html, 'assets/test.js':readFileSync(dist+'/assets/test.js')
+}))
+JS
 build="$producer/native/mac-app/build.mjs"
 reject() {
   if node "$build" "$@" > "$tmp/unexpected" 2>&1; then
@@ -86,6 +99,14 @@ ln -s cache "$producer/.cache"
 reject "$web"
 rm "$producer/.cache"
 mv "$producer/cache" "$producer/.cache"
+echo 'changed' > "$web/atmo/riverside.mp3"
+reject "$web"
+grep -q 'Streckendaten' "$tmp/unexpected"
+echo 'audio' > "$web/atmo/riverside.mp3"
+echo 'export []' > "$web/assets/test.js"
+reject "$web"
+grep -q 'assets/test.js' "$tmp/unexpected"
+echo 'export {}' > "$web/assets/test.js"
 mkdir "$producer/.cache/Strom.app"
 echo keep > "$producer/.cache/Strom.app/marker"
 app="$(node "$build" "$web")"

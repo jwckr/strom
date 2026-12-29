@@ -1,4 +1,4 @@
-import { hasFilm } from './routeMedia'
+import { scenes } from './routeMedia'
 import { t } from '../i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { circuits, type RouteId } from '../world/course'
@@ -14,6 +14,8 @@ import {
   MapTrifold,
   X,
   Target,
+  Bicycle,
+  CaretDown,
   Bluetooth,
   BluetoothConnected,
   Clock,
@@ -86,6 +88,8 @@ export function Home(props: HomeProps) {
   const page = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const copy = useRef<HTMLDivElement>(null)
+  const training = useRef<HTMLButtonElement>(null)
+  const planner = useRef<HTMLButtonElement>(null)
   const [size, setSize] = useState(homeSize)
   const [picked, pick] = useState<RouteId | null>(null)
   const [draft, setDraft] = useState<Goal | null>(null)
@@ -175,6 +179,8 @@ export function Home(props: HomeProps) {
   useMenuReturn(page, canvas, away, welcome, lanesNow)
   const aim = readGoal(goal, course, pace)
   const planned = ride.plannedWorkout?.main.goal
+  const mode = planned ? goalLabel(planned) : t('Freie Fahrt', 'Free ride')
+  const removePlan = t('Trainingsplan entfernen', 'Remove training plan')
   const startM = ride.plannedStart(shown.id)
   const startName = placeText(coursePoint(shown, startM))
   const finish = aim.kind && placeText(coursePoint(shown, startM + aim.km * 1000))
@@ -360,25 +366,24 @@ export function Home(props: HomeProps) {
       style={{ '--u': u + 'px' } as React.CSSProperties}
     >
       <div className="scenes" aria-hidden="true">
-        {routeOrder.map((id) => (
-          <div key={id} data-route={id} data-current={id === course.id || undefined} className="scene">
-            <div>
-              <div className="take">
-                <img alt="" draggable={false} />
-                {hasFilm(id) &&
-                  (!welcome || !film || props.backdrop) &&
-                  (course.id === id || picked === id) && (
-                    <RouteFilm
-                      key={ride.light}
-                      src={'/scenes/' + id + '-' + ride.light + '.mp4'}
-                      paused={props.pauseFilm}
-                    />
-                  )}
+        {routeOrder.map((id) => {
+          const video = scenes.film(id, ride.light)
+          return (
+            <div key={id} data-route={id} data-current={id === course.id || undefined} className="scene">
+              <div>
+                <div className="take">
+                  <img alt="" draggable={false} />
+                  {video &&
+                    (!welcome || !film || props.backdrop) &&
+                    (course.id === id || picked === id) && (
+                      <RouteFilm key={ride.light} src={video} paused={props.pauseFilm} />
+                    )}
+                </div>
+                <i />
               </div>
-              <i />
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
       {film && (
         <WelcomeFilm
@@ -508,10 +513,15 @@ export function Home(props: HomeProps) {
               {unfinished}
             </div>
           </div>
-          <div className="goal-row" data-aim={aim.kind || undefined} style={{ top: top - 60 * u }}>
+          <div
+            className="goal-row"
+            data-aim={aim.kind || undefined}
+            style={{ top: top - 60 * u, right: narrow || !aim.kind ? undefined : slot }}
+          >
             <button
               type="button"
               className="wish-open"
+              ref={planner}
               aria-label={planLabel}
               title={planLabel}
               data-plan-switch=""
@@ -525,7 +535,10 @@ export function Home(props: HomeProps) {
                 className="wish-clear"
                 title={t('Ziel entfernen', 'Remove goal')}
                 aria-label={t('Ziel entfernen', 'Remove goal')}
-                onClick={() => ride.updateProfile(noGoal)}
+                onClick={() => {
+                  ride.updateProfile(noGoal)
+                  planner.current?.focus({ preventScroll: true })
+                }}
               >
                 <X weight="bold" />
               </button>
@@ -533,14 +546,31 @@ export function Home(props: HomeProps) {
             <button
               type="button"
               className="plan-opener"
+              ref={training}
+              aria-description={mode}
               data-pulse={planned?.kind === 'pulse' || undefined}
               aria-label={t('Trainingsziel', 'Training goal')}
               title={t('Trainingsziel festlegen (T)', 'Set training goal (T)')}
               onClick={() => open('training')}
             >
-              <Target weight="bold" />
-              {planned ? goalLabel(planned) : t('Training', 'Training')}
+              {planned ? <Target weight="bold" /> : <Bicycle weight="bold" />}
+              {mode}
+              {!planned && <CaretDown className="plan-caret" weight="bold" aria-hidden="true" />}
             </button>
+            {planned && (
+              <button
+                type="button"
+                className="wish-clear"
+                aria-label={removePlan}
+                title={removePlan}
+                onClick={() => {
+                  // The route, start point and distance are independent of the training plan.
+                  if (ride.plan()) training.current?.focus({ preventScroll: true })
+                }}
+              >
+                <X weight="bold" />
+              </button>
+            )}
             {planned ? (
               planned.kind === 'pulse' && (
                 <div className="home-zone">

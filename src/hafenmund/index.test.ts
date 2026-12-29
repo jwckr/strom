@@ -44,6 +44,9 @@ describe('Hafenmund', () => {
   ])('is a single static mesh within its budget and bounds: $name', ({ ground, budget }) => {
     const stage = createHafenmund(course, ground)
     expect(stage.root.children).toHaveLength(1)
+    const [prepared] = stage.warmup?.() ?? []
+    expect(prepared).toBe(only(stage.root))
+    expect(prepared.parent).toBe(stage.root)
     const { geometry } = only(stage.root)
     expect(geometry.index!.count / 3).toBeLessThan(budget)
     for (const { array } of Object.values(geometry.attributes))

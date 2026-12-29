@@ -1,3 +1,4 @@
+import { hasCoverage } from '../world/coverage'
 import {
   DynamicDrawUsage,
   Float32BufferAttribute,
@@ -171,8 +172,7 @@ export function groves(ground: (x: number, z: number) => number) {
     },
   })
   material.onBeforeCompile = (shader, renderer) => {
-    if (renderer.getContext().getContextAttributes()?.antialias)
-      shader.defines = { ...shader.defines, CANOPY_MSAA: 1 }
+    if (hasCoverage(renderer)) shader.defines = { ...shader.defines, CANOPY_MSAA: 1 }
   }
   const mesh = new Mesh(geometry, material)
   mesh.name = 'Fernhain · Kronengruppen'

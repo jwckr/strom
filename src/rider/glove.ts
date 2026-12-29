@@ -1,11 +1,11 @@
-import { Group } from 'three'
+import { Group, type Object3D } from 'three'
 import { hood } from './bicycle'
 import type { Finishes } from './finishes'
 import { Surface, X, Z, tint, v } from './geometry'
 import type { RiderStyle } from './index'
 import { ink, white } from './kit'
 
-export const hoodWrist = (side: number) => hood(side).add(v(0, 0.022, 0.083))
+const hoodWrist = (side: number) => hood(side).add(v(0, 0.022, 0.083))
 // In the grip frame (+Y along the bottle). The fingers keep their positions
 // while the wrist straightens between the low and raised grips.
 export const bottleWrist = v(0.014, 0.188, 0.104)
@@ -228,11 +228,12 @@ function shape(side: number, style: RiderStyle, grip: 'hood' | 'open' | 'bottle'
 export function glove(parent: Group, side: number, style: RiderStyle, materials: Finishes) {
   const wrist = new Group()
   wrist.name = side > 0 ? 'Right wrist' : 'Left wrist'
-  wrist.position.copy(hoodWrist(side))
+  const rest = hoodWrist(side)
+  wrist.position.copy(rest)
   parent.add(wrist)
-  const rest = shape(side, style, 'hood')
-  const glove = rest.hand.mesh(wrist, 'Glove and fingers', materials.knit)
-  const fingertips = rest.fingers.mesh(wrist, 'Fingertips', materials.skin)
+  const grip = shape(side, style, 'hood')
+  const glove = grip.hand.mesh(wrist, 'Glove and fingers', materials.knit)
+  const fingertips = grip.fingers.mesh(wrist, 'Fingertips', materials.skin)
   if (side > 0) {
     for (const grip of ['open', 'bottle', 'raised'] as const) {
       const { hand, fingers } = shape(side, style, grip)
@@ -248,5 +249,10 @@ export function glove(parent: Group, side: number, style: RiderStyle, materials:
       mesh.morphTargetInfluences![2] = raised
     }
   }
-  return { wrist, curl }
+  /** Keep the palm on the brake hood as the handlebar turns. */
+  function hold(bars: Object3D) {
+    wrist.position.copy(rest).applyQuaternion(bars.quaternion).add(bars.position)
+    wrist.quaternion.copy(bars.quaternion)
+  }
+  return { wrist, curl, hold }
 }

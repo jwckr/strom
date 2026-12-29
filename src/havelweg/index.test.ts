@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Mesh, MeshStandardMaterial, ShaderLib, type Texture } from 'three'
 import { route, sections, spans } from '../havel-course'
-import { Path } from '../world/path'
+import { mix, Path } from '../world/path'
 import { roadWidth } from './profile'
 import { createHavelweg } from './index'
 
@@ -71,10 +71,35 @@ describe('Berliner Fahrbahn', () => {
         strips++
       }
     }
-    expect(strips).toBe(path.points.length)
+    expect(strips).toBeGreaterThanOrEqual(path.points.length)
+    expect(strips).toBeLessThan(path.points.length * 1.25)
     expect(largestCrossfall).toBe(0)
     expect(minArea).toBeGreaterThan(1)
     expect(minNormal).toBeGreaterThan(0.97)
+    road.dispose()
+  })
+  it('carries the lane along the riding line in bends', () => {
+    const road = createHavelweg(path, () => -1)
+    const stations = new Set<number>()
+    let sag = 0
+    for (const { geometry: g } of road.root.children as Mesh[]) {
+      const { position: p, uv } = g.attributes
+      // Both edges of the asphalt at the wheel trace, half way between two rows.
+      const lane = (i: number) => {
+        const w = width(uv.getY(i)),
+          t = -w.left / (w.right - w.left)
+        return [mix(p.getX(i + 3), p.getX(i + 4), t), mix(p.getZ(i + 3), p.getZ(i + 4), t)]
+      }
+      for (let i = 8; i < p.count - 16; i += 8) {
+        stations.add(uv.getY(i))
+        const [a, b] = [lane(i), lane(i + 8)]
+        const q = path.ride((uv.getY(i) + uv.getY(i + 8)) / 2)
+        sag = Math.max(sag, Math.hypot((a[0] + b[0]) / 2 - q.x, (a[1] + b[1]) / 2 - q.z))
+      }
+    }
+    // Undivided, the lane swings by up to 7 cm beside the wheels.
+    expect(sag).toBeLessThan(0.008)
+    expect(path.distances.slice(0, -1).every((s) => stations.has(Math.fround(s)))).toBe(true)
     road.dispose()
   })
   it('holds every turn in view, culls far sections and releases all paint and textures once', () => {

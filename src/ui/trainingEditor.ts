@@ -6,6 +6,7 @@ import {
   slowPacing,
   type EasyPhase,
   type Goal,
+  type Pacing,
   type PhaseName,
   type Plan,
 } from '../workout'
@@ -64,7 +65,11 @@ export const proposalLimit = (goal: Goal) =>
 export const within = (raw: string, min: number, max: number) =>
   /^\d+$/.test(raw) && +raw >= min && +raw <= max
 
-export function availableChange(d: PlanDraft, phase: PhaseName): { ok: true; goal: Goal } | Problem {
+export function availableChange(
+  d: PlanDraft,
+  phase: PhaseName,
+  pacing: Pacing = slowPacing,
+): { ok: true; goal: Goal } | Problem {
   if (d.kind === 'free') return { ok: true, goal: { kind: 'free' } }
   if (d.kind === 'power') {
     if (!within(d.power, 1, FIRST_TARGET_LIMIT_W))
@@ -82,7 +87,7 @@ export function availableChange(d: PlanDraft, phase: PhaseName): { ok: true; goa
       t('Ein Pulsziel gehört in den Hauptteil.', 'A heart rate goal belongs in the main part.'),
     )
   const { minControlBpm, maxHeartRateBpm } = signalBounds
-  const gap = slowPacing.hysteresisBpm + 1
+  const gap = Math.floor(pacing.hysteresisBpm) + 1
   if (!within(d.min, minControlBpm, maxHeartRateBpm - gap))
     return problem(
       'min',
@@ -112,13 +117,16 @@ export function availableChange(d: PlanDraft, phase: PhaseName): { ok: true; goa
     )
   return {
     ok: true,
-    goal: { kind: 'pulse', min: +d.min, max: +d.max, startWatts: +d.start, pacing: { ...slowPacing } },
+    goal: { kind: 'pulse', min: +d.min, max: +d.max, startWatts: +d.start, pacing: { ...pacing } },
   }
 }
 
-export function readPlan(d: PlanDraft): { ok: true; plan?: Plan } | Problem {
+export function readPlan(
+  d: PlanDraft,
+  pacing: Pacing = slowPacing,
+): { ok: true; plan?: Plan } | Problem {
   if (d.kind === 'free') return { ok: true, plan: undefined }
-  const parsed = availableChange(d, 'main')
+  const parsed = availableChange(d, 'main', pacing)
   if (!parsed.ok) return parsed
   const plan: Plan = { main: { goal: parsed.goal } }
   for (const phase of ['warmup', 'main', 'cooldown'] as const) {

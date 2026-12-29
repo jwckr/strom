@@ -17,4 +17,21 @@ describe('Route distance coordinates',()=>{
     expect(path.position(500).y).toBe(5)
     expect(path.grade(50)).toBeCloseTo(5,5)
   })
+  it('rides a smooth curve through the surveyed points of open and closed paths',()=>{
+    const ring=(n:number,closed:boolean)=>new Path(Array.from({length:n},(_,i)=>{
+      const t=i/50*2*Math.PI
+      return {x:32*Math.cos(t),y:0,z:32*Math.sin(t)}
+    }),closed)
+    const loop=ring(50,true), arc=ring(26,false)
+    for(let s=0;s<=2*loop.length;s+=.37) {
+      const p=loop.ride(s,3.8)
+      expect(Math.hypot(p.x,p.z)).toBeCloseTo(32,2)
+      expect(Math.abs(p.x*p.dx+p.z*p.dz)/32).toBeLessThan(.002)
+    }
+    for(let s=5;s<arc.length-5;s+=.37) expect(Math.hypot(arc.ride(s).x,arc.ride(s).z)).toBeCloseTo(32,2)
+    for(const [s,end] of [[-4,arc.points[0]],[arc.length,arc.points[25]]] as const)
+      expect(Math.hypot(arc.ride(s).x-end.x,arc.ride(s).z-end.z)).toBeLessThan(1e-9)
+    const line=new Path([square[0],{...square[1],y:5}],false)
+    expect(line.ride(30)).toEqual(line.at(30))
+  })
 })

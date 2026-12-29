@@ -1,3 +1,4 @@
+import { fileStamp, installedAssets, verifyWebAssets, verifyWebProgram } from './asset-id.mjs'
 import { makeBleBridge } from './ble-bridge.mjs'
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
@@ -77,6 +78,27 @@ function otherVersion() {
   )
   process.exitCode = 1
 }
+// A matching build can still predate an assets:sync in this checkout.
+// Never replace dist under an active ride. A packaged Mac app only has dist.
+async function reuse() {
+  if (!args.has('--no-build')) {
+    try {
+      verifyWebProgram(dist)
+      const { id } = await installedAssets(root)
+      const html = readFileSync(path.join(dist, 'index.html'), 'utf8')
+      if (!html.includes('<meta name="strom-assets" content="' + id + '"')) return otherVersion()
+    } catch (error) {
+      console.error(
+        'Die Web-App oder die lokalen Streckendaten konnten nicht geprüft werden.',
+        error.message,
+      )
+      process.exitCode = 1
+      return
+    }
+  }
+  open()
+}
+
 // 'same' may be reused, 'other' is a Strom with different code or a different web build.
 async function running() {
   try {
@@ -85,14 +107,18 @@ async function running() {
       signal: AbortSignal.timeout(2000),
       redirect: 'error',
     })
-    if (!r.ok || r.headers.get('x-strom') !== 'local-v1') return null
+    if (r.headers.get('x-strom') !== 'local-v1') return null
+    if (!r.ok) {
+      if (r.status === 503) console.error('Die laufende Web-App ist unvollständig oder verändert.')
+      return 'other'
+    }
     // Servers before this header never send it. Without a build of our own nothing can match.
     return r.headers.get('x-strom-version') === version() ? 'same' : 'other'
   } catch {
     return null
   }
 }
-function serve() {
+function serve(program) {
   const bridge = testing ? null : makeBleBridge()
   const server = createServer(async (req, res) => {
     const stop = (status) => {
@@ -112,14 +138,32 @@ function serve() {
     }
     if (!['GET', 'HEAD'].includes(req.method)) return stop(405)
     try {
-      const resource = decodeURIComponent(new URL(req.url, url).pathname)
+      const resource = path.posix.normalize(decodeURIComponent(new URL(req.url, url).pathname))
       const page = resource === '/entdecken' || resource === '/entdecken/'
-      const file = resource === '/' ? 'index.html' : page ? 'entdecken/index.html' : resource
+      const file = resource === '/' ? 'index.html' : page ? 'entdecken/index.html' : resource.slice(1)
+      // Both launchers probe HEAD /. Never advertise a damaged build, even on a 304.
+      const entry = file === 'index.html' || file === 'entdecken/index.html'
+      if (entry) {
+        try {
+          program = verifyWebProgram(dist, program)
+        } catch (error) {
+          console.error('Die Web-App konnte nicht geprüft werden.', error.message)
+          res.writeHead(503, { ...headers, 'Content-Type': 'text/plain; charset=utf-8' })
+          return res.end(
+            'Strom ist unvollständig. Bitte die Fahrt speichern und die App neu installieren.',
+          )
+        }
+      }
       const filename = await realpath(path.join(dist, file))
       if (!filename.startsWith(dist + path.sep)) return stop(403)
       const info = await stat(filename)
       if (!info.isFile()) return stop(404)
-      const stamp = '"' + info.size + '-' + Math.floor(info.mtimeMs) + '"'
+      const checked = program.get(file)
+      if (resource.startsWith('/assets/') && !checked) return stop(404)
+      if (checked && fileStamp(info) !== checked.stamp) return stop(503)
+      const stamp = checked
+        ? '"' + checked.digest + '"'
+        : '"' + info.size + '-' + Math.floor(info.mtimeMs) + '"'
       if (stamp === req.headers['if-none-match']) return stop(304)
       // Browsers ask for parts of a film, for example to start it again.
       const part = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '')
@@ -154,7 +198,7 @@ function serve() {
   process.once('SIGTERM', shutdown)
   server.on('error', async (error) => {
     const found = !testing && error.code === 'EADDRINUSE' && (await running())
-    if (found === 'same') open()
+    if (found === 'same') await reuse()
     else if (found === 'other') otherVersion()
     else {
       console.error('Strom konnte den lokalen Port ' + port + ' nicht öffnen.', error.message)
@@ -162,30 +206,54 @@ function serve() {
     }
   })
   server.listen(port, '127.0.0.1', () => {
+    try {
+      if (!program && prepare()) program = verifyWebProgram(dist)
+    } catch (error) {
+      console.error('Die Web-App konnte nicht geprüft werden.', error.message)
+    }
+    if (!program) {
+      process.exitCode = 1
+      return shutdown()
+    }
     open()
     console.log('Mit Ctrl+C kannst du den lokalen Server beenden.')
   })
 }
 
-const found = testing ? null : await running()
-if (testing) {
-  if (!existsSync(path.join(dist, 'index.html')))
-    throw Error('Bitte vor den Browser-Tests die Web-App bauen.')
-  serve()
-} else if (found === 'same') open()
-else if (found === 'other') otherVersion()
-else {
-  if (!args.has('--no-build') || !existsSync(path.join(dist, 'index.html'))) {
-    const result = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
-      cwd: root,
-      stdio: 'inherit',
-    })
-    if (result.status !== 0) process.exit(1)
-  }
-  if (process.platform === 'darwin' && process.arch === 'arm64' && !args.has('--no-build')) {
+// Only the process that actually owns the port may replace files in dist.
+// While the synchronous build runs, this server cannot answer any requests.
+function prepare() {
+  const result = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
+    cwd: root,
+    stdio: 'inherit',
+  })
+  if (result.status !== 0) return false
+  if (process.platform === 'darwin' && process.arch === 'arm64') {
     const helper = spawnSync('/bin/bash', ['native/mac-ble/build.sh'], { cwd: root, timeout: 60000 })
     if (helper.status !== 0)
       console.warn('Mac-Suche konnte nicht erstellt werden. Chrome-Bluetooth bleibt verfügbar.')
   }
-  serve()
+  return true
 }
+
+async function start() {
+  // A copied app can have intact HTML but missing or different modules or media.
+  const found = testing ? null : await running()
+  if (found === 'other') return otherVersion()
+  let program
+  if (testing || args.has('--no-build')) {
+    try {
+      program = await verifyWebAssets(root, dist)
+    } catch (error) {
+      console.error(
+        'Die Web-App oder die lokalen Streckendaten konnten nicht geprüft werden.',
+        error.message,
+      )
+      process.exitCode = 1
+      return
+    }
+  }
+  if (found === 'same') await reuse()
+  else serve(program)
+}
+await start()
