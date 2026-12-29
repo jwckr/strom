@@ -27,6 +27,9 @@ for (const name of assets) assert.ok((await stat(join(site, 'medien', name))).si
 assert.ok((await stat(join(site, '.nojekyll'))).isFile())
 const files = new Map()
 const requests = new Set()
+// A seek can ask for the entire rest of a film. Keep each Playwright reply small
+// while the browser is switching between two scenes or resuming playback.
+const maxRangeBytes = 2 * 1024 * 1024
 async function serve(route) {
   const req = route.request()
   const url = new URL(req.url())
@@ -44,8 +47,9 @@ async function serve(route) {
   if (!slice) return route.fulfill({ path: file, contentType })
   if (!files.has(key)) files.set(key, await readFile(file))
   const data = files.get(key)
-  const start = Number(slice[1]),
-    end = Math.min(slice[2] ? +slice[2] + 1 : data.length, data.length)
+  const start = Number(slice[1])
+  const requestedEnd = slice[2] ? Number(slice[2]) + 1 : data.length
+  const end = Math.min(requestedEnd, data.length, start + maxRangeBytes)
   if (start >= end)
     return route.fulfill({ status: 416, headers: { 'Content-Range': 'bytes */' + data.length } })
   return route.fulfill({
@@ -291,6 +295,9 @@ try {
     } else {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.waitForFunction(() => [...document.querySelectorAll('video')].every((v) => v.paused))
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await scroll(0)
+      await verify(opening[0])
     }
     await page.close()
     files.clear()
