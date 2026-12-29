@@ -6,9 +6,9 @@ import { pose, rpm } from '../../entdecken/frame'
 import { scenes } from '../../entdecken/scenes'
 import routes from '../../entdecken/routes.json'
 
-test('the four outlines, starts, lengths and climbs come from the selectable rides', () => {
+test('the five outlines, starts, lengths and climbs come from the selectable rides', () => {
   expect(routes).toEqual(brochure())
-  expect(routes.map((r) => r.id)).toEqual(['city', 'north', 'long', 'havel'])
+  expect(routes.map((r) => r.id)).toEqual(['city', 'north', 'long', 'havel', 'haxterberg'])
   for (const { x, y, d } of routes) {
     expect(d.startsWith('M' + x + ' ' + y + 'L')).toBe(true)
     expect(d.endsWith('Z')).toBe(true)

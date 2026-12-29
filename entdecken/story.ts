@@ -2,9 +2,20 @@ import { filmEdition } from './scenes'
 import routes from './routes.json'
 import type { Language } from './language'
 
-// Use the four previews already installed with the ride in the local edition.
-const previewFolder = filmEdition ? '/panorama/' : '/scenes/'
-const routePreviews = { city: 'city-day', north: 'north-sunset', long: 'long-dusk', havel: 'havel-day' }
+// Both editions use the Paderborn movie from the ride. The separate film pack
+// predates this loop and still supplies its original four previews.
+const routePreviews = {
+  city: 'city-day',
+  north: 'north-sunset',
+  long: 'long-dusk',
+  havel: 'havel-day',
+  haxterberg: 'haxterberg-day',
+}
+const missing = new Set<string>(import.meta.env.STROM_MISSING_SCENES ?? [])
+function mediaPath(key: string, suffix: string) {
+  if (filmEdition && (key === 'fahrt' || key.startsWith('strecke-'))) return '/panorama/' + key + suffix
+  return missing.has(key + suffix) ? '' : '/scenes/' + key + suffix
+}
 const descriptions = {
   city: {
     de: 'Vom Burgplatz am Rheinturm vorbei und über die Brücken zurück in die Altstadt.',
@@ -21,6 +32,10 @@ const descriptions = {
   havel: {
     de: 'Durch den Grunewald, hinauf zum Turm und über die Havelchaussee ans Wasser.',
     en: 'Climb through Grunewald to the tower, then follow Havelchaussee down to the water.',
+  },
+  haxterberg: {
+    de: 'Vom Paderborner Markt hinauf zum Flugplatz, vorbei an Schloß Hamborn und durchs Almetal zurück.',
+    en: 'Climb from Paderborn’s market square to the airfield, pass Schloß Hamborn and return through the Alme valley.',
   },
 }
 
@@ -122,7 +137,9 @@ function media(english: () => boolean, onPreview: (active: boolean) => void) {
     attempt: 0,
   })
   const feature = preview('feature', filmEdition ? 'fahrt' : 'auftakt', '.cinema')
-  feature.movie.poster = previewFolder + feature.key + '.webp'
+  const poster = mediaPath(feature.key, '.webp')
+  if (poster) feature.movie.poster = poster
+  feature.failed = !mediaPath(feature.key, '.mp4')
   const route = preview('route-film', '', '.cover')
   const sources = [feature, route]
 
@@ -176,7 +193,7 @@ function media(english: () => boolean, onPreview: (active: boolean) => void) {
         if (focused) item.notice.focus()
         update()
       }
-      v.src = previewFolder + item.key + '.mp4'
+      v.src = mediaPath(item.key, '.mp4')
     }
     if (!v.paused) return
     const attempt = ++item.attempt
@@ -283,7 +300,8 @@ function media(english: () => boolean, onPreview: (active: boolean) => void) {
       if (route.key === key) return
       clear(route)
       route.key = key
-      route.failed = route.asked = false
+      route.asked = false
+      route.failed = !mediaPath(key, '.mp4')
       route.notice.textContent = ''
       label(route)
       if (route.ratio) chosen = route
@@ -331,14 +349,19 @@ export function mountStory(onPreview: (active: boolean) => void) {
     get('.selected p').textContent = info[language]
     get('.selected .km').textContent = format(route.km)
     get('.selected .up').textContent = String(route.rise)
-    const key = filmEdition
-      ? 'strecke-' + route.id
-      : routePreviews[route.id as keyof typeof routePreviews]
-    const src = previewFolder + key + (filmEdition ? '.webp' : '.jpg')
-    if (cover.getAttribute('src') === src) return
-    cover.parentElement!.dataset.route = route.id
-    cover.parentElement!.dataset.motif = key
-    show(cover, src)
+    const separate = filmEdition && route.id !== 'haxterberg'
+    const key = separate ? 'strecke-' + route.id : routePreviews[route.id as keyof typeof routePreviews]
+    const src = mediaPath(key, separate ? '.webp' : '.jpg')
+    const frame = cover.parentElement!
+    if (frame.dataset.motif === key) return
+    frame.dataset.route = route.id
+    frame.dataset.motif = key
+    frame.classList.toggle('map-only', !src && !mediaPath(key, '.mp4'))
+    if (src) show(cover, src)
+    else {
+      cover.hidden = true
+      cover.removeAttribute('src')
+    }
     movies.choose(key)
     trace.setAttribute('d', route.d)
     start.setAttribute('cx', String(route.x))

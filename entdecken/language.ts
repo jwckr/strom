@@ -28,9 +28,9 @@ export function languagePicker(refresh: (language: Language) => void) {
   function select(language: Language) {
     const english = language === 'en'
     document.documentElement.lang = language
-    document.title = english ? 'Strom – Urban Indoor Cycling in Düsseldorf and Berlin' : title
+    document.title = english ? 'Strom – Urban Indoor Cycling in Düsseldorf, Berlin and Paderborn' : title
     meta.content = english
-      ? 'Ride four routes in Düsseldorf and Berlin with Strom. Connect your smart trainer or try a demo ride.'
+      ? 'Ride five routes in Düsseldorf, Berlin and Paderborn with Strom. Connect your smart trainer or try a demo ride.'
       : description
     for (const item of text) item.element.textContent = item[language]
     for (const item of labels) item.element.ariaLabel = item[language]

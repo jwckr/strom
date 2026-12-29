@@ -13,7 +13,10 @@ const playing = (page: Page) =>
 
 async function videoIsMoving(page: Page, selector: string, file: string) {
   const shot = page.locator(selector)
-  await expect(shot).toHaveAttribute('src', '/panorama/' + file)
+  await expect(shot).toHaveAttribute(
+    'src',
+    (file === 'haxterberg-day.mp4' ? '/scenes/' : '/panorama/') + file,
+  )
   await expect.poll(() => playing(page), { timeout: 10000 }).toEqual([file])
   await expect(shot).toBeVisible()
   await expect(shot).toHaveJSProperty('muted', file !== 'strom.mp4')
@@ -122,8 +125,10 @@ test('the product tour plays only the visible preview, pauses in the theatre and
     await expect(page.locator('.km')).toHaveText(km.replace('.', ','))
     await expect(page.locator('.up')).toHaveText(String(rise))
     await expect(page.locator('.trace path')).toHaveAttribute('d', d)
-    await expect(page.locator('.cover img')).toHaveAttribute('src', '/panorama/strecke-' + id + '.webp')
-    await videoIsMoving(page, '.route-film', 'strecke-' + id + '.mp4')
+    const fromApp = id === 'haxterberg'
+    const stem = fromApp ? '/scenes/haxterberg-day' : '/panorama/strecke-' + id
+    await expect(page.locator('.cover img')).toHaveAttribute('src', stem + (fromApp ? '.jpg' : '.webp'))
+    await videoIsMoving(page, '.route-film', (fromApp ? 'haxterberg-day' : 'strecke-' + id) + '.mp4')
   }
   await page.locator('.route-film-toggle').click()
   await page.locator('.courses button').first().click()
@@ -152,7 +157,7 @@ test('reduced motion loads no movies until requested, language and selections su
   await first.focus()
   await first.press('ArrowLeft')
   await expect(page.locator('.courses button').last()).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.km')).toHaveText('22.13')
+  await expect(page.locator('.km')).toHaveText('24.53')
   await expect(page.locator('.facts')).toContainText('m elevation gain')
   const choices = page.locator('.training-options button')
   for (const [index, name] of ['fahrt', 'trikot', 'rueckblick'].entries()) {
@@ -172,10 +177,10 @@ test('reduced motion loads no movies until requested, language and selections su
   await expect(choices.last()).toHaveAttribute('aria-expanded', 'true')
   await switchLanguage.click()
   await expect(page.locator('.proof img')).toHaveAttribute('src', '/panorama/studio-rueckblick-en.webp')
-  await expect(page.locator('.km')).toHaveText('22.13')
+  await expect(page.locator('.km')).toHaveText('24.53')
   expect(requested).toEqual([])
   await page.locator('.route-film-toggle').click()
-  await videoIsMoving(page, '.route-film', 'strecke-havel.mp4')
+  await videoIsMoving(page, '.route-film', 'haxterberg-day.mp4')
   await page.locator('.back').click()
   await expect.poll(() => playing(page)).toEqual([])
   await page.reload()
@@ -190,7 +195,8 @@ test('bad clips keep the poster, route and launch usable without spinning the le
 }) => {
   const failures: string[] = []
   page.on('pageerror', (err) => failures.push(err.message))
-  await page.route(/\/panorama\/[^/]+\.mp4$/, (r) => r.fulfill({ status: 404 }))
+  // The fifth preview comes from the ride pack even in the film edition.
+  await page.route(/\/(?:panorama|scenes)\/[^/]+\.mp4$/, (r) => r.fulfill({ status: 404 }))
   await page.goto('/entdecken/')
   await expect(page.locator('.cyclist.live')).toBeVisible()
   await expect(page.locator('.plate video')).toHaveCount(0)
@@ -201,9 +207,12 @@ test('bad clips keep the poster, route and launch usable without spinning the le
   await expect(page.locator('.watch')).toBeHidden()
   await expect(page.locator('dialog')).toBeHidden()
   await page.locator('.intro .arrow').click()
-  await page.locator('.courses button').last().click()
-  await expect(page.locator('.route-film-toggle')).toBeHidden()
-  await expect(page.locator('.cover img')).toBeVisible()
+  for (const name of ['Havelrunde', 'Haxterberg und Almetal']) {
+    await page.locator('.courses button').filter({ hasText: name }).click()
+    await expect(page.locator('.route-film-toggle')).toBeHidden()
+    await expect(page.locator('.cover img')).toBeVisible()
+    await expect(page.locator('.selected h3')).toHaveText(name)
+  }
   await expect(page.locator('.invitation a')).toHaveAttribute('href', '/')
   expect(failures).toEqual([])
 })

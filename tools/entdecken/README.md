@@ -1,6 +1,6 @@
 # Strom entdecken
 
-[Strom entdecken](http://localhost:5190/entdecken/) ist ein eigener Einstieg in die lokale App. Beim Scrollen wechseln vier Orte am Rhein und an der Havel. Die Fahrerin bleibt an derselben Stelle im Bild. Unter der Fahrt zeigt die Seite die vier Strecken mit Karte, Länge, Aufstieg und einer kurzen Fahrt. **App öffnen** führt auf demselben Server zur Startseite. Der Aufruf der Vorschau lädt weder die 3D-Stadt noch Sensoren oder das Fahrtenbuch. Die Spracheinstellung gilt für beide Einstiege.
+[Strom entdecken](http://localhost:5190/entdecken/) ist ein eigener Einstieg in die lokale App. Beim Scrollen wechseln vier Orte am Rhein und an der Havel. Die Fahrerin bleibt an derselben Stelle im Bild. Unter der Fahrt zeigt die Seite die fünf Strecken mit Karte, Länge, Aufstieg und einer kurzen Fahrt. **App öffnen** führt auf demselben Server zur Startseite. Der Aufruf der Vorschau lädt weder die 3D-Stadt noch Sensoren oder das Fahrtenbuch. Die Spracheinstellung gilt für beide Einstiege.
 
 ## Lokale Ausgabe
 
@@ -13,7 +13,7 @@ Der normale Abgleich liefert die zehn Bilder und Lichtdaten in `public/panorama`
 
 ## Ausgabe mit bewegter Umgebung
 
-Die 36 Dateien der [Filmliste](film.sha256) bilden einen eigenen Satz. Diese Fassung enthält zusätzlich acht bewegte Hintergründe für Querformat und Hochformat, die Kamerafahrten, einen Film mit Ton sowie sechs Ansichten aus der App auf Deutsch und Englisch. Die gezeigten Trainingsdaten sind simuliert. Alle Aufnahmen stammen aus Strom. Sie bleiben außerhalb von Git.
+Die 36 Dateien der [Filmliste](film.sha256) bilden einen eigenen Satz. Diese Fassung enthält zusätzlich acht bewegte Hintergründe für Querformat und Hochformat, die Kamerafahrten, einen Film mit Ton sowie sechs Ansichten aus der App auf Deutsch und Englisch. Für Paderborn nutzen beide Ausgaben den Film und das Startbild vom Markt aus dem Datenpaket der App. Die gezeigten Trainingsdaten sind simuliert. Alle Aufnahmen stammen aus Strom. Sie bleiben außerhalb von Git.
 
 Für einen gleichmäßigen Übergang zum Anfang verwenden alle acht Hintergründe die letzten 20 ihrer 450 Bilder als Blende. Die [Aufnahmewerkzeuge](motion/README.md) erzeugen dafür einen Vorlauf mit derselben Kamerabewegung und Kurbelstellung. `motion-lights.json` und die acht zugehörigen Filme müssen im selben Durchgang erzeugt und gemeinsam geprüft werden. Die [Messwerte](motion/BERICHT.md#schleifenende) zeigen den Übergang in beiden Bildformaten.
 
@@ -43,7 +43,7 @@ Der Testserver öffnet die Vorschau auf Port 5189. **App öffnen** bleibt auf di
 
 ## Aufnahmen und Streckendaten erneuern
 
-[Die Streckenübersicht](../../entdecken/routes.json) leitet ihre vereinfachten Linien und Messwerte aus den vier befahrbaren Runden ab. Bei Änderungen `node tools/entdecken/update-routes.mjs` im Projektverzeichnis ausführen und die Differenz prüfen. Die Tests vergleichen sie mit den tatsächlichen Strecken.
+[Die Streckenübersicht](../../entdecken/routes.json) leitet ihre vereinfachten Linien und Messwerte aus den fünf befahrbaren Runden ab. Bei Änderungen `node tools/entdecken/update-routes.mjs` im Projektverzeichnis ausführen und die Differenz prüfen. Die Tests vergleichen sie mit den tatsächlichen Strecken.
 
 [Der Schnitt](deliver.mjs) verarbeitet die 1440p-Aufnahmen mit FFmpeg 8 und zscale. Die Aufnahmen und die fünf stummen Vorschauen verwenden sRGB mit BT.709-Matrix. So behält das Bild beim Übergang vom WebP zum ersten Videobild seine Helligkeit. Der Hauptfilm mit Ton wird nach BT.709 umgerechnet. Der [Farbvergleich](../../tests/filmfarben.e2e.ts) misst die Ausgabe des Browsers für alle fünf Bildpaare. [Die Tonmischung](dub.mjs) erzeugt die Geräusche der Fahrt mit dem Audiomodell der App in Chrome. Sie übernimmt das komprimierte Bild unverändert. Für jeden Lauf neue Ausgabepfade wählen.
 
@@ -56,4 +56,4 @@ npx vitest run --maxWorkers=1 tools/entdecken tests/entdecken-assets.test.mjs
 
 Erst nach Prüfung von Bild und Ton das vertonte `strom.mp4` in den separaten Mediensatz aufnehmen und dessen Prüfsummen aktualisieren. Die zehn Dateien der lokalen Ausgabe behalten ihre eigene Liste [media.sha256](media.sha256).
 
-Kartendaten © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Weitere Quellen für die Szenen und verwendeten Materialien wie in der App unter **Einstellungen → Daten und Lizenzen**. Hinweise zu den bearbeiteten Daten siehe [Rhein](../../src/course/README.md) und [Havel](../../src/havel-course/README.md).
+Kartendaten © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Weitere Quellen für die Szenen und verwendeten Materialien wie in der App unter **Einstellungen → Daten und Lizenzen**. Hinweise zu den bearbeiteten Daten siehe [Rhein](../../src/course/README.md), [Havel](../../src/havel-course/README.md) und [Paderborn](../../src/paderborn-course/README.md).

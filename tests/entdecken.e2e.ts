@@ -417,7 +417,7 @@ test('a turn between scrolling and painting uses the latest position, even on a 
   }
 })
 
-test('the local app uses its own four previews and makes no requests for extra media', async ({
+test('the local app uses its own five previews and makes no requests for extra media', async ({
   page,
 }) => {
   test.skip(full, 'Only the bundled edition uses the smaller set of ten files.')
@@ -445,8 +445,14 @@ test('the local app uses its own four previews and makes no requests for extra m
   await expect(page.locator('.training')).toBeHidden()
   await page.locator('.cover').scrollIntoViewIfNeeded()
   const choices = page.locator('.courses button')
-  await expect(choices).toHaveCount(4)
-  for (const [i, name] of ['city-day', 'north-sunset', 'long-dusk', 'havel-day'].entries()) {
+  await expect(choices).toHaveCount(5)
+  for (const [i, name] of [
+    'city-day',
+    'north-sunset',
+    'long-dusk',
+    'havel-day',
+    'haxterberg-day',
+  ].entries()) {
     await choices.nth(i).click()
     await expect(page.locator('.cover img')).toHaveAttribute('src', '/scenes/' + name + '.jpg')
     await expect(page.locator('.route-film')).toHaveAttribute('src', '/scenes/' + name + '.mp4')
