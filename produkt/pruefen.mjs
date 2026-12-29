@@ -154,8 +154,12 @@ try {
     await button.click()
     await checkLayout(lang === 'de' ? 'en' : 'de')
     await button.click()
-    const snap = async (part) =>
-      page.screenshot({ path: join(report, width + '-' + part + '.jpg'), quality: 90 })
+    const shots = new Set()
+    const snap = async (part) => {
+      assert.ok(!shots.has(part), 'Duplicate screenshot at ' + width + ': ' + part)
+      shots.add(part)
+      await page.screenshot({ path: join(report, width + '-' + part + '.jpg'), quality: 90 })
+    }
     const move = async (selector) => {
       await page
         .locator(selector)
@@ -251,7 +255,7 @@ try {
       await checkWipe(i)
       await scroll(i + 0.12)
       await verify(opening[i])
-      await snap(['start', 'havel', 'abend', 'schloss'][i])
+      await snap(['start', 'berlin', 'abend', 'schloss'][i])
     }
     // Returning to the start must reactivate the same clips.
     for (let i = opening.length - 1; i > 0; i--) {
