@@ -20,7 +20,7 @@ const szene = (route, light, from, clock) => ({ route, light, from, clock })
 export const szenen = {
   rheinufer: szene('city', 'sunset', 1249, 146),
   'fahrt-havel': szene('havel', 'day', 8726, 227),
-  'fahrt-abend': szene('city', 'dusk', 8400, 298),
+  'fahrt-abend': szene('city', 'dusk', 8344, 291.2),
   'fahrt-paderborn': szene('haxterberg', 'sunset', 8643, 142),
   rheinrunde: szene('city', 'sunset', 1535, 140.3),
   rheinschleife: szene('long', 'sunset', 28226, 214.2),
