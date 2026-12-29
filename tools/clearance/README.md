@@ -15,7 +15,7 @@ Für das vollständige Paket in `public` zuerst die freien Plätze am Ziel verme
   export TMPDIR="$run" STROM_ASSETS="$PWD/public"
   unset STROM_FALLBACK STROM_CAMERA_OUT STROM_CROWD_WRITE STROM_FINISH_WRITE
   export STROM_FINISH_OUT="$run/masten" STROM_CROWD_OUT="$run/publikum"
-  nice -n 18 node scripts/assets.mjs check
+  nice -n 18 node scripts/assets.mjs check --current
   nice -n 18 node_modules/.bin/vitest run --maxWorkers=1 src/world/finishLine/survey.test.ts src/world/finishCrowd/survey.test.ts
   for id in city north long havel haxterberg; do
     test -s "$STROM_FINISH_OUT/$id.solid" && test -s "$STROM_CROWD_OUT/$id.solid" || exit 1
@@ -41,7 +41,7 @@ STROM_ASSETS="$HOME/.cache/strom-assets" npx vitest run tools/clearance/live.tes
 STROM_FALLBACK=1 npx vitest run tools/clearance/live.test.ts --maxWorkers=1 --reporter=verbose -t 'offline scene'
 ```
 
-Ohne `STROM_ASSETS` sucht der Test in `public` und überspringt unvollständige Pakete in Düsseldorf und Berlin. In Paderborn bleibt dann der Aufbau mit einfachen Häusern möglich. Mit explizitem Verzeichnis sind fehlende Dateien, ein stiller Wechsel zum Ersatzgelände oder ein fehlendes Stadtmodell Fehler. Die Nordprüfung benötigt die vier Streifen, Detailkarte und Horizont in `fernrelief`, dazu `nordstadt/stadt.bin` und `nordgruen/groves.csv`. Die Stadtrunden verwenden `terrain/rhine.bin` bzw. `terrain/north.bin` und `twin/ufer.bin`. Der Kontrolltest beider Unterführungen funktioniert auch ohne Cache.
+Ohne `STROM_ASSETS` sucht der Test in `public` und überspringt unvollständige Pakete in Düsseldorf und Berlin. In Paderborn bleibt dann der Aufbau mit einfachen Häusern möglich. Bei explizitem Verzeichnis darf das Stadtmodell nur fehlen, wenn alle Dateien des [veröffentlichten Pakets](../../scripts/assets-release.sha256) ihre Prüfsummen erfüllen. Ein stiller Wechsel zum Ersatzgelände bleibt ein Fehler. Die Nordprüfung benötigt die vier Streifen, Detailkarte und Horizont in `fernrelief`, dazu `nordstadt/stadt.bin` und `nordgruen/groves.csv`. Die Stadtrunden verwenden `terrain/rhine.bin` bzw. `terrain/north.bin` und `twin/ufer.bin`. Der Kontrolltest beider Unterführungen funktioniert auch ohne Cache.
 
 ## Messung
 

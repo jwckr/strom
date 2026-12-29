@@ -339,8 +339,13 @@
     font-size: 18px;
   }
 }
-@media (max-width: 374px) {
-  /* Keep the map control accessible without cutting its caption mid-word. */
+@media (max-width: 470px) {
+  /* The pulse plan needs room for its reset button and the heart rate switch.
+     Keep the map button and its accessible name when the caption cannot fit. */
+  .home .goal-row:has(.plan-opener[data-pulse]) .wish-open {
+    justify-content: center;
+    min-width: 32px;
+  }
   .home .goal-row:has(.plan-opener[data-pulse]) .wish-open span {
     display: none;
   }

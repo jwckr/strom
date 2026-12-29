@@ -1,5 +1,27 @@
-import { expect, test } from '@playwright/test'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
 import { enter } from './start'
+
+const available = (name: string) => existsSync(join(process.env.STROM_DIST || 'dist', 'scenes', name))
+
+async function preview(page: Page, id: string, light = 'day') {
+  const scene = page.locator('.scene[data-current]')
+  await expect(scene).toHaveAttribute('data-route', id)
+  const name = id + '-' + light
+  const film = scene.locator('video.route-film')
+  if (available(name + '.mp4')) {
+    await expect(film).toHaveAttribute('src', '/scenes/' + name + '.mp4')
+    return true
+  }
+  const image = scene.locator('img')
+  await expect(film).toHaveCount(0)
+  await expect(image).toHaveCSS('opacity', '1')
+  if (id === 'haxterberg' && !available(name + '.jpg') && !available(name + '.webp'))
+    await expect(image).toHaveAttribute('src', /^data:image\/svg\+xml,/)
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  return false
+}
 
 test('plays only the chosen route and leaves the terrain and WebGL cold while browsing', async ({
   page,
@@ -7,6 +29,8 @@ test('plays only the chosen route and leaves the terrain and WebGL cold while br
   test.setTimeout(60_000)
   const loads: string[] = []
   page.on('request', (req) => {
+    const path = new URL(req.url()).pathname
+    if (path.startsWith('/scenes/') && !available(path.slice('/scenes/'.length))) loads.push(path)
     if (
       /\/(terrain|havel-terrain|twin|facades|paderborn)\/|\/assets\/paderborn-(relief|umgebung)-/.test(
         req.url(),
@@ -43,7 +67,8 @@ test('plays only the chosen route and leaves the terrain and WebGL cold while br
       const selector = page.locator('.route-shapes button').nth(index)
       if ((await selector.getAttribute('aria-pressed')) !== 'true') await selector.click()
       await expect(page.getByRole('button', { name: 'Losfahren', exact: true })).toBeEnabled()
-      await expect(film).toHaveAttribute('src', '/scenes/' + id + '-' + light + '.mp4')
+      await expect(main).toHaveAttribute('data-world', 'idle')
+      if (!(await preview(page, id, light))) continue
       await expect
         .poll(() =>
           film.evaluate(
@@ -58,7 +83,6 @@ test('plays only the chosen route and leaves the terrain and WebGL cold while br
         )
         .toBe(true)
       await expect(page.locator('video.route-film')).toHaveCount(1)
-      await expect(main).toHaveAttribute('data-world', 'idle')
     }
     await page.getByRole('button', { name: button, exact: true }).click()
   }
@@ -104,11 +128,12 @@ test('keeps the poster under reduced motion and when video is unavailable', asyn
   await page.goto('/')
   await enter(page)
   const film = page.locator('.scene[data-current] .route-film')
-  await expect(film).not.toHaveAttribute('src', /.+/)
+  if (available('city-day.mp4')) await expect(film).not.toHaveAttribute('src', /.+/)
+  else await expect(film).toHaveCount(0)
   await expect(page.locator('.scene[data-current] img')).toHaveCSS('opacity', '1')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await expect(film).toHaveAttribute('src', '/scenes/city-day.mp4')
-  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.error !== null)).toBe(true)
+  if (await preview(page, 'city'))
+    await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.error !== null)).toBe(true)
   await expect(page.locator('.scene[data-current] img')).toHaveCSS('opacity', '1')
   await expect(page.getByRole('button', { name: 'Losfahren', exact: true })).toBeEnabled()
 })
@@ -119,7 +144,6 @@ test('keeps the riding scene underneath quick selections and opens the course no
   await page.goto('/')
   await enter(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const film = page.locator('.scene[data-current] video.route-film')
   const start = button('Losfahren')
   const main = page.locator('main')
   // When entering Paderborn directly, the Rhine is also its neighbour on the right.
@@ -140,14 +164,14 @@ test('keeps the riding scene underneath quick selections and opens the course no
 
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
-  await expect(film).toHaveAttribute('src', '/scenes/long-day.mp4')
+  await preview(page, 'long')
   await expect(start).toBeEnabled()
 
   await button('Löricker Runde').click()
   await expect(button('Löricker Runde')).toHaveAttribute('aria-pressed', 'true')
   await button('Große Rheinschleife').click()
   await expect(start).toBeEnabled()
-  await expect(film).toHaveAttribute('src', '/scenes/long-day.mp4')
+  await preview(page, 'long')
 
   await button('Havelrunde').click()
   await expect(button('Havelrunde')).toHaveAttribute('aria-pressed', 'true')
@@ -155,7 +179,7 @@ test('keeps the riding scene underneath quick selections and opens the course no
   const map = page.getByRole('dialog', { name: 'Strecken' })
   await expect(map.getByRole('radio', { name: 'Havelrunde' })).toBeChecked()
   await page.keyboard.press('Escape')
-  await expect(film).toHaveAttribute('src', '/scenes/havel-day.mp4')
-  await expect(page.locator('video.route-film')).toHaveCount(1)
+  const playing = await preview(page, 'havel')
+  await expect(page.locator('video.route-film')).toHaveCount(playing ? 1 : 0)
   await expect(main).toHaveAttribute('data-world', 'idle')
 })

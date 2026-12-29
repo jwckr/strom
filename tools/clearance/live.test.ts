@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as T from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { inspect, parseIndex } from '../../scripts/assets.mjs'
 import * as groves from '../../src/nordgruen/render'
 import { readSites } from '../../src/nordgruen/plan'
 import roadside from '../../src/nordgruen/sites.csv?raw'
@@ -406,8 +407,12 @@ async function checkHavel(fallback: boolean) {
 async function checkPaderborn(fallback: boolean) {
   const course = circuits.haxterberg
   const packed = !fallback && existsSync(join(assets, 'paderborn/stadt.bin'))
-  if (!fallback && process.env.STROM_ASSETS)
-    expect(packed, 'Missing paderborn/stadt.bin in ' + assets).toBe(true)
+  if (!fallback && process.env.STROM_ASSETS && !packed) {
+    // Only a verified release predating the model may omit it in a full run.
+    const index = new URL('../../scripts/assets-release.sha256', import.meta.url)
+    const released = parseIndex(await readFile(index, 'utf8'))
+    expect(await inspect(assets, released), 'Incomplete data pack in ' + assets).toEqual([])
+  }
   headless(course, fallback)
   const hedges = vi.spyOn(groves, 'renderTrees')
   const all = await paderborn(course, new T.LoadingManager(), async () => {})
