@@ -22,7 +22,7 @@ export const szenen = {
   'fahrt-havel': szene('havel', 'day', 8726, 227),
   'fahrt-abend': szene('city', 'dusk', 8400, 298),
   'fahrt-paderborn': szene('haxterberg', 'sunset', 8643, 142),
-  rheinrunde: szene('city', 'sunset', 1508, 137),
+  rheinrunde: szene('city', 'sunset', 1535, 140.3),
   rheinschleife: szene('long', 'sunset', 28257, 218),
   loericker: szene('north', 'day', 2836, 170),
   havelrunde: szene('havel', 'sunset', 13436, 183),
