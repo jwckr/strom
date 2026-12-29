@@ -11,7 +11,7 @@
     <key>CFBundleDisplayName</key>
     <string>Strom BLE</string>
     <key>CFBundleVersion</key>
-    <string>4</string>
+    <string>5</string>
     <key>CFBundleShortVersionString</key>
     <string>0.1.2</string>
     <key>NSBluetoothAlwaysUsageDescription</key>

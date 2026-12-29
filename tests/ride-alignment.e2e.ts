@@ -19,6 +19,7 @@ async function verifyRow(page: Page, width: number, height: number) {
       tools: mid(tools),
       finish: mid(finish),
       demo: demo && mid(demo),
+      demoFits: !demo || (demo.left >= 0 && demo.right < pause.left),
       x: pause.left + pause.width / 2,
       icons: [...row.querySelectorAll('.tools button')].map((i) => mid(i.getBoundingClientRect())),
       goalClears: !goal || goal.bottom <= pause.top,
@@ -37,6 +38,7 @@ async function verifyRow(page: Page, width: number, height: number) {
     if (y !== undefined) expect(Math.abs(y - values.pause), label).toBeLessThan(1)
   for (const y of values.icons) expect(Math.abs(y - values.tools), label).toBeLessThan(1)
   expect(Math.abs(values.x - width / 2), label).toBeLessThan(1)
+  expect(values.demoFits, label).toBe(true)
   expect(values.goalClears, label).toBe(true)
   expect(values.onScreen, label).toBe(true)
 }
@@ -70,6 +72,8 @@ for (const goal of [false, true])
         [800, 521],
         [640, 360],
         [390, 844],
+        [376, 812],
+        [320, 568],
       ])
         await verifyRow(page, w, h)
       await page.setViewportSize({ width: 1440, height: 830 })
@@ -85,6 +89,7 @@ for (const goal of [false, true])
         [800, 521],
         [640, 360],
         [390, 844],
+        [320, 568],
       ])
         await verifyRow(page, w, h)
     },

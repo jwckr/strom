@@ -89,6 +89,22 @@
     min-height: 44px;
   }
 }
+/* The long demo label can use the side gutters on its own row. Keep pause centred. */
+@media (max-width: 420px) {
+  .transport.fan:has(.demo-mode) {
+    margin-inline: calc(-1 * var(--margin));
+    gap: 8px;
+  }
+}
+@media (max-width: 340px) {
+  .transport.fan:has(.demo-mode) {
+    --disc: 44px;
+    gap: 4px;
+  }
+  .demo-mode {
+    width: 6.1em;
+  }
+}
 
 /* Ride menu. Never wider than the six symbols it replaces, so the place name keeps its room. */
 .cockpit .tools {
