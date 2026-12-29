@@ -1,4 +1,5 @@
 import { createCountryDetails } from '../landwege'
+import { baseOnly } from '../pack'
 import { createFaehrdorf } from '../faehrdorf'
 import { createFields } from '../ackerbogen'
 import { createLohausen } from '../lohausen'
@@ -37,10 +38,12 @@ export async function country(
 ): Promise<Stage[]> {
   signal?.throwIfAborted()
   const stages: Stage[] = []
-  const terrain = await createLongTerrain(geography, signal).catch(() => {
-    signal?.throwIfAborted()
-    return createFallback(course)
-  })
+  const terrain = baseOnly
+    ? createFallback(course)
+    : await createLongTerrain(geography, signal).catch(() => {
+        signal?.throwIfAborted()
+        return createFallback(course)
+      })
   const ground = terrain.ground
   stages.push(terrain)
   let unused: Awaited<ReturnType<typeof loadPortraits>>
@@ -49,7 +52,7 @@ export async function country(
     const exclusions = [...port, ...oldTowns, ...fair, ...ferryExclusions]
     const [trees, city, faces] = await Promise.all([
       createNorthTrees(geography, ground, [...exclusions, ...arenaView]),
-      createNorthCity(geography, ground, exclusions, signal).catch(() => null),
+      baseOnly ? null : createNorthCity(geography, ground, exclusions, signal).catch(() => null),
       loadPortraits(signal),
     ])
     unused = faces

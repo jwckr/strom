@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { baseOnly } from '../pack'
 import { releaseAfterUpload } from '../terrain/upload'
 import { cover } from './contours'
 import { X, Z, columns, rows, size, base } from './field'
@@ -21,7 +22,7 @@ function overview() {
 }
 
 export async function photo(signal: AbortSignal) {
-  if (typeof createImageBitmap === 'undefined') return
+  if (baseOnly || typeof createImageBitmap === 'undefined') return
   try {
     const response = await fetch(base + 'sommer-v1.webp', { signal })
     if (!response.ok) return

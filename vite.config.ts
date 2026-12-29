@@ -25,6 +25,7 @@ export default defineConfig({
         return {
           define: {
             'import.meta.env.STROM_MISSING_SCENES': JSON.stringify(media?.missingScenes ?? []),
+            'import.meta.env.STROM_BASE_ONLY': media?.baseOnly ?? false,
             // The survey and unit tests supply their own buildings through fetch.
             'import.meta.env.STROM_SIMPLE_PADERBORN':
               !process.env.VITEST && !existsSync(resolve(directory, 'paderborn/stadt.bin')),

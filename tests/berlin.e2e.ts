@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { test, expect } from '@playwright/test'
 import { captureError } from '../tools/rides/diagnostics.mjs'
 import { journal } from './journal'
@@ -66,8 +68,8 @@ test('previews Berlin without loading its 3D world, rides the Willi and replays 
   await startAt(page, /^Blick zum Grunewaldturm /)
   await tryRoute(page)
   await expect(main).toHaveAttribute('data-world', 'ready', { timeout: 45_000 })
-  expect(downloads.has(pack)).toBe(true)
-  expect(downloads.has('/havelstadt/stadt.bin')).toBe(true)
+  for (const asset of [pack, '/havelstadt/stadt.bin'])
+    expect(downloads.has(asset)).toBe(existsSync(join(process.env.STROM_DIST || 'dist', asset)))
   await expect(main).toHaveAttribute('data-phase', 'riding')
   await expect(page.locator('.location')).toContainText('Willi')
   await expect(page.locator('.climb-note')).toContainText('hm übrig')

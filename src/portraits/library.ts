@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, SRGBColorSpace, Texture } from 'three'
 import { releaseAfterUpload } from '../terrain/upload'
+import { baseOnly } from '../pack'
 
 export type Face = {
   geometry: BufferGeometry
@@ -112,7 +113,8 @@ async function inflate(body: ReadableStream<Uint8Array<ArrayBuffer>>) {
 
 /** Fail atomically to the built-in head models if any optional page is missing. */
 export async function loadPortraits(signal?: AbortSignal): Promise<Face[] | undefined> {
-  if (typeof createImageBitmap === 'undefined' || typeof DecompressionStream === 'undefined') return
+  if (baseOnly || typeof createImageBitmap === 'undefined' || typeof DecompressionStream === 'undefined')
+    return
   const created: Face[] = []
   try {
     const timeout = AbortSignal.timeout(4200)

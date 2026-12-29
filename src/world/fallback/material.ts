@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { baseOnly } from '../../pack'
 import { seeded } from '../path'
 
 /** One continuous surface. Blend by signed distance to the revetment so
@@ -32,11 +33,13 @@ export function floodplain() {
       return map
     }
     const map = { value: prepare(tile) }
-    loader.load('/materials/' + name + '.jpg', (texture) => {
-      if (disposed) return texture.dispose()
-      map.value = prepare(texture)
-      tile.dispose()
-    })
+    if (!baseOnly) {
+      loader.load('/materials/' + name + '.jpg', (texture) => {
+        if (disposed) return texture.dispose()
+        map.value = prepare(texture)
+        tile.dispose()
+      })
+    }
     material.addEventListener('dispose', () => {
       disposed = true
       map.value.dispose()

@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { test, expect } from '@playwright/test'
 import { journal } from './journal'
 import { trainingRig } from './trainingRig'
@@ -71,7 +73,8 @@ for (const resume of [false, true])
         await expect(page.locator('.open-workout')).toBeVisible()
       }
       await page.evaluate(() => document.fonts.ready)
-      if (resume) {
+      const intro = existsSync(join(process.env.STROM_DIST || 'dist', 'scenes/auftakt.mp4'))
+      if (resume && intro) {
         // Replay the low marker at the harbour, then resize while motion is enabled.
         await page.setViewportSize({ width: 469, height: 375 })
         await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -131,6 +134,13 @@ for (const resume of [false, true])
         [1024, 568],
       ]) {
         await page.setViewportSize({ width, height })
+        if (!intro) {
+          await expect(page.locator('.welcome-film, .city[data-on]')).toHaveCount(0)
+          await expect(
+            page.getByRole('button', { name: 'Workout starten', exact: true }),
+          ).toBeInViewport()
+          continue
+        }
         await expect.soft
           .poll(
             () =>

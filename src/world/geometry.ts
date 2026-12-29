@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { baseOnly } from '../pack'
 import {loadSurface} from './blocks'
 import {offset,type Section,type XYZ} from './path'
 
@@ -135,19 +136,42 @@ export function disposeGroup(group:THREE.Group) {
   group.clear()
 }
 
-export function surfaceMaterial(name:string,color:number,manager?:THREE.LoadingManager,roughness=.91) {
-  const material = new THREE.MeshStandardMaterial({color,roughness,vertexColors:true,side:THREE.DoubleSide})
+export function surfaceMaterial(
+  name: string,
+  color: number,
+  manager?: THREE.LoadingManager,
+  roughness = 0.91,
+) {
+  const material = new THREE.MeshStandardMaterial({
+    color,
+    roughness,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  })
   if (name) {
-    new THREE.TextureLoader(manager).load('/materials/'+name+'.jpg',map=>{
-      map.wrapS=map.wrapT=THREE.RepeatWrapping
-      map.colorSpace=THREE.SRGBColorSpace
-      map.anisotropy=8
-      material.map=map
-      material.needsUpdate=true
-    },undefined,()=>{
-      const fallback:Record<string,number>={lane:0x565960,paving:0xc2b7a4,grass:0x8e9a5d,stone:0x8b8579}
-      material.color.multiply(new THREE.Color(fallback[name]??0xaaaaaa))
-    })
+    const tint = () => {
+      const fallback: Record<string, number> = {
+        lane: 0x565960,
+        paving: 0xc2b7a4,
+        grass: 0x8e9a5d,
+        stone: 0x8b8579,
+      }
+      material.color.multiply(new THREE.Color(fallback[name] ?? 0xaaaaaa))
+    }
+    if (baseOnly) tint()
+    else
+      new THREE.TextureLoader(manager).load(
+        '/materials/' + name + '.jpg',
+        (map) => {
+          map.wrapS = map.wrapT = THREE.RepeatWrapping
+          map.colorSpace = THREE.SRGBColorSpace
+          map.anisotropy = 8
+          material.map = map
+          material.needsUpdate = true
+        },
+        undefined,
+        tint,
+      )
   }
   return material
 }
@@ -174,6 +198,15 @@ export function bakedVariants(
       color,
     }),
   )
+  const tint = () => {
+    const base = { asphalt: 0x5e5e5d, basalt: 0x666d77, setts: 0x868179, masonry: 0x89857d }
+    const color = new THREE.Color(base[asset])
+    for (const mat of materials) mat.color.multiply(color)
+  }
+  if (baseOnly) {
+    tint()
+    return materials
+  }
   const loader = new THREE.TextureLoader(manager)
   for (const normal of [false, true]) {
     const path = '/quay/' + asset + (normal ? '-normal' : '')
@@ -188,12 +221,7 @@ export function bakedVariants(
       }
     }
     loadSurface(manager, path, normal, apply, () =>
-      loader.load(path + '.webp', apply, undefined, () => {
-        if (normal) return
-        const base = { asphalt: 0x5e5e5d, basalt: 0x666d77, setts: 0x868179, masonry: 0x89857d }
-        const tint = new THREE.Color(base[asset])
-        for (const mat of materials) mat.color.multiply(tint)
-      }),
+      loader.load(path + '.webp', apply, undefined, normal ? undefined : tint),
     )
   }
   return materials

@@ -1,7 +1,7 @@
 export function installedAssets(
   project: string,
   directory?: string,
-): Promise<{ id: string; missingScenes: string[] }>
+): Promise<{ id: string; missingScenes: string[]; baseOnly: boolean }>
 export function webManifest(files: Record<string, string | Uint8Array>): string
 type WebProgram = Map<string, { digest: string; stamp: string }>
 export function fileStamp(info: import('node:fs').Stats): string

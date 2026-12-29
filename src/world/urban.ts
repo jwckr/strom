@@ -1,4 +1,5 @@
 import { createVerge } from '../verge'
+import { baseOnly } from '../pack'
 import type { LoadingManager } from 'three'
 import { createCity } from '../city'
 import { createAmStrom } from '../am-strom'
@@ -40,12 +41,16 @@ export async function urban(
   signal?.throwIfAborted()
   const geography = course.geography
   const [ground, twin, faces] = await Promise.all([
-    createTerrain(geography, signal, step).catch(() =>
-      signal?.aborted ? null : createFallback(course),
-    ),
-    loadTwin('/facades/', signal)
-      .catch(() => (signal?.aborted ? null : loadTwin('/twin/', signal)))
-      .catch(() => null),
+    baseOnly
+      ? createFallback(course)
+      : createTerrain(geography, signal, step).catch(() =>
+          signal?.aborted ? null : createFallback(course),
+        ),
+    baseOnly
+      ? null
+      : loadTwin('/facades/', signal)
+          .catch(() => (signal?.aborted ? null : loadTwin('/twin/', signal)))
+          .catch(() => null),
     loadPortraits(signal),
   ])
   const stages: Stage[] = []

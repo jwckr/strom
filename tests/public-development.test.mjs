@@ -5,7 +5,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseIndex } from '../scripts/assets.mjs'
+import { installedAssets, parseIndex } from '../scripts/assets.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = (file) => readFile(join(root, file), 'utf8')
@@ -51,6 +51,16 @@ describe('public and development data', () => {
       env: { ...process.env, STROM_ASSETS: own },
     })
   }
+
+  it('keeps built-in scenery with only previews and recognises the first world asset', async () => {
+    const previews = await installedAssets(project)
+    expect(previews.baseOnly).toBe(true)
+    await writeFile(join(installed, extra), 'city')
+    const world = await installedAssets(project)
+    expect(world.baseOnly).toBe(false)
+    expect(world.id).not.toEqual(previews.id)
+    expect(world.missingScenes).toEqual(previews.missingScenes)
+  })
 
   it('accepts a verified public pack offline and distinguishes it from the current pack', () => {
     expect(run(['sync'])).toContain('0 Dateien übernommen')

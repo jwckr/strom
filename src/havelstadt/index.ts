@@ -1,4 +1,5 @@
 import { Group, Mesh } from 'three'
+import { baseOnly } from '../pack'
 import { readTiles } from '../nordstadt/tiles'
 import { exclusions as fischereiamt } from '../schilf/site'
 import { assembly } from '../world/assembly'
@@ -11,6 +12,8 @@ import { lite } from './lite'
 type Ground = (x: number, z: number) => number
 
 async function load(ground: Ground, allowed: ReturnType<typeof clearance>, signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  if (baseOnly) return lite(allowed, ground)
   const step = assembly(signal)
   let data: ReturnType<typeof readTiles>
   try {

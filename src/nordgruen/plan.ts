@@ -1,4 +1,5 @@
 import type { Plant } from '../trees'
+import { baseOnly } from '../pack'
 import sites from './sites.csv?raw'
 
 type Point = { x: number; y: number; z: number }
@@ -107,6 +108,7 @@ export function readSites(csv: string): Site[] {
 }
 
 async function groves() {
+  if (baseOnly) return []
   try {
     const response = await fetch('/nordgruen/groves.csv', { signal: AbortSignal.timeout(1200) })
     if (response.ok) return readSites(await response.text())

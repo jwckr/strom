@@ -1,3 +1,5 @@
+import { baseOnly } from '../pack'
+
 /** Start and length in seconds. Each seam is pre-crossfaded with guard samples
  * on both sides. All sources can share just one decoded mono AudioBuffer. */
 export const takes = {
@@ -13,6 +15,7 @@ export const takes = {
 let bank: Promise<AudioBuffer | undefined> | undefined
 
 async function decode() {
+  if (baseOnly) return
   const request = await fetch('/atmo/riverside.mp3', { signal: AbortSignal.timeout(1800) })
   if (!request.ok || request.headers.get('content-type')?.includes('html')) return
   const data = await request.arrayBuffer()

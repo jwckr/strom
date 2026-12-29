@@ -1,4 +1,5 @@
 import { load, type Field, type Route } from './field'
+import { baseOnly } from '../pack'
 import { fallback } from './fallback'
 import { fitRoad } from './road'
 import { refine } from './lod'
@@ -12,7 +13,7 @@ export async function prepare(route: Route, signal: AbortSignal): Promise<Prepar
   signal.throwIfAborted()
   let field: Field
   try {
-    field = await load(signal)
+    field = baseOnly ? fallback(route) : await load(signal)
     signal.throwIfAborted()
     fitRoad(field, route)
   } catch {
