@@ -20,7 +20,7 @@ node produkt/bauen.mjs "$run/input" "$run/site" --nur-text
 
 Text changes reuse the existing media. When adding a ride, generate its missing films before checking the page. A full rebuild expects `filme/*.mp4` plus `en/` and `de/` containing `cockpit.png`, `live.png` and `umkleide.png`. Keep source recordings, test pictures and reports outside the source tree.
 
-## Record the Paderborn ride
+## Record the rides
 
 Use the full data pack and Chrome with hardware acceleration. The commands below use the [shared Linux GPU lock](../tools/rides/README.md) and an NVIDIA GPU. Use a fresh output directory for every take. Node 22.12 needs `--experimental-strip-types` for direct TypeScript imports. Use FFmpeg with libx264, libx265 and WebP support on Linux. On Apple silicon the HEVC encoder uses VideoToolbox.
 
@@ -32,7 +32,22 @@ python3 tools/rides/gpu_job.py --wait 5400 --seconds 1800 "$run/films.jsonl" \
 node produkt/bauen.mjs "$run/input" "$run/site" --nur-filme haxterberg fahrt-paderborn
 ```
 
-The route card comes from the market square in daylight. The scrolling sequence passes Schloß Hamborn in the evening. Both use the same rider, camera and framing as the other rides. [The recorder](aufnahmen.mjs) blends 24 frames to make each silent 24-second loop. The builder produces a poster from the first frame and three streams for each scene. H.264 covers phones at 720p and desktop browsers at 1080p. HEVC goes up to 1440p in the scrolling sequence. The two older films `rheinrunde` and `sonne` use the [shared recordings](../tools/stammfilm/README.md).
+The example records the two Paderborn scenes. To record a different scene, use its name from the table in both commands. Give each recording its own log and a fresh output directory.
+
+| Location on the page  | Film                                                                   | View                                                                                       |
+| --------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Title                 | `rheinufer`                                                            | Düsseldorf’s harbour crane in the evening sun                                              |
+| First transition      | `fahrt-havel`                                                          | Berlin, through Grunewald forest                                                           |
+| Second transition     | `fahrt-abend`                                                          | Düsseldorf, towards the Oberkassel Bridge at dusk                                          |
+| Third transition      | `fahrt-paderborn`                                                      | Paderborn, past Schloß Hamborn in the evening                                              |
+| Route cards, in order | `rheinrunde`, `rheinschleife`, `loericker`, `havelrunde`, `haxterberg` | Medienhafen, the castle ruins, a Rhine bridge, Havelchaussee and Paderborn’s market square |
+| Before the download   | `sonne`                                                                | A wider view of the Rhine promenade and Rheinturm                                          |
+
+[The recorder](aufnahmen.mjs) checks the files used for each scene against the data manifest. It saves the camera settings, timing and file hashes beside the recording. Keep that JSON with the original film, outside the published site. [The camera](fahrt.mjs) keeps the rider on the right of the frame throughout the diagonal transitions. It covers about 197 m in 24 seconds at 85 rpm. The wheels and cranks complete whole turns during the loop. Each frame combines four samples at slightly different positions and times. The last 24 frames blend into the start.
+
+For `sonne` use the separate [wide shot](../tools/stammfilm/README.md). Its 360 frames still need the blend. The builder expects 720 frames for all other recordings. All inputs are silent, at 2560 × 1440 and 30 frames per second.
+
+The builder produces a poster from the first frame and three silent streams per scene. H.264 covers phones at 720p and desktop browsers at 1080p. HEVC goes up to 1440p in the scrolling sequence. Foliage and road surfaces need more bandwidth in the two Havel films and the Große Rheinschleife.
 
 ## Capture the interface
 
@@ -53,4 +68,4 @@ python3 tools/rides/gpu_job.py --wait 5400 --seconds 600 "$run/page.jsonl" \
   node produkt/pruefen.mjs "$run/site" "$run/report"
 ```
 
-[The browser check](pruefen.mjs) serves only the staged files inside Playwright. It checks both languages, narrow screens, reduced motion, route links and playback. Inspect the screenshots and the loop transition. Check the actual release files separately before deploying. Only `.nojekyll`, `index.html` and the referenced files under `medien/` belong in the site output. The copied README is for comparison. See the [release checklist](../docs/releases/README.md).
+[The browser check](pruefen.mjs) serves only the staged files inside Playwright. It checks both languages, six viewport sizes, reduced motion, route links and playback. Check the rider’s position at each diagonal transition in the screenshots. Watch the loop boundaries in each film. Check the actual release files separately before deploying. Only `.nojekyll`, `index.html` and the referenced files under `medien/` belong in the site output. The copied README is for comparison. See the [release checklist](../docs/releases/README.md).

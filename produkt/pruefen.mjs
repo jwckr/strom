@@ -67,6 +67,7 @@ try {
   for (const [width, height, lang, reduce] of [
     [1440, 900, 'en', false],
     [390, 844, 'de', false],
+    [820, 1180, 'de', false],
     [320, 568, 'de', true],
     [768, 1024, 'en', true],
     [1280, 720, 'de', true],
@@ -116,7 +117,22 @@ try {
           .map((el) => el.className + ' / ' + el.textContent.slice(0, 32)),
       )
       for (const el of overflow) errors.add([width, l, 'overflow', el].join(' '))
-      assert.equal(await page.locator('.route').count(), 5)
+      assert.deepEqual(await page.locator('.route').evaluateAll((nodes) => nodes.map((el) => el.id)), [
+        'city',
+        'long',
+        'north',
+        'havel',
+        'haxterberg',
+      ])
+      assert.match(await page.locator('.scene video').first().getAttribute('aria-label'), /Düsseldorf/i)
+      assert.deepEqual(
+        await page
+          .locator('.place strong')
+          .evaluateAll((towns) => towns.map((town) => town.textContent)),
+        ['Berlin', 'Düsseldorf', 'Paderborn'],
+      )
+      assert.match(await page.locator('.wide').getAttribute('aria-label'), /promenade/i)
+      assert.equal(await page.locator('.wide').getAttribute('poster'), 'medien/sonne.jpg')
       const note = (await page.locator('#haxterberg').innerText()).replace(/\s+/g, ' ')
       assert.ok(
         note.includes((l === 'de' ? '24,5' : '24.5') + ' km') &&
@@ -173,30 +189,93 @@ try {
         v.loop,
       ])
       assert.equal(playing[3] && playing[4], true)
-      assert.ok(playing[0] >= 1280)
+      assert.ok(playing[0] >= (width <= 760 ? 1280 : 1920), name + ' at ' + width)
+      assert.equal(playing[0] * 9, playing[1] * 16)
+      assert.equal(await video.evaluate((v) => v.playbackRate), 1)
+      if (width > 760) assert.ok([name + '.mp4', name + '-gross.mp4'].includes(playing[2]))
       if (width <= 760) assert.equal(playing[2], name + '-klein.mp4')
       console.log(width, ...playing.slice(0, 3))
     }
-    await verify('rheinufer')
+    // The wipe reveals the new city from the right. Both films must keep playing.
+    const opening = ['rheinufer', 'fahrt-havel', 'fahrt-abend', 'fahrt-paderborn']
+    const scenes = page.locator('.scene')
+    assert.equal(await scenes.first().locator('.lead h1').count(), 1)
+    assert.deepEqual(
+      await scenes.locator('video').evaluateAll((clips) => clips.map((v) => v.getAttribute('poster'))),
+      opening.map((name) => 'medien/' + name + '.jpg'),
+    )
+    // The rider’s back and rear tyre sit at 71% and 83% in the 16:9 source.
+    // After object-fit crops a portrait viewport both should stay on screen.
+    const crops = await scenes.locator('video').evaluateAll((clips) =>
+      clips.map((v) => {
+        const { width, height } = v.getBoundingClientRect()
+        const frame = Math.max(width, (height * 16) / 9)
+        const left = ((width - frame) * parseFloat(getComputedStyle(v).objectPosition)) / 100
+        return [0.71, 0.83].map((x) => (left + x * frame) / width)
+      }),
+    )
+    for (const [back, tyre] of crops) {
+      assert.ok(back > 0.55 && tyre < 1, JSON.stringify({ width, back, tyre }))
+      assert.ok(Math.abs(back - crops[0][0]) < 0.001)
+    }
+    const scroll = async (position) => {
+      await page.evaluate(async (p) => {
+        const road = document.querySelector('.ride')
+        const stage = document.querySelector('.stage')
+        const n = road.querySelectorAll('.scene').length
+        const top = ((road.offsetHeight - stage.clientHeight) * p) / (n - 1 + 0.35)
+        scrollTo({ top, behavior: 'instant' })
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      }, position)
+    }
+    const checkWipe = async (i) => {
+      await scroll(i - 0.35)
+      await verify(opening[i - 1])
+      await verify(opening[i])
+      const state = await scenes.nth(i).evaluate((scene) => {
+        const { clipPath, visibility } = getComputedStyle(scene)
+        const edge = document.querySelector('.edge path:nth-child(2)')
+        // Check the centre stripe of the diagonal wipe.
+        const first = edge.getPointAtLength(0)
+        const last = edge.getPointAtLength(edge.getTotalLength() * 0.5)
+        return { clipPath, visibility, x: (first.x + last.x) / 2 }
+      })
+      assert.equal(state.visibility, 'visible')
+      assert.match(state.clipPath, /^polygon/)
+      assert.ok(Math.abs(state.x - 50) < 3, JSON.stringify(state))
+      await snap('wipe-' + i)
+    }
+    await verify(opening[0])
     await snap('start')
-    await page.evaluate(() => {
-      const road = document.querySelector('.ride'),
-        stage = document.querySelector('.stage')
-      const n = road.querySelectorAll('.scene').length
-      const top = ((road.offsetHeight - stage.clientHeight) * 2.12) / (n - 1 + 0.35)
-      scrollTo({ top, behavior: 'instant' })
-    })
-    await page.waitForTimeout(400)
-    await verify('fahrt-paderborn')
-    await snap('schloss')
-    await move('#haxterberg')
-    await verify('haxterberg')
-    await snap('markt')
-    await move('#city')
-    await snap('pair')
+    for (let i = 1; i < opening.length; i++) {
+      await checkWipe(i)
+      await scroll(i + 0.12)
+      await verify(opening[i])
+      await snap(['start', 'havel', 'abend', 'schloss'][i])
+    }
+    // Returning to the start must reactivate the same clips.
+    for (let i = opening.length - 1; i > 0; i--) {
+      await scroll(i - 0.85)
+      await verify(opening[i - 1])
+      assert.equal(await scenes.nth(i).evaluate((scene) => getComputedStyle(scene).visibility), 'hidden')
+    }
+    for (const [id, name] of [
+      ['city', 'rheinrunde'],
+      ['long', 'rheinschleife'],
+      ['north', 'loericker'],
+      ['havel', 'havelrunde'],
+      ['haxterberg', 'haxterberg'],
+    ]) {
+      await move('#' + id)
+      await verify(name)
+      await snap(id === 'haxterberg' ? 'markt' : id)
+    }
     await move('.shot')
     await page.locator('.shot img').evaluate((img) => img.decode())
     await snap('cockpit')
+    await move('.wide')
+    await verify('sonne')
+    await snap('sonne')
     await move('#laden')
     await snap('download')
     if (reduce) {

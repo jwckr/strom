@@ -28,14 +28,6 @@ const ff = (...args) =>
 
 const runden = [
   {
-    id: 'haxterberg',
-    film: 'haxterberg',
-    name: 'Haxterberg und Almetal',
-    ort: 'Paderborn',
-    text: '[[Climb from the market square to the airfield, then ride back through the Alme valley.||Vom Markt hinauf zum Flugplatz und durchs Almetal zurück.]]',
-    bild: '[[Cycling past the fountain on Paderborn’s market square||Am Brunnen auf dem Paderborner Markt]]',
-  },
-  {
     id: 'city',
     film: 'rheinrunde',
     name: 'Rheinrunde',
@@ -66,6 +58,14 @@ const runden = [
     ort: 'Berlin',
     text: '[[Grunewald forest, Havelchaussee and the climb to the tower.||Grunewald, Havelchaussee und der Anstieg zum Turm.]]',
     bild: '[[Forest on Havelchaussee||Wald an der Havelchaussee]]',
+  },
+  {
+    id: 'haxterberg',
+    film: 'haxterberg',
+    name: 'Haxterberg und Almetal',
+    ort: 'Paderborn',
+    text: '[[Climb from the market square to the airfield, then ride back through the Alme valley.||Vom Markt hinauf zum Flugplatz und durchs Almetal zurück.]]',
+    bild: '[[Cycling past the fountain on Paderborn’s market square||Am Brunnen auf dem Paderborner Markt]]',
   },
 ]
 
@@ -128,30 +128,32 @@ const szenen = [
     '[[Through the Grunewald, along the Havel||Durch den Grunewald, an der Havel entlang]]',
   ],
   [
+    'city',
+    'fahrt-abend',
+    'Düsseldorf',
+    '[[Along the Rhine towards the Oberkassel Bridge at dusk||Am Rhein entlang zur Oberkasseler Brücke in der Dämmerung]]',
+  ],
+  [
     'haxterberg',
     'fahrt-paderborn',
     'Paderborn',
     '[[Past Schloß Hamborn in the evening sun||In der Abendsonne an Schloß Hamborn vorbei]]',
-  ],
-  [
-    'city',
-    'fahrt-abend',
-    'Düsseldorf',
-    '[[Back by the bridges at nightfall||Bei Einbruch der Nacht zurück an den Brücken]]',
   ],
 ]
 const szene = ([id, film, ort, text]) => {
   const r = runden.find((r) => r.id === id)
   return `<div class="scene pad"><video src="medien/${film}.mp4" poster="medien/${film}.jpg" muted loop playsinline preload="none" aria-hidden="true"></video><div class="place"><svg viewBox="0 0 ${r.w} ${r.h}" aria-hidden="true"><path d="${r.d}"/></svg><div><strong>${ort}</strong><p>${text}</p></div></div></div>`
 }
-const [featured, ...others] = runden.map(runde)
+// Düsseldorf opens the route list. The new ride closes it at full width.
+const others = runden.slice(0, -1).map(runde)
+const featured = runde(runden.at(-1))
 const pairs = []
 for (let i = 0; i < others.length; i += 2)
   pairs.push('<div class="pair">' + others.slice(i, i + 2).join('') + '</div>')
 const tag = /<[a-z][^>]*\[\[[^>]*>/g
 const attribut = / ([a-z-]+)="\[\[(.*?)\|\|(.*?)\]\]"/g
 const html = seite
-  .replace('<!--RUNDEN-->', featured + pairs.join('\n'))
+  .replace('<!--RUNDEN-->', pairs.join('\n') + featured)
   .replace('<!--SZENEN-->', szenen.map(szene).join('\n'))
   .replace(
     /(<video) src="medien\/([a-z-]+)\.mp4"([^>]*)>/g,
@@ -188,14 +190,13 @@ if (process.argv.includes('--nur-text')) {
   console.log(ausgabe)
   process.exit()
 }
-// Masters come from aufnahmen.mjs with about 100 Mbit/s. HEVC keeps them sharp and small in Safari and
-// Chrome on the Mac, H.264 covers everything else, phones get their own size. Asphalt has endless
-// detail, so every version has a fixed budget. Only the scroll sequence fills the whole screen.
+// Give moving foliage and sunlit asphalt more headroom than the quieter shots.
+// HEVC covers Macs, H.264 is the fallback and phones get a separate 720p stream.
 const farbe = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1']
 const immer = ['-an', '-pix_fmt', 'yuv420p', '-g', '60', '-movflags', '+faststart', ...farbe]
 const hevc = (mbit) => [
   ...(process.platform === 'darwin'
-    ? ['-c:v', 'hevc_videotoolbox', '-allow_sw', '1']
+    ? ['-c:v', 'hevc_videotoolbox', '-allow_sw', '1', '-b:v', mbit + 'M']
     : [
         '-c:v',
         'libx265',
@@ -203,19 +204,20 @@ const hevc = (mbit) => [
         'medium',
         '-x265-params',
         'pools=3:frame-threads=2:log-level=error',
+        '-crf',
+        '20',
       ]),
   '-tag:v',
   'hvc1',
   // Without a ceiling the hardware encoder doubles its target on asphalt.
-  ...['-b:v', mbit + 'M', '-maxrate', 1.25 * mbit + 'M', '-bufsize', 2.5 * mbit + 'M'],
+  ...['-maxrate', 1.2 * mbit + 'M', '-bufsize', 2.4 * mbit + 'M'],
 ]
 const h264 = (mbit) => [
-  ...['-c:v', 'libx264', '-preset', 'medium', '-threads', '4', '-crf', '21'],
+  ...['-c:v', 'libx264', '-preset', 'medium', '-threads', '4', '-crf', '18'],
   ...['-maxrate', mbit + 'M', '-bufsize', 2 * mbit + 'M'],
 ]
 const breit = (w, vorher = '') => ['-vf', `${vorher}scale='min(${w},iw)':-2:flags=lanczos`]
-// These two are cuts from the shared masters with a moving camera. Their end dissolves into the start.
-const offen = new Set(['rheinrunde', 'sonne'])
+// The sunset at the promenade is the only open take.
 const naht = `split[a][b];[a]trim=start_frame=24,setpts=PTS-STARTPTS[x];[b]trim=end_frame=24,setpts=PTS-STARTPTS[y];[x][y]xfade=duration=0.8:offset=${(360 - 48) / 30},`
 // The interface follows the language of the page. Rider and scenery are the same in both.
 if (!process.argv.includes('--nur-filme'))
@@ -240,21 +242,43 @@ const namen = process.argv.includes('--nur-bilder') ? [] : auswahl.length ? ausw
 for (const name of namen) {
   if (!alle.includes(name)) throw Error('Unbekannter Film: ' + name)
   const quelle = join(bilder, 'filme', name + '.mp4')
+  const { stdout } = await promisify(execFile)('ffprobe', [
+    '-v',
+    'error',
+    '-select_streams',
+    'v:0',
+    '-show_entries',
+    'stream=width,height,r_frame_rate,nb_frames',
+    '-of',
+    'csv=p=0',
+    quelle,
+  ])
+  const frames = name === 'sonne' ? 360 : 720
+  if (stdout.trim() !== '2560,1440,30/1,' + frames)
+    throw Error('Unerwartete Größe, Bildrate oder Länge für ' + name)
   const ziel = join(medien, name)
   const buehne = !runden.some((r) => r.film === name)
-  const vorher = offen.has(name) ? naht : ''
+  const busy = ['rheinschleife', 'havelrunde', 'fahrt-havel'].includes(name)
+  const vorher = name === 'sonne' ? naht : ''
   // Keep the 1440p HEVC encoder and the two AVC streams out of each other's way.
   await ff(
     '-i',
     quelle,
     ...breit(buehne ? 2560 : 1920, vorher),
-    ...hevc(buehne ? 8 : 5),
+    ...hevc(buehne ? (busy ? 12 : 10) : busy ? 9 : 7),
     ...immer,
     ziel + '-gross.mp4',
   )
-  await ff('-i', quelle, ...breit(1920, vorher), ...h264(buehne ? 8 : 6), ...immer, ziel + '.mp4')
+  await ff(
+    '-i',
+    quelle,
+    ...breit(1920, vorher),
+    ...h264(busy ? 12 : buehne ? 10 : 9),
+    ...immer,
+    ziel + '.mp4',
+  )
   await Promise.all([
-    ff('-i', quelle, ...breit(1280, vorher), ...h264(3), ...immer, ziel + '-klein.mp4'),
+    ff('-i', quelle, ...breit(1280, vorher), ...h264(busy ? 5 : 4), ...immer, ziel + '-klein.mp4'),
     ff(
       '-i',
       ziel + '.mp4',
