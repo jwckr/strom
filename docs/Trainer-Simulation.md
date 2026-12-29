@@ -7,18 +7,18 @@ Stand 29.12.2026. Entscheidungsvorlage mit virtuellem Prüfstand. Für diese Pr�
 **Die Rolle bleibt im Lesebetrieb.** Beim nächsten Test mit dem Gerät genügen zwei Angaben.
 
 1. Typenschild oder Kaufbeleg ansehen und nur die Modellbezeichnung notieren, keine Seriennummer.
-2. Bei der nächsten ohnehin geplanten Kopplung in Chrome einmal **Sensoren → Smarttrainer → Signal prüfen** öffnen und die Auskunft zur Steigung ansehen. Strom liest dabei `0x2ACC` und schreibt keine Vorgaben.
+2. Bei der nächsten ohnehin geplanten FTMS-Kopplung über Chrome oder die aktuelle Mac-Suche einmal **Sensoren → Smarttrainer → Signal prüfen** öffnen und die Auskunft zur Steigung ansehen. Strom liest dabei `0x2ACC` und schreibt keine Vorgaben.
 
 | Ergebnis                                | Folge                                                                                           |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| „Steigung steuerbar“ und Modell bekannt | Modell und Firmware abgleichen. Eine getrennte Prüfung im Stand planen                           |
+| Steigung gemeldet und Modell bekannt | Modell und Firmware abgleichen. Eine getrennte Prüfung im Stand planen                           |
 | Steigung laut Gerät nicht steuerbar     | Vorhaben stoppen, kein Ersatz über ERG oder Widerstandsstufen                                   |
-| Unbekannt                               | Bei CPS und Mac-Suche fehlt die Abfrage. Bei FTMS kann das Gerät eine Antwort schuldig bleiben. |
+| Unbekannt                               | Bei CPS oder älterem Mac-Helfer fehlt die Abfrage. Auch eine FTMS-Antwort kann ausbleiben. |
 
 ## Istzustand
 
 - Strom abonniert Messwerte und liest auf Wunsch `0x2ACC`. Den Control Point `0x2AD9` spricht nur die [Zielwatt-Ebene](../src/sensors/Zielwatt.md) an, nach ausdrücklicher Aktivierung der Wattregelung während der Fahrt. Für die Steigung gibt es keinen Befehl. Nur die [Rückgabe](../src/sensors/Zielwatt.md#rückgabe) sendet einmal `0x11` mit lauter Nullen, um ein Zielwatt abzulösen. `setGrade` und `releaseControl` sind in [index.ts](../src/sensors/index.ts) nur als optionale Typen deklariert und unbelegt.
-- [features.ts](../src/sensors/features.ts) wertet vier Bits aus: Kadenz, Leistung, Zielleistung und Fahrradsimulation. Die Abfrage ist bisher [nur mit simulierten Geräten geprüft](../src/sensors/README.md). Die Mac-Suche bietet sie nicht an.
+- [features.ts](../src/sensors/features.ts) wertet vier Bits aus: Kadenz, Leistung, Zielleistung und Fahrradsimulation. Die Abfrage ist bisher [nur mit simulierten Geräten geprüft](../src/sensors/README.md). Die [Mac-Suche](../native/mac-ble/README.md) kann die Geräteangabe lesen. Sie setzt keine Trainingsvorgaben.
 - Die [Fahrphysik](../src/ride/README.md) berechnet das virtuelle Tempo aus gemessener Leistung und Streckensteigung. Der Widerstand der Rolle ändert sich dadurch nicht.
 - Beobachtet wurde `0x2AD2` mit Flags `0x0040`. Laut FTMS §4.9 stehen sie für Momentantempo und Momentanleistung. Die zehn Zusatzbytes sind nicht deklariert, ihre Bedeutung ist offen. **Aus diesem Paket folgt nichts über Steuerbarkeit oder Modell.**
 

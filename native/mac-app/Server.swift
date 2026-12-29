@@ -67,6 +67,7 @@ enum Endpoint {
         if FileManager.default.fileExists(atPath: resources.appendingPathComponent(discovery).path) {
             files.append(discovery)
         }
+        files.append(".cache/strom-ble")
         for file in files {
             guard let data = try? Data(contentsOf: resources.appendingPathComponent(file))
             else { throw StartError.bundle }

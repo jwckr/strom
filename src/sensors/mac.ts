@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { parseFeatures, type TrainerFeatures } from './features'
 import type { SensorConnection, SensorReading } from './index'
 import { parseIndoorBikeData, parseHeartRateMeasurement, createCyclingPowerParser } from './measurements'
 
@@ -42,6 +43,10 @@ function send(path: string, body: object, signal: AbortSignal) {
   })
 }
 
+// Aborting fetch is local. The bridge may still own the previous stream
+// when the next search starts, including after cancelling the picker.
+const releasing = new Map<string, Promise<void>>()
+
 /** Start the helper on an explicit click. The caller owns a scan until it hands off a live connection. */
 export function macScan(kind: 'trainer' | 'heart', report: (state: ScanState) => void) {
   const session = new AbortController()
@@ -62,12 +67,49 @@ export function macScan(kind: 'trainer' | 'heart', report: (state: ScanState) =>
     reject = fail
   })
   const update = () => report({ stage, count: total, devices: [...devices.values()] })
+  let sent = false
+  let finishOpening: (() => void) | undefined
   const end = (message = t('Suche abgebrochen.', 'Search cancelled.')) => {
     if (closed) return
     closed = true
-    session.abort()
+    if (!finishOpening) session.abort()
     if (connected) onDisconnect()
     else reject(new Error(message))
+  }
+  let canClose = false
+  let release: Promise<void> | undefined
+  async function closeStream() {
+    // The bridge can already be scanning before fetch exposes its first
+    // frame. On an early cancel, read just that frame, never a device.
+    if (!key) {
+      await new Promise<void>((done) => {
+        const timer = setTimeout(done, 1000)
+        finishOpening = () => {
+          clearTimeout(timer)
+          done()
+        }
+      })
+      finishOpening = undefined
+      session.abort()
+    }
+    if (!canClose || !key) return
+    try {
+      // Only this scan's opaque key. A late close cannot affect a new scan.
+      await send('close', { session: key }, AbortSignal.timeout(1000))
+    } catch {
+      // The stream's close event remains the fallback.
+    }
+  }
+  async function disconnect() {
+    if (!closed && sent) {
+      release = closeStream()
+      releasing.set(kind, release)
+      void release.then(() => {
+        if (releasing.get(kind) === release) releasing.delete(kind)
+      })
+    }
+    end()
+    return release
   }
   async function select(id: string) {
     if (closed || !key || stage !== 'search' || !devices.has(id)) return
@@ -86,13 +128,45 @@ export function macScan(kind: 'trainer' | 'heart', report: (state: ScanState) =>
       end(noHelper)
     }
   }
+  let features: Promise<TrainerFeatures | undefined> | undefined
+  async function requestFeatures() {
+    try {
+      const deadline = AbortSignal.timeout(2400)
+      const reply = await send(
+        'features',
+        { session: key },
+        AbortSignal.any ? AbortSignal.any([signal, deadline]) : deadline,
+      )
+      if (!reply.ok) return
+      const { bytes } = await reply.json()
+      if (
+        !closed &&
+        Array.isArray(bytes) &&
+        bytes.length === 8 &&
+        bytes.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)
+      ) {
+        return parseFeatures(new DataView(Uint8Array.from(bytes).buffer))
+      }
+    } catch {
+      // Feature lookup is optional, even if the notification stream is healthy.
+      return undefined
+    }
+  }
+  function readFeatures() {
+    if (closed) return Promise.resolve(undefined)
+    return (features ??= requestFeatures())
+  }
   function handle(line: string) {
     const event = JSON.parse(line)
-    if (!event || closed) return
+    if (!event) return
+    if (event.type === 'session' && !key) {
+      key = event.session
+      canClose = event.canClose === true
+      finishOpening?.()
+      return
+    }
+    if (closed) return
     switch (event.type) {
-      case 'session':
-        key = event.session
-        break
       case 'state':
         if (event.state === 'poweredOn' && stage === 'permission') {
           stage = 'search'
@@ -131,7 +205,14 @@ export function macScan(kind: 'trainer' | 'heart', report: (state: ScanState) =>
         if (connected || stage !== 'connecting') return
         connected = true
         selectedName = event.name
-        accept({ name: event.name, protocol: event.protocol + ' · Mac', disconnect: async () => end() })
+        accept({
+          name: event.name,
+          protocol: event.protocol + ' · Mac',
+          ...(kind === 'trainer' &&
+            event.protocol === 'FTMS' &&
+            event.featureQuery === true && { readFeatures }),
+          disconnect,
+        })
         break
       case 'data': {
         if (!connected || !Array.isArray(event.bytes)) return
@@ -159,6 +240,10 @@ export function macScan(kind: 'trainer' | 'heart', report: (state: ScanState) =>
   }
   async function listen() {
     try {
+      const pending = releasing.get(kind)
+      if (pending) await pending
+      if (closed) return
+      sent = true
       const reply = await send('scan', { kind }, signal)
       if (reply.status === 409)
         return end(
@@ -172,7 +257,7 @@ export function macScan(kind: 'trainer' | 'heart', report: (state: ScanState) =>
       const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader()
       let buffer = ''
       try {
-        while (!closed) {
+        while (!closed || (finishOpening && !key)) {
           const { value, done } = await reader.read()
           if (done) break
           const lines = (buffer + value).split('\n')
@@ -186,6 +271,8 @@ export function macScan(kind: 'trainer' | 'heart', report: (state: ScanState) =>
       end(t('Die Suche wurde beendet. Versuche es erneut.', 'The search has ended. Try again.'))
     } catch {
       end(noHelper)
+    } finally {
+      finishOpening?.()
     }
   }
   const open: SensorPicker = (data, lost) => {
@@ -201,7 +288,7 @@ export function macScan(kind: 'trainer' | 'heart', report: (state: ScanState) =>
     open,
     select,
     cancel: () => {
-      if (started && !connected) end()
+      if (started && !connected) void disconnect()
     },
   }
 }

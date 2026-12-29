@@ -43,6 +43,26 @@ it('never presents a pending, missing or unsupported lookup as a no', () => {
   for (const text of unknown.slice(2)) expect(text).toContain('in Chrome „Verbinden“')
 })
 
+it('separates what the trainer advertises from what the read-only Mac link can do', () => {
+  const device = trainer('FTMS · Mac', true)
+  const say = (grade: boolean, watts: boolean) =>
+    trainerClaims(device, { device, features: features(grade, watts) })
+  expect(say(true, true)).toContain('Steigung und Zielleistung')
+  expect(say(true, false)).toContain('nur Steigung')
+  expect(say(false, true)).toContain('nur Zielleistung')
+  expect(say(false, false)).toContain('weder Steigung noch Zielleistung')
+  const missing = trainerClaims(device, { device })
+  expect(missing).toContain('unbekannt')
+  expect(missing).not.toContain('Laut Gerät')
+  for (const text of [say(true, true), say(false, false), say(false, true), say(true, false), missing]) {
+    expect(text).toContain('Die Mac-Suche steuert die Rolle nicht.')
+    expect(text).not.toContain('steuerbar')
+  }
+  expect(
+    trainerClaims(device, { device: trainer('FTMS · Mac', true), features: features(true, true) }),
+  ).toContain('liest gerade')
+})
+
 it('drops the answer of a previous connection, even for the same trainer name', () => {
   const old = { device: trainer('FTMS', true), features: features(true, true) }
   expect(trainerClaims(trainer('FTMS', true), old)).toContain('liest gerade')

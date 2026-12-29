@@ -54,6 +54,20 @@ export function makeBleBridge({
       return reply(400)
     }
     if (!data || typeof data !== 'object' || res.destroyed) return reply(400)
+    if (req.url === prefix + 'features' || req.url === prefix + 'close') {
+      if (typeof data.session !== 'string' || Object.keys(data).length !== 1) return reply(400)
+      const scan = active.get(data.session)
+      if (!scan || scan.origin !== req.headers.origin) return reply(409)
+      if (req.url === prefix + 'close') {
+        scan.end()
+        return reply(200)
+      }
+      const pending = scan.features()
+      if (!pending) return reply(409)
+      const bytes = await pending
+      if (!res.destroyed) reply(200, { bytes })
+      return
+    }
     if (req.url === prefix + 'select') {
       const scan = active.get(data.session)
       if (!scan || scan.origin !== req.headers.origin || !scan.choose(data.id)) return reply(409)
@@ -81,12 +95,30 @@ export function makeBleBridge({
       () => end('Suche beendet. Wecke die Rolle auf und versuche es erneut.'),
       scanTimeout,
     )
+    // Only the FTMS helper can opt in. Never forward a GATT address, data
+    // or a command from the caller. Older helpers reject unknown commands.
+    let canQuery = false,
+      finishFeatures
+    function features() {
+      if (!canQuery || ended) return
+      canQuery = false
+      return new Promise((resolve) => {
+        const deadline = setTimeout(() => finishFeatures(), 2100)
+        finishFeatures = (bytes) => {
+          clearTimeout(deadline)
+          finishFeatures = undefined
+          resolve(bytes)
+        }
+        command({ cmd: 'features' })
+      })
+    }
     let pending
     const beat = setInterval(() => write({ type: 'ping' }), 10000)
     function end(reason) {
       if (ended) return
       if (reason) write({ type: 'error', message: reason })
       ended = true
+      finishFeatures?.()
       active.delete(key)
       clearTimeout(timer)
       clearTimeout(pending)
@@ -153,11 +185,23 @@ export function makeBleBridge({
           if (!selected || connected) return
           clearTimeout(pending)
           connected = true
+          canQuery = data.kind === 'trainer' && event.protocol === 'FTMS' && event.featureQuery === true
           write({
             type: 'connected',
             name: String(event.name || 'Sensor').slice(0, 90),
             protocol: event.protocol,
+            ...(canQuery && { featureQuery: true }),
           })
+          break
+        case 'features':
+          if (finishFeatures) {
+            const bytes = event.bytes
+            const valid =
+              Array.isArray(bytes) &&
+              bytes.length === 8 &&
+              bytes.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)
+            finishFeatures(valid ? bytes : undefined)
+          }
           break
         case 'data':
           if (
@@ -182,9 +226,9 @@ export function makeBleBridge({
           break
       }
     })
-    active.set(key, { kind: data.kind, origin: req.headers.origin, choose, end })
+    active.set(key, { kind: data.kind, origin: req.headers.origin, choose, features, end })
     res.writeHead(200, { ...base, 'Content-Type': 'application/x-ndjson; charset=utf-8' })
-    write({ type: 'session', session: key })
+    write({ type: 'session', session: key, canClose: true })
     command({ cmd: 'scan', kind: data.kind })
   }
   return {

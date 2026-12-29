@@ -19,6 +19,8 @@ private func receive(_ line: String) {
     case "connect":
         guard let id = command.id else { return session.report("Geräteauswahl fehlt.") }
         session.connect(id)
+    case "features":
+        session.readFeatures()
     case "quit":
         session.quit()
     default:

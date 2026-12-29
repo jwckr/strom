@@ -17,8 +17,8 @@ const testing = args.has('--test-app')
 const port = testing ? 5189 : 5190
 const dist = path.resolve(root, (testing && process.env.STROM_DIST) || 'dist')
 const url = 'http://localhost:' + port
-// Strom.app computes the same SHA-256 over these scripts and both web entries (Server.swift).
-// Pin the running code, but re-read both entry points after each build.
+// Strom.app computes the same SHA-256 in Server.swift. Only these JS
+// modules stay in memory. The web entries and the next helper are read from disk.
 const code = createHash('sha256')
 for (const file of ['start.mjs', 'ble-bridge.mjs'])
   code.update(readFileSync(new URL(file, import.meta.url)))
@@ -27,6 +27,8 @@ function version() {
     const hash = code.copy().update(readFileSync(path.join(dist, 'index.html')))
     const discovery = path.join(dist, 'entdecken/index.html')
     if (existsSync(discovery)) hash.update(readFileSync(discovery))
+    const helper = path.join(root, '.cache/strom-ble')
+    if (existsSync(helper)) hash.update(readFileSync(helper))
     return hash.digest('hex')
   } catch {
     return undefined

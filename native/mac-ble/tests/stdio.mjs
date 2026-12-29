@@ -106,8 +106,9 @@ for (const [scenario, protocol, characteristic] of [
     assert.deepEqual(device.services, heart ? [0x180d] : [])
     assert.equal(device.name, heart ? 'Pulssensor' : 'Van Rysel-HT Demo')
     p.send({ cmd: 'connect', id: device.id })
-    assert.deepEqual(await p.next('connected'), { type: 'connected', name: device.name, protocol })
+    assert.deepEqual(await p.next('connected'), { type: 'connected', name: device.name, protocol, ...(protocol === 'FTMS' && { featureQuery: true }) })
     assert.deepEqual(await p.next('data'), { type: 'data', characteristic, bytes: [0, 10, 128, 255] })
+    if (protocol !== 'FTMS') p.send({ cmd: 'features' })
     if (heart) p.eof()
     else if (scenario !== 'drop') p.send({ cmd: 'quit' })
     await p.next('disconnected')
@@ -118,6 +119,32 @@ for (const [scenario, protocol, characteristic] of [
       ...(scenario === 'reject' ? ['on 2ad2'] : []),
       `discover ${id}`, `on ${id}`,
       ...(scenario === 'drop' ? [] : [`off ${id}`, 'cancel']),
+    ])
+  })
+}
+
+for (const scenario of ['features', 'no-features', 'denied-read', 'read-error', 'short-read', 'silent-read', 'silent-discovery', 'discovery-error', 'late-read']) {
+  test(`one optional FTMS read alongside real notifications · ${scenario}`, async t => {
+    const p = fake(t, scenario)
+    const { id } = await p.scan()
+    p.send({ cmd: 'connect', id })
+    const event = await p.next('connected')
+    assert.equal(event.featureQuery, true)
+    await p.next('data')
+    p.send({ cmd: 'features' })
+    p.send({ cmd: 'features' })
+    const read = !['no-features', 'denied-read', 'silent-discovery', 'discovery-error'].includes(scenario)
+    const power = { type: 'data', characteristic: 0x2ad2, bytes: [0x41, 0, 147, 0] }
+    if (read) assert.deepEqual(await p.next('data'), power)
+    assert.deepEqual(await p.next('features'), scenario === 'features'
+      ? { type: 'features', bytes: [2,64,0,0,8,32,0,0] } : { type: 'features' })
+    if (scenario === 'late-read') assert.deepEqual(await p.next('data'), power)
+    p.send({ cmd: 'quit' })
+    await p.next('disconnected')
+    assert.deepEqual(await p.done(), [
+      'init', 'scan', 'stop', 'connect', 'services 1826,1818',
+      'discover 2ad2', 'on 2ad2', 'discover 2acc', ...(read ? ['read 2acc'] : []),
+      'off 2ad2', 'cancel',
     ])
   })
 }

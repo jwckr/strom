@@ -113,10 +113,47 @@ final class CBPeripheral {
         precondition(requested.count == 1)
         trace("discover " + requested[0].string)
         let value = CBCharacteristic(uuid: requested[0])
+        if value.uuid.string == "2acc" {
+            if scenario == "silent-discovery" { return }
+            if scenario == "discovery-error" {
+                delegate?.peripheral(self, didDiscoverCharacteristicsFor: service,
+                                     error: NSError(domain: "Privat", code: 2))
+                return
+            }
+            value.properties = scenario == "denied-read" ? [.notify] : [.read]
+            if scenario != "no-features" { service.characteristics?.append(value) }
+            delegate?.peripheral(self, didDiscoverCharacteristicsFor: service, error: nil)
+            return
+        }
         if scenario == "unreadable" && value.uuid.string == "2ad2" { value.properties = [] }
         if scenario == "heart" { value.properties = [.indicate] }
         service.characteristics = [value]
         delegate?.peripheral(self, didDiscoverCharacteristicsFor: service, error: nil)
+    }
+
+    func readValue(for value: CBCharacteristic) {
+        trace("read " + value.uuid.string)
+        let stream = services?.flatMap { $0.characteristics ?? [] }.first { $0.isNotifying }
+        if let stream {
+            stream.value = Data([0x41, 0, 147, 0])
+            delegate?.peripheral(self, didUpdateValueFor: stream, error: nil)
+        }
+        let other = CBCharacteristic(uuid: value.uuid)
+        other.value = Data(repeating: 0, count: 8)
+        delegate?.peripheral(self, didUpdateValueFor: other, error: nil)
+        if scenario == "silent-read" { return }
+        if scenario == "late-read" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                value.value = Data([2, 64, 0, 0, 8, 32, 0, 0])
+                self.delegate?.peripheral(self, didUpdateValueFor: value, error: nil)
+                if let stream { self.delegate?.peripheral(self, didUpdateValueFor: stream, error: nil) }
+            }
+            return
+        }
+        let error = scenario == "read-error" ? NSError(domain: "Privat", code: 1) : nil
+        if scenario != "short-read" { value.value = Data([2, 64, 0, 0, 8, 32, 0, 0]) }
+        delegate?.peripheral(self, didUpdateValueFor: value, error: error)
+        delegate?.peripheral(self, didUpdateValueFor: value, error: nil)
     }
 
     func setNotifyValue(_ enabled: Bool, for value: CBCharacteristic) {
@@ -143,10 +180,10 @@ final class CBService {
 }
 
 final class CBCharacteristic {
-    enum Property { case notify, indicate }
+    enum Property { case notify, indicate, read }
     let uuid: CBUUID
     var properties: [Property] = [.notify]
     var isNotifying = false
-    let value: Data? = Data([0, 10, 128, 255])
+    var value: Data? = Data([0, 10, 128, 255])
     init(uuid: CBUUID) { self.uuid = uuid }
 }

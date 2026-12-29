@@ -224,6 +224,8 @@ test('says whether the trainer can simulate grade, and keeps unknown apart from 
     })
     // Stand in for the local Mac helper without ever starting it.
     const network = window.fetch.bind(window)
+    let modern = false
+    let queries = 0
     let helper: ReadableStreamDefaultController<Uint8Array>
     const send = (event: object) =>
       helper.enqueue(new TextEncoder().encode(JSON.stringify(event) + '\n'))
@@ -233,8 +235,12 @@ test('says whether the trainer can simulate grade, and keeps unknown apart from 
       if (path.endsWith('/available'))
         return new Response('{"enabled":true}', { headers: { 'X-Strom': 'local-v1' } })
       if (path.endsWith('/select')) {
-        send({ type: 'connected', name: 'Mac-Rolle', protocol: 'FTMS' })
+        send({ type: 'connected', name: 'Mac-Rolle', protocol: 'FTMS', featureQuery: modern })
+        modern = true
         return new Response('{}')
+      }
+      if (path.endsWith('/features')) {
+        return Response.json(++queries === 1 ? { bytes: [2, 64, 0, 0, 8, 32, 0, 0] } : {})
       }
       const body = new ReadableStream<Uint8Array>({ start: (controller) => void (helper = controller) })
       send({ type: 'session', session: 'test' })
@@ -279,5 +285,19 @@ test('says whether the trainer can simulate grade, and keeps unknown apart from 
   await check()
   await expect(claim).toContainText('ist unbekannt')
   await expect(claim).toContainText('in Chrome „Verbinden“')
+
+  // New Mac helpers can read the trainer's declaration, but cannot take control.
+  for (const result of [
+    'unterstützt die Rolle Steigung und Zielleistung',
+    'Steigung und Zielleistung unbekannt',
+  ]) {
+    await button('Trennen').click()
+    await button('Mac-Suche').click()
+    await trainer.getByRole('button', { name: /Mac-Rolle/ }).click()
+    await check()
+    await expect(claim).toContainText(result)
+    await expect(claim).toContainText('Die Mac-Suche steuert die Rolle nicht.')
+    await expect(trainer.getByRole('button', { name: 'Protokoll starten' })).toHaveCount(0)
+  }
   expect(errors).toEqual([])
 })

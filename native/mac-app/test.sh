@@ -14,7 +14,7 @@ echo index > "$fake/dist/index.html"
 mkdir "$fake/dist/entdecken"
 echo panorama > "$fake/dist/entdecken/index.html"
 echo bridge > "$fake/scripts/ble-bridge.mjs"
-touch "$fake/.cache/strom-ble"
+printf '\x00\x03\x05\xff' > "$fake/.cache/strom-ble"
 printf '#!/bin/sh\necho v22.11.0\n' > "$fake/old-node"
 chmod +x "$fake/old-node"
 cat > "$fake/scripts/start.mjs" <<'JS'
@@ -36,7 +36,7 @@ xcrun --sdk macosx swiftc -swift-version 5 -warnings-as-errors -j 1 -parse-as-li
 mkdir "$fake/node"
 printf '#!/bin/sh\necho v22.11.0\n' > "$fake/node/node"
 chmod +x "$fake/node/node"
-version="$(cat "$fake"/scripts/{start,ble-bridge}.mjs "$fake/dist/index.html" "$fake/dist/entdecken/index.html" | shasum -a 256 | cut -d " " -f 1)"
+version="$(cat "$fake"/scripts/{start,ble-bridge}.mjs "$fake/dist/index.html" "$fake/dist/entdecken/index.html" "$fake/.cache/strom-ble" | shasum -a 256 | cut -d " " -f 1)"
 NODE_OPTIONS=--not-a-node-flag "$tmp/tests" "$fake" "$(command -v node)" "$version"
 
 # Exercise the real packaging script in a separate, disposable producer.
@@ -75,8 +75,11 @@ reject() {
     exit 1
   fi
 }
-reject "$web" # missing helper
+reject "$web" # missing local cache
 bash "$producer/native/mac-ble/build.sh"
+mv "$producer/.cache/strom-ble" "$tmp/expected-helper"
+printf 'stale' > "$producer/.cache/strom-ble"
+chmod +x "$producer/.cache/strom-ble"
 reject "$web" # missing runtime
 runtime="$(node native/mac-app/runtime.mjs)"
 mkdir "$producer/.cache/runtime"
@@ -117,7 +120,8 @@ app="$tmp/Strom.app"
 resources="$app/Contents/Resources"
 diff -r "$web" "$resources/dist"
 diff -r "$producer/scripts" "$resources/scripts"
-cmp "$producer/.cache/strom-ble" "$resources/.cache/strom-ble"
+[[ "$(cat "$producer/.cache/strom-ble")" == stale ]]
+cmp "$tmp/expected-helper" "$resources/.cache/strom-ble"
 [[ -x "$resources/.cache/strom-ble" && -s "$resources/Strom.icns" ]]
 [[ -z "$(find "$app" -type l -print)" ]]
 [[ -z "$(find "$app" -name node_modules)" ]]

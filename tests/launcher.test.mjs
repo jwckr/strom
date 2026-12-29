@@ -363,6 +363,39 @@ it('recognises a process that still runs the previous code from the same folder'
   expect(await launch().outcome).toBe('serving')
 })
 
+it('distinguishes identical web builds with different Mac helpers without interrupting the owner', async () => {
+  const relative = '.cache/strom-ble'
+  mkdirSync(join(app, '.cache'))
+  const helper = join(app, relative)
+  writeFileSync(helper, Buffer.from([0, 3, 5, 0xff]))
+  const first = launch()
+  expect(await first.outcome).toBe('serving')
+  const other = join(folder, 'other')
+  cpSync(app, other, { recursive: true })
+  expect(await launch(other).outcome).toBe(0)
+  writeFileSync(join(other, relative), Buffer.from([0, 3, 6, 0xff]))
+  const second = launch(other)
+  expect(await second.outcome).toBe(1)
+  expectAdvice(second)
+  expect(first.child.exitCode).toBeNull()
+  const digest = createHash('sha256')
+  for (const file of [
+    'scripts/start.mjs',
+    'scripts/ble-bridge.mjs',
+    'dist/index.html',
+    'dist/entdecken/index.html',
+    relative,
+  ]) {
+    digest.update(readFileSync(join(app, file)))
+  }
+  expect((await ask()).headers['x-strom-version']).toBe(digest.digest('hex'))
+  rmSync(join(other, relative))
+  const third = launch(other)
+  expect(await third.outcome).toBe(1)
+  expectAdvice(third)
+  expect(first.child.exitCode).toBeNull()
+})
+
 it('recognises another web build and a checkout without its own build', async () => {
   const first = launch()
   expect(await first.outcome).toBe('serving')

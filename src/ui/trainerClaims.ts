@@ -4,7 +4,7 @@ import type { SensorConnection, TrainerFeatures } from '../sensors'
 /** What one connection said about itself. No `features` means it was asked but gave no usable answer. */
 export type FeatureAnswer = { device: SensorConnection; features?: TrainerFeatures }
 
-/** One sentence on grade simulation for the current connection. An answer from another one counts as none. */
+/** Only the current connection may report what this trainer supports. */
 export function trainerClaims(device: SensorConnection, answer?: FeatureAnswer) {
   if (!device.readFeatures) {
     const unknown = t(
@@ -28,6 +28,19 @@ export function trainerClaims(device: SensorConnection, answer?: FeatureAnswer) 
       'Strom is reading whether the trainer can simulate gradients …',
     )
   const { features } = answer
+  if (device.protocol === 'FTMS · Mac') {
+    const report = !features
+      ? t('Steigung und Zielleistung unbekannt.', 'Gradient and target power unknown.')
+      : t('Laut Gerät unterstützt die Rolle ', 'The trainer reports support for ') +
+        (features.bikeSimulation && features.powerTarget
+          ? t('Steigung und Zielleistung.', 'gradient and target power.')
+          : features.bikeSimulation
+            ? t('nur Steigung.', 'gradient only.')
+            : features.powerTarget
+              ? t('nur Zielleistung.', 'target power only.')
+              : t('weder Steigung noch Zielleistung.', 'neither gradient nor target power.'))
+    return report + t(' Die Mac-Suche steuert die Rolle nicht.', ' Mac search is read-only.')
+  }
   if (!features)
     return t(
       'Ob die Rolle Steigungen simulieren kann, ist unbekannt. Keine Antwort vom Gerät. Du kannst die Verbindung zum Prüfen neu aufbauen.',

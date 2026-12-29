@@ -174,10 +174,47 @@ final class Bluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         peripheral.discoverCharacteristics([uuid(measurement.characteristic)], for: service)
     }
 
+    // The feature characteristic is optional. Its discovery and value
+    // callbacks share the delegate with the measurement subscription.
+    private enum FeatureQuery {
+        case idle, discovering, reading(CBCharacteristic), finished
+    }
+    private var featureQuery = FeatureQuery.idle
+
+    func readFeatures() {
+        guard !closing, ready, let selected, let attempt,
+              attempt.measurement.service == Measurement.ftms.service,
+              case .idle = featureQuery else { return }
+        featureQuery = .discovering
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+            if !self.closing { self.finishFeatures(nil) }
+        }
+        selected.peripheral.discoverCharacteristics([uuid(0x2acc)], for: attempt.service)
+    }
+
+    private func finishFeatures(_ data: Data?) {
+        switch featureQuery {
+        case .idle, .finished: return
+        case .discovering, .reading: featureQuery = .finished
+        }
+        var result: [String: Any] = ["type": "features"]
+        if let data, data.count == 8 { result["bytes"] = Array(data) }
+        emit(result)
+    }
+
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService,
                     error: Error?) {
-        guard !closing, !ready, peripheral === selected?.peripheral,
+        guard !closing, peripheral === selected?.peripheral,
               let attempt, attempt.service === service else { return }
+        if ready {
+            guard case .discovering = featureQuery else { return }
+            guard error == nil, let features = service.characteristics?.first(where: {
+                $0.uuid == uuid(0x2acc) && $0.properties.contains(.read)
+            }) else { return finishFeatures(nil) }
+            featureQuery = .reading(features)
+            peripheral.readValue(for: features)
+            return
+        }
         guard error == nil, let value = service.characteristics?.first(where: {
             $0.uuid == uuid(attempt.measurement.characteristic)
                 && ($0.properties.contains(.notify) || $0.properties.contains(.indicate))
@@ -196,12 +233,17 @@ final class Bluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         }
         guard !ready else { return }
         ready = true
-        emit(["type": "connected", "name": selected.name, "protocol": attempt.measurement.name])
+        var event: [String: Any] = ["type": "connected", "name": selected.name, "protocol": attempt.measurement.name]
+        if attempt.measurement.service == Measurement.ftms.service { event["featureQuery"] = true }
+        emit(event)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor value: CBCharacteristic, error: Error?) {
-        guard !closing, ready, peripheral === selected?.peripheral,
-              value === characteristic, let attempt else { return }
+        guard !closing, ready, peripheral === selected?.peripheral else { return }
+        if case .reading(let features) = featureQuery, value === features {
+            return finishFeatures(error == nil ? value.value : nil)
+        }
+        guard value === characteristic, let attempt else { return }
         guard error == nil, let data = value.value else { return finish("Fehler beim Lesen der Messwerte.") }
         emit(["type": "data", "characteristic": attempt.measurement.characteristic, "bytes": Array(data)])
     }

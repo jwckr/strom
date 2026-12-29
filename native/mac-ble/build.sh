@@ -2,8 +2,17 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-cache=../../.cache
-mkdir -p "$cache"
+if [[ $# == 0 ]]; then
+  cache=../../.cache
+  mkdir -p "$cache"
+elif [[ $# == 2 && $1 == --package && $2 == /* ]]; then
+  # The package builder owns a new bundle. Never reuse an existing directory.
+  cache=$2
+  mkdir "$cache"
+else
+  echo "Aufruf: bash native/mac-ble/build.sh" >&2
+  exit 1
+fi
 tmp="$(mktemp -d "$cache/.strom-ble.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 
