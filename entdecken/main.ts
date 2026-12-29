@@ -11,6 +11,7 @@ import { mountStory } from './story'
 // Preserve the scene under the rider when the viewport changes. A missing
 // plate removes a stop for this orientation only, including its scroll space.
 const all = scenes.map((_, i) => i)
+const panorama = !import.meta.env.STROM_NO_PANORAMA
 let order = all
 let position = 0
 const get = (s: string) => document.querySelector<HTMLElement>(s)!
@@ -27,7 +28,7 @@ let view: { left: number; right: number; light: number; current: number } | unde
 const cyclist = get('.cyclist')
 const poster = document.querySelector<HTMLImageElement>('.cyclist img')!
 poster.onload = () => cyclist.classList.add('still')
-if (poster.naturalWidth) cyclist.classList.add('still')
+if (panorama) poster.src = '/panorama/rider.webp'
 const canvas = document.querySelector('canvas')!
 const motion = get('.motion')
 const next = get('.next')
@@ -196,8 +197,8 @@ function resize() {
   journey.style.setProperty('--step', height + 'px')
   const old = target?.format
   target = placement(width, height)
-  resizeStops(old !== target.format ? all : order)
-  if (old !== target.format) {
+  resizeStops(old !== target.format ? (panorama ? all : []) : order)
+  if (panorama && old !== target.format) {
     films.clear()
     views.forEach(({ img }, i) => {
       img.src = '/panorama/' + scenes[i].id + '-' + target.format + '.webp'
@@ -420,4 +421,4 @@ languagePicker((language) => {
   story(language)
 })
 resize()
-void start()
+if (panorama) void start()

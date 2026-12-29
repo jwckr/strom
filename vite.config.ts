@@ -26,6 +26,10 @@ export default defineConfig({
           define: {
             'import.meta.env.STROM_MISSING_SCENES': JSON.stringify(media?.missingScenes ?? []),
             'import.meta.env.STROM_BASE_ONLY': media?.baseOnly ?? false,
+            // A standalone panorama can be installed without the rest of the scenery.
+            'import.meta.env.STROM_NO_PANORAMA':
+              !existsSync(resolve(directory, 'panorama/rider.webp')) &&
+              !existsSync(resolve(directory, 'panorama/lights.json')),
             // The survey and unit tests supply their own buildings through fetch.
             'import.meta.env.STROM_SIMPLE_PADERBORN':
               !process.env.VITEST && !existsSync(resolve(directory, 'paderborn/stadt.bin')),

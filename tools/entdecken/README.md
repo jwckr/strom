@@ -4,6 +4,8 @@
 
 ## Lokale Ausgabe
 
+Ohne Datenpaket zeigt die Tour das Strom-Logo und die fünf Streckenkarten mit Länge, Anstieg und Beschreibung. Fehlende Filme lassen keinen leeren Bereich zurück. Die Vorschaubilder und der Film der neuen Strecke kommen nach dem Abgleich und einem neuen Build hinzu.
+
 ```sh
 npm run assets:sync
 npm run build

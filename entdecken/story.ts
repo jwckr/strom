@@ -140,6 +140,7 @@ function media(english: () => boolean, onPreview: (active: boolean) => void) {
   const poster = mediaPath(feature.key, '.webp')
   if (poster) feature.movie.poster = poster
   feature.failed = !mediaPath(feature.key, '.mp4')
+  get('.cinema').hidden = !poster && feature.failed
   const route = preview('route-film', '', '.cover')
   const sources = [feature, route]
 
