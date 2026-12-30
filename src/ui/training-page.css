@@ -31,21 +31,10 @@
 .home .plan-opener:hover {
   color: white;
 }
-/* The interval belongs to the identity column. Soften the scenery behind the
-   full column with a wash that runs to the edge of the screen and fades out. */
+/* Leave the scenery visible beside the interval, including on narrow screens. */
 .identity:has(.ride-target[data-active]) {
-  position: relative;
-  isolation: isolate;
   min-width: 0;
   row-gap: clamp(5px, 0.7vw, 13px);
-}
-.identity:has(.ride-target[data-active])::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  inset: calc(-1 * var(--top)) -5vw -9vh calc(-1 * var(--margin));
-  background: radial-gradient(ellipse 96% 76% at 0% 40%, #0b1019bd 0%, #0b101980 49%, #0b101900 100%);
 }
 .identity:has(.ride-target[data-active]) .connection {
   padding: 0;
@@ -56,15 +45,13 @@
   border-radius: 0;
   box-shadow: none;
   backdrop-filter: none;
-  text-shadow: 0 1px 5px #090a0d99;
+  text-shadow: var(--ride-contrast);
 }
 .ride-target {
   display: grid;
   justify-items: start;
   font-size: clamp(12px, 1vw, 18px);
-  text-shadow:
-    0 1px 5px #080a0ea8,
-    0 1px 15px #080a0e98;
+  text-shadow: var(--ride-contrast);
   row-gap: 2px;
   line-height: 1.25;
 }
@@ -127,7 +114,7 @@
   display: block;
   margin-block: 0.1em 0.22em;
   background: #eaf3ff63;
-  box-shadow: 0 1px 4px #0a0a1045;
+  box-shadow: 0 0 1px #0a0a1077;
   transform: skewX(-15deg);
 }
 /* Hours need room for three pairs of digits. Keep the row height when the clock rolls over. */
@@ -191,7 +178,9 @@
 }
 .ride-target .phase-advance svg {
   font-size: 1.18em;
-  filter: drop-shadow(0 1px 3px #070d18ac);
+}
+.ride-target svg {
+  filter: var(--ride-icon);
 }
 .ride-target .phase-advance:is(:hover, :focus-visible):enabled {
   color: white;

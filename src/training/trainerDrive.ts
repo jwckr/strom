@@ -16,6 +16,7 @@ import { approvalMinimum } from './plannedTraining'
 import {
   createWorkout,
   dispatch,
+  pulseRiseCeiling,
   pulseExpired,
   restoreWorkout,
   storeWorkout,
@@ -33,7 +34,7 @@ import {
 /** Only changes a rider can make. Answers and measurements come from the link and the clock. */
 export type WorkoutCommand = Extract<
   WorkoutEvent,
-  { type: 'limit' | 'next' | 'cooldown' | 'change' | 'adjust' | 'free' }
+  { type: 'limit' | 'next' | 'cooldown' | 'change' | 'adjust' | 'shift' | 'free' }
 >
 export type DriveRefusal = Refusal | 'unsupported' | 'already-active'
 /** Bound to this ride and radio. Nothing in this object may be serialised. */
@@ -663,11 +664,12 @@ export class TrainerDrive {
       if (starting) this.waitEnded = 'above-zone'
       return false
     }
-    // The first load is allowed in the band. A later rise is only for
-    // someone still below it. A guided warm-up has its own lower ceiling.
+    // Inside the band only the opening load or a deliberate shift can raise the target.
     if (starting) return true
     if (s.interruptedRise === requested.seq) return false
-    return goal.kind === 'pulse' ? bpm < pulse.min : bpm <= (program?.easyMaxBpm ?? pulse.max)
+    return goal.kind === 'pulse'
+      ? bpm < pulseRiseCeiling(s, goal)
+      : bpm <= (program?.easyMaxBpm ?? pulse.max)
   }
 
   private open(

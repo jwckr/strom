@@ -64,9 +64,9 @@ const shortcuts = [
     [
       [t('Leertaste', 'Space'), 'Pause'],
       ['T', t('Trainingsziel', 'Training goal')],
+      ['←↓ / →↑', t('Leichter / schwerer', 'Easier / harder')],
       ['+ / −', t('Ziel ±1 W', 'Target ±1 W')],
       ['X', t('Regelung aus', 'Stop control')],
-      ['D', t('Trinken', 'Drink')],
       ['R', t('Rückblick (Pause)', 'Replay (paused)')],
     ],
   ],
@@ -85,6 +85,7 @@ const shortcuts = [
       ['C', t('Kamera', 'Camera')],
       ['M', t('Karte', 'Map')],
       ['P', t('Foto', 'Photo')],
+      ['D', t('Trinken', 'Drink')],
       ['H', t('Weniger anzeigen', 'Show less')],
       ['F', t('Vollbild', 'Full screen')],
       ['S', t('Ton', 'Sound')],
@@ -230,7 +231,7 @@ export function Settings({
   const { u, width, height, narrow } = size
   const [tab, setTab] = useState<(typeof tabs)[number][0]>('ride')
   // Keep the entire key legend in view when the rows no longer fit side by side.
-  const stackedKeys = tab === 'keys' && (narrow || width < 1400 * u)
+  const stackedKeys = tab === 'keys' && (narrow || width < 1580 * u)
   const ground = useMemo(
     () => floor(size, stackedKeys ? (narrow ? 124 : 78) : undefined),
     [size, narrow, stackedKeys],

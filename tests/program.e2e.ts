@@ -68,20 +68,93 @@ async function preparePlan(
   return rig
 }
 
-async function depart(page: Page, rig: Awaited<ReturnType<typeof trainingRig>>) {
+async function depart(page: Page, rig: Awaited<ReturnType<typeof trainingRig>>, scene = 'ready') {
   await page
     .getByRole('region', { name: 'Pulssensor' })
     .getByRole('button', { name: 'Verbinden', exact: true })
     .click()
   await page.getByRole('dialog').getByRole('button', { name: 'Losfahren', exact: true }).click()
-  await expectStartDialog(page, rig)
+  await expectStartDialog(page, rig, scene)
 }
 
-async function expectStartDialog(page: Page, rig: Awaited<ReturnType<typeof trainingRig>>) {
-  await expect(page.locator('main')).toHaveAttribute('data-world', 'ready', { timeout: 65_000 })
+async function expectStartDialog(
+  page: Page,
+  rig: Awaited<ReturnType<typeof trainingRig>>,
+  scene = 'ready',
+) {
+  await expect(page.locator('main')).toHaveAttribute('data-world', scene, { timeout: 65_000 })
   await expect(page.getByRole('dialog', { name: 'Trainingsstart' })).toBeVisible()
   expect(await rig.writes()).toEqual([])
 }
+
+test('shifts in the same pulse zone after a delayed reset and stays off after X', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply(target, node, args) {
+        if (String(args[0]).includes('webgl')) return null
+        return Reflect.apply(target, node, args)
+      },
+    })
+  })
+  const rig = await preparePlan(page, 136)
+  await depart(page, rig, 'fallback')
+  await button(page, 'Ohne Regelung fahren').click()
+  await rig.update({ power: 90 })
+  await expect(page.locator('main')).toHaveAttribute('data-phase', 'riding')
+  await page.keyboard.press('t')
+  await button(page, 'Hauptteil starten').click()
+  const enable = async () => {
+    const cap = page.getByRole('textbox', { name: 'Obergrenze in Watt' })
+    await cap.fill('110')
+    await cap.press('ArrowLeft')
+    await page.locator('.enable-drive').click()
+  }
+  await enable()
+  await expect.poll(rig.writes, { intervals: [30] }).toEqual([[0], [1], [0]])
+  await rig.report(1)
+  const link = page.locator('.target-link')
+  await expect(link).toContainText('Soll 75 W')
+  // Once a target exists even a single new reset must turn control off.
+  await rig.report(1)
+  const alert = page.locator('.ride-alerts .motor-alert')
+  await expect(alert).toContainText('Die Rolle meldet einen Reset.')
+  await expect(link).toContainText('Regelung aus')
+  expect(await alert.evaluate((el) => getComputedStyle(el, '::before').content)).toBe('none')
+  await snapshot(page, 'reset')
+  await page.keyboard.press('t')
+  await enable()
+  await expect(link).toContainText('Soll 75 W')
+  await expect(alert).toHaveCount(0)
+  const before = await rig.writes()
+  await page.keyboard.press('t')
+  await expect(page.locator('.phase-body h2')).toHaveText('132–147 bpm')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Shift+ArrowUp')
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' })))
+  expect(await rig.writes()).toEqual(before)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(async () => (await rig.writes()).at(-1)).toEqual([5, 80, 0])
+  await expect(link).toContainText('Soll 80 W')
+  await page.keyboard.press('ArrowLeft')
+  await expect(link).toContainText('Soll 75 W')
+  await page.keyboard.press('x')
+  await expect.poll(async () => (await rig.writes()).slice(-2)).toEqual([[5, 5, 0], [1]])
+  await expect(link).toContainText('Regelung aus')
+  const stopped = await rig.writes()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.ride-notice')).toContainText('Regelung aus')
+  expect(await rig.writes()).toEqual(stopped)
+
+  // X also cancels the very next activation while the trainer's status is outstanding.
+  await page.keyboard.press('t')
+  await enable()
+  await expect.poll(async () => (await rig.writes()).slice(stopped.length)).toEqual([[0], [1], [0]])
+  await page.keyboard.press('x')
+  await expect.poll(async () => (await rig.writes()).slice(stopped.length)).toEqual([[0], [1], [0], [1]])
+  await expect(link).toContainText('Regelung aus')
+  await expect(page.locator('main')).toHaveAttribute('data-phase', 'riding')
+})
 
 test('advances one phase directly on the road and guards the next tap without disabling stop', async ({
   page,

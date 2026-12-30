@@ -138,7 +138,9 @@ export function TargetLink({
         )}
         {off && (
           <span className="target-state">
-            {ride.drive.releasing ? t('Wird beendet', 'Ending') : t('Regelung aus', 'Control off')}
+            {ride.drive.releasing
+              ? t('Wird beendet', 'Ending')
+              : t('Regelung aus · T', 'Control off · T')}
           </span>
         )}
         {!regulating && detail && <small>{detail}</small>}

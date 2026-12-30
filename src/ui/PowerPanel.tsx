@@ -10,6 +10,11 @@ import { proposalLimit, within } from './trainingEditor'
 import { Lightning, Stop, WarningCircle } from './icons'
 
 export const refusalText: Record<DriveRefusal, string> = {
+  'shift-pending': t('Warte, bis die Rolle bereit ist.', 'Wait until the trainer is ready.'),
+  'pulse-ceiling': t(
+    'Puls an der Obergrenze oder darüber · Keine Erhöhung',
+    'Heart rate at or above the limit · No increase',
+  ),
   'not-riding': t('Zum Einschalten die Fahrt fortsetzen.', 'Continue the ride to turn it on.'),
   'already-active': t('Die Rolle wird bereits gesteuert.', 'The trainer is already being controlled.'),
   unsupported: t('Diese Rolle liefert nur Messwerte.', 'This trainer only sends readings.'),

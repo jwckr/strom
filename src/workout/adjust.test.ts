@@ -38,6 +38,153 @@ function returning(seconds: number) {
   return r
 }
 
+describe('trainer shifts', () => {
+  const up = { type: 'shift', by: 1 } as const
+  const down = { type: 'shift', by: -1 } as const
+  const pulse = { ...plan.main, goal: zone }
+
+  it('raises the fixed goal from the rider’s wish during the return ramp', () => {
+    const r = returning(1)
+    const previous = r.watts!
+    for (const watts of [125, 130, 135]) {
+      expect(r.send(up)).toBeUndefined()
+      r.tick()
+      expect(r.view.adjustable?.watts).toBe(watts)
+    }
+    expect(r.watts).toBe(previous)
+    r.ride(60)
+    expect(r.watts).toBe(135)
+  })
+
+  it('accepts a deliberate in-zone step once the first return load is confirmed', () => {
+    const r = riding({}, pulse)
+    r.set({ riding: false })
+    r.ride(5)
+    r.set({ riding: true })
+    r.ride(1)
+    expect(r.engage(gentle)).toBeUndefined()
+    r.tick()
+    const first = r.watts!
+    expect(first).toBeLessThan(120)
+    expect(r.send(up)).toBeUndefined()
+    r.tick()
+    r.ride(20)
+    expect(r.watts).toBe(first + 5)
+    expect(r.view.goal).toEqual(zone)
+  })
+
+  it.each([2, 70])(
+    'distinguishes a new lighter load from one that held the zone for %i s',
+    (seconds) => {
+      const r = riding({ program: { restart: false } }, pulse)
+      r.send(down)
+      r.ride(seconds)
+      r.set({ riding: false })
+      r.ride(5)
+      r.set({ riding: true, heartRateBpm: 105 })
+      r.ride(1)
+      expect(r.engage(gentle)).toBeUndefined()
+      r.tick()
+      r.ride(105)
+      // Only a load that already held the zone warrants waiting for the pulse to catch up.
+      expect(r.watts).toBe(seconds === 2 ? 120 : 115)
+    },
+  )
+
+  it('resumes slow correction just below the zone after shifting down', () => {
+    const r = riding({}, pulse)
+    r.set({ heartRateBpm: 118 })
+    r.tick()
+    r.send(down)
+    expect(r.watts).toBe(115)
+    r.ride(65)
+    expect(r.watts).toBe(120)
+  })
+
+  it('moves a fixed target one step, keeping fine adjustment and the cap', () => {
+    const r = riding({ acceptedMaxWatts: 128 })
+    r.send(up)
+    r.tick()
+    expect(r.watts).toBe(125)
+    step(r, 1)
+    r.tick()
+    expect(r.watts).toBe(126)
+    r.send(up)
+    r.tick()
+    expect(r.watts).toBe(128)
+    expect(r.send(up)).toBe('invalid-limits')
+    r.send(down)
+    expect(r.watts).toBe(123)
+  })
+
+  it('keeps the zone, section end and cooldown, then regulates from the shifted watts', () => {
+    const r = rig({ main: pulse, cooldown: plan.cooldown })
+    r.engage()
+    r.ride(5)
+    const before = r.view
+    r.send(up)
+    expect(r.watts).toBe(120)
+    r.tick()
+    expect(r.watts).toBe(125)
+    r.send(down)
+    expect(r.watts).toBe(120)
+    expect(r.view).toMatchObject({
+      goal: zone,
+      section: before.section,
+      remainingSeconds: 595,
+      next: 'cooldown',
+    })
+    r.set({ heartRateBpm: 105 })
+    r.ride(58)
+    r.send(down)
+    r.ride(5)
+    expect(r.watts).toBe(115)
+    r.ride(60)
+    expect(r.watts).toBe(120)
+    r.set({ heartRateBpm: 140 })
+    r.ride(31)
+    expect(r.watts).toBe(115)
+    expect(r.state.sections).toHaveLength(1)
+    expect(decodeWorkout(storeWorkout(r.state)).ok).toBe(true)
+  })
+
+  it.each([{ heartRateBpm: 130 }, { heartRateAgeSeconds: 4 }, { powerW: 0 }])(
+    'does not bank a shift through %o, but still allows easing off',
+    (reading) => {
+      const r = riding({}, pulse)
+      r.send(up)
+      r.set(reading)
+      r.tick()
+      expect(r.send(up)).toBeTruthy()
+      r.set({ heartRateBpm: 125, heartRateAgeSeconds: 0, powerW: 120 })
+      r.ride(2)
+      expect(r.watts).toBe(120)
+      r.set(reading)
+      r.tick()
+      expect(r.send(down)).toBeUndefined()
+      expect(r.watts).toBe(115)
+    },
+  )
+
+  it('respects the grid and never arms or stacks increases', () => {
+    const r = rig({ main: pulse })
+    expect(r.send(up)).toBe('not-engaged')
+    r.engage({ ...grid(4), acceptedMaxWatts: 127 })
+    expect(r.send(up)).toBe('not-engaged')
+    r.tick()
+    r.mute()
+    r.send(up)
+    r.tick()
+    expect(r.watts).toBe(124)
+    expect(r.send(up)).toBeTruthy()
+    r.send(down)
+    expect(r.watts).toBe(116)
+    r.send({ type: 'disengage' })
+    expect(r.send(up)).toBe('not-engaged')
+    expect(r.watts).toBeNull()
+  })
+})
+
 describe('one watt for the running main part', () => {
   it('corrects the goal in place', () => {
     const r = rig(plan)

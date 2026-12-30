@@ -78,26 +78,30 @@ Im Menü **Gemeinsam fahren** wählst du einen Rufnamen. Du kannst auch während
 
 ## Bedienung
 
-| Taste     | Funktion während der Fahrt                         |
-| --------- | -------------------------------------------------- |
-| Leertaste | Pause oder weiter                                  |
-| ↑ und ↓   | Simulierte Leistung in 10-Watt-Schritten verändern |
-| + und −   | Wattziel im Hauptteil um 1 Watt ändern             |
-| T         | Training einrichten oder anpassen                  |
-| X         | Rollensteuerung stoppen                            |
-| G         | In der freien Probefahrt zur Gangwahl wechseln     |
-| ← und →   | In der Gangwahl leichter oder schwerer schalten    |
-| 0         | In der freien Probefahrt ausrollen                 |
-| C         | Kamera wechseln                                    |
-| P         | Streckenfoto ohne Anzeigen als PNG speichern       |
-| R         | In der Pause den 3D-Rückblick öffnen               |
-| H         | Anzeigen reduzieren oder wieder einblenden         |
-| M         | Streckenansicht öffnen                             |
-| D         | Im Rollen nach der Flasche greifen                 |
-| S         | Ton aktivieren oder stummschalten                  |
-| F         | Vollbild wechseln                                  |
+| Taste     | Funktion während der Fahrt                       |
+| --------- | ------------------------------------------------ |
+| Leertaste | Pause oder weiter                                |
+| ← / ↓     | Rolle im geregelten Hauptteil leichter schalten  |
+| → / ↑     | Rolle im geregelten Hauptteil schwerer schalten  |
+| + und −   | Festes Wattziel im Hauptteil um 1 Watt ändern    |
+| T         | Training einrichten oder anpassen                |
+| X         | Rollensteuerung stoppen                          |
+| G         | In der freien Probefahrt zur Gangwahl wechseln   |
+| ← und →   | In der Probefahrt den virtuellen Gang wechseln   |
+| ↑ und ↓   | In der Probefahrt die Leistung um 10 Watt ändern |
+| 0         | In der freien Probefahrt ausrollen               |
+| C         | Kamera wechseln                                  |
+| P         | Streckenfoto ohne Anzeigen als PNG speichern     |
+| R         | In der Pause den 3D-Rückblick öffnen             |
+| H         | Anzeigen reduzieren oder wieder einblenden       |
+| M         | Streckenansicht öffnen                           |
+| D         | Im Rollen nach der Flasche greifen               |
+| S         | Ton aktivieren oder stummschalten                |
+| F         | Vollbild wechseln                                |
 
-Die 13 [virtuellen Gänge](../src/freeride/README.md) der Probefahrt verändern die Trittfrequenz der Figur. Mit **G** wechselst du zurück zur Wattwahl. Die Gangwahl gibt es nur in der Probefahrt ohne Trainingsplan. An einer echten Rolle bleibt die Schaltung bei dir.
+**Auf der Rolle** schaltest du mit einem Tastendruck meist um 5 W. Die genaue Stufe hängt von der Rolle und der freigegebenen Wattgrenze ab. Mit festem Wattziel bleibt der neue Wert stehen. Beim Pulstraining bleibt deine Zone gleich und Strom regelt von der neuen Leistung aus weiter. Ab der oberen Pulsgrenze oder ohne aktuellen Puls kannst du nur leichter schalten. Zum Einschalten oder nach einem Reset öffnest du mit **T** das Training und bestätigst unter **Rolle steuern** die neue Vorgabe. Die Pfeiltasten allein erteilen keine Freigabe.
+
+Die 13 [virtuellen Gänge](../src/freeride/README.md) der freien Probefahrt verändern die Trittfrequenz der Figur. Mit **G** wechselst du zurück zur Wattwahl.
 
 Unter **Einstellungen → Darstellung → Bildrate der Fahrt** siehst du die Bildrate der letzten 60 sichtbaren Fahrsekunden, den Durchschnitt der gesamten Messung und den längsten Bildabstand mit Streckenabschnitt und gefahrenem Kilometer. Pausen, ausgeblendete Tabs, Umkleide und Rückblick sind ausgenommen. Der Verlauf bleibt nur bis zum nächsten Training oder Neuladen im Arbeitsspeicher. Er beschreibt die Abstände der gezeichneten Browserbilder. Ob jedes Bild auf dem Bildschirm ankommt, kann der Browser hier nicht messen.
 
@@ -164,7 +168,7 @@ Zum Wiederherstellen im Zielbrowser unter **Dashboard → Sicherung → Sicherun
 
 - [Eine neue Stadt hinzufügen](Adding-a-city.md) und [Datenquellen](Data-sources.md), beide auf Englisch
 - [Architektur](Architektur.md)
-- [Änderungen in 0.1.2](releases/0.1.2.md), [Veröffentlichung](releases/README.md) und [Website](../produkt/README.md)
+- [Änderungen in 0.1.3](releases/0.1.3.md), [Veröffentlichung](releases/README.md) und [Website](../produkt/README.md)
 - [Stadtstrecken](../src/course/README.md), [Nordschleife](../src/long-course/README.md), [Havelrunde](../src/havel-course/README.md) und [Paderborn](Paderborn.md)
 - [Trainingsauswertung](../src/trends/README.md) und [Testfahrten im Renderer](../tools/rides/README.md)
 - [Sicht- und Fahrkorridor](../tools/clearance/README.md) und [Tests der Aufzeichnung](../tools/endurance/README.md)

@@ -1,6 +1,6 @@
 /* Messages of a running ride, between the cockpit readings and the rider.
- * Lettering of the menus straight on the scene, never a box: a wash without an edge keeps it
- * readable in front of a bright sky. No blur, because blurring the live 3D view is costly. */
+ * Tie contrast to the lettering, even on a bright sky. A viewport-wide gradient
+ * behind a short warning looks like a dark stripe across the horizon. */
 .ride-messages {
   /* The brand's three colours as one painted line, as below the current page of the menu bar. */
   --painted: linear-gradient(
@@ -12,7 +12,6 @@
     #2aa79f 0
   );
   --alarm: #ff978a;
-  /* Its shade reaches up behind the sensor strip and never dims a reading. */
   position: relative;
   z-index: -1;
   grid-column: 2;
@@ -22,9 +21,7 @@
   min-width: 0;
   text-align: center;
   color: #fff;
-  text-shadow:
-    0 1px 3px #080a0ec7,
-    0 1px 14px #080a0ea3;
+  text-shadow: var(--ride-contrast);
 }
 .ride-top {
   isolation: isolate;
@@ -49,23 +46,6 @@
   position: relative;
   isolation: isolate;
   max-width: 100%;
-}
-.ride-messages :is(.ride-notice, .ride-cheer, .kilometre-mark, .motor-alert)::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  /* Wide and low in contrast, like the shade behind the cockpit. A small, dark spot looks like smoke. */
-  inset: -3.2em calc(50% - min(50vw, 34em + 9vw));
-  background: linear-gradient(
-    #0b101900,
-    #0b10192e 16%,
-    #0b101973 38%,
-    #0b101973 62%,
-    #0b10192e 84%,
-    #0b101900
-  );
-  mask-image: linear-gradient(90deg, transparent, #0003 12%, #000 36% 64%, #0003 88%, transparent);
 }
 
 /* Pause, short notices and warnings. They stay as long as they apply. */
@@ -120,6 +100,7 @@
   justify-items: center;
   gap: 0.3em;
   max-width: min(100%, 46em);
+  text-shadow: inherit;
   font-size: clamp(14px, 1.12vw, 20px);
   font-weight: 640;
   line-height: 1.35;
@@ -174,9 +155,6 @@
 @media (max-height: 520px) {
   .ride-messages {
     gap: 6px;
-  }
-  .ride-messages :is(.ride-notice, .ride-cheer, .kilometre-mark, .motor-alert)::before {
-    inset-block: -1.4em;
   }
   .ride-notice,
   .ride-cheer,
@@ -265,10 +243,6 @@
   .cockpit .goal-arrival {
     font-size: 1.15em;
   }
-}
-/* The shade behind a training goal belongs below the messages, or it greys out a warning beside it. */
-.ride-top > .identity:has(.ride-target[data-active]) {
-  isolation: auto;
 }
 /* On a phone a warning of the trainer leaves less room. The number gives way first, then the title: the
  * main button already says that the ride rests. */

@@ -116,7 +116,7 @@ const runde = (r) => {
   const note = featured
     ? `<a class="credit" href="${github}/pull/1">[[Route contributed by David||Streckenbeitrag von David]] ↗</a>`
     : ''
-  const news = featured ? `<strong class="new">[[New in ${version}||Neu in ${version}]]</strong>` : ''
+  const news = featured ? '<strong class="new">[[New in 0.1.2||Neu in 0.1.2]]</strong>' : ''
   return `<article class="route pad" id="${r.id}"><video src="medien/${r.film}.mp4" poster="medien/${r.film}.jpg" muted loop playsinline preload="none" aria-label="${r.bild}"></video><div><svg viewBox="0 0 ${r.w} ${r.h}" aria-hidden="true"><path d="${r.d}"/></svg><div>${news}<h3>${r.name}</h3><p>${r.ort} · <b>${r.km} km</b> · <b>${r.hm} m ↑</b><br>${r.text}</p>${note}</div></div></article>`
 }
 // The scroll sequence. All films keep the rider at the same place in the frame.

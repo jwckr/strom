@@ -46,6 +46,9 @@ const RIDE_WITHOUT_LOAD = [SET_BIKE_SIMULATION, 0, 0, 0, 0, 0, 0]
 /** How long the trainer may take to report the effect of a command, counted from its write.
  * Each report counts as ours once, then as foreign. */
 const OWN_ECHO_MS = 3_000
+/** Allow the independent Reset status to catch up before Start can restore a load.
+ * Count from the reply, never beyond the echo deadline measured from the write. */
+const RESET_STATUS_WAIT_MS = 2_000
 /** How long the trainer may report another target. Covers late echoes of our own targets. */
 const FOREIGN_TARGET_MS = 3_000
 const FOREIGN_TARGET_TOLERANCE_W = 5
@@ -232,7 +235,7 @@ const messages: Record<PowerControlErrorCode, string> = {
     'Die Steuerung wurde an der Rolle angehalten.',
     'Control was stopped at the trainer.',
   ),
-  'reset-on-device': t('Die Rolle wurde zurückgesetzt.', 'The trainer was reset.'),
+  'reset-on-device': t('Die Rolle meldet einen Reset.', 'The trainer reported a reset.'),
   overridden: t(
     'Die Rolle folgt jetzt einer anderen Vorgabe.',
     'The trainer now follows a different target.',
@@ -820,6 +823,7 @@ export function createPowerControl({ server, signal, gatt, readFeatures, disconn
     let queued: Job | undefined
     let handbackTimer: ReturnType<typeof setTimeout> | undefined
     let foreignTimer: ReturnType<typeof setTimeout> | undefined
+    let finishResetWait: (() => void) | undefined
     let mismatchAt: Clocks | undefined
     // A report after the write may agree with the old goal, yet contradict
     // the new one. Keep both readings of that window until the reply.
@@ -1051,6 +1055,7 @@ export function createPowerControl({ server, signal, gatt, readFeatures, disconn
       if (reason) return false
       reason = why
       phase = 'releasing'
+      finishResetWait?.()
       returningMs = stopwatch()
       // Too early to end control because of it, but reason enough not to add a target of our own.
       keepOlderLoad()
@@ -1352,7 +1357,10 @@ export function createPowerControl({ server, signal, gatt, readFeatures, disconn
         // Never resume on our own.
         switch (op) {
           case 0x01:
-            if (!targeted && own) break
+            if (!targeted && own) {
+              finishResetWait?.()
+              break
+            }
             displaced = true
             void end('reset-on-device')
             break
@@ -1562,7 +1570,30 @@ export function createPowerControl({ server, signal, gatt, readFeatures, disconn
       if (cleared === NOT_PERMITTED) throw stop('permission-lost')
       if (cleared !== SUCCESS) throw stop('failed')
       if (restarting && priorW !== undefined) throw stop('overridden')
+      const sinceResetReply = stopwatch()
       await requestControl()
+
+      // Some trainers acknowledge Reset well before notifying it. Wait while unloaded:
+      // once a target is written even a single Reset must still stop control immediately.
+      const openingReset = echoes.find(({ bytes }) => bytes[0] === RESET)
+      if (openingReset && !openingReset.seen.has(RESET)) {
+        const remainingMs = Math.min(
+          RESET_STATUS_WAIT_MS - sinceResetReply(),
+          OWN_ECHO_MS - openingReset.ms(),
+        )
+        if (remainingMs > 0) {
+          await new Promise<void>((resolve) => {
+            const timer = setTimeout(finish, Math.ceil(remainingMs))
+            function finish() {
+              clearTimeout(timer)
+              finishResetWait = undefined
+              resolve()
+            }
+            finishResetWait = finish
+          })
+          proceed()
+        }
+      }
 
       // The trainer is idle after Reset. If it is running nevertheless, it answers
       // Operation Failed (§4.16.2.22). Some answer Not Supported. The target decides then.

@@ -11,9 +11,9 @@
     <key>CFBundleDisplayName</key>
     <string>Strom BLE</string>
     <key>CFBundleVersion</key>
-    <string>5</string>
+    <string>6</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.2</string>
+    <string>0.1.3</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>Strom sucht deinen Rollentrainer oder Pulssensor und liest nach deiner Auswahl die Messwerte für dein Training.</string>
 </dict>

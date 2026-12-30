@@ -75,6 +75,8 @@ function trainer({ features = 0x2008, range = [0, 0, 0x58, 2, 1, 0], without = [
     targetW: undefined as number | undefined,
     /** Confirms Reset and returns the permission, but goes on holding its target. */
     keepsTarget: false,
+    // Some trainers report the opening Reset with its answer, others later or never.
+    echoOpeningReset: true,
     busy: false,
     /** Overrides the next answer to an op code. `null` stays silent, `LOST` also takes effect. */
     replies: new Map<number, (number | null)[]>(),
@@ -82,6 +84,7 @@ function trainer({ features = 0x2008, range = [0, 0, 0x58, 2, 1, 0], without = [
     answer(op: number, code: number) {
       machine.busy = false
       point.notify(0x80, op, code)
+      if (op === 1 && code === 1 && machine.echoOpeningReset && log.at(-2)?.[0] === 0) status.notify(1)
     },
     writes: () => log.map((entry) => [...entry]),
   }
@@ -183,7 +186,7 @@ describe('measurements between the decision in the ride and the write to the tra
     // A real workout, with an FTMS link whose indications can beat the
     // resolution of writeValueWithResponse. Reset alone does not clear watts.
     const ride = new Workout(new Journal(crypto.randomUUID()), defaults)
-    const { machine, bike, point } = trainer({ range: [25, 0, 0x58, 2, 5, 0] })
+    const { machine, bike, point, status } = trainer({ range: [25, 0, 0x58, 2, 5, 0] })
     machine.keepsTarget = true
     expect(await ride.pair('trainer', connectTrainer)).toBe(true)
     await ride.drive.inspect()
@@ -194,8 +197,39 @@ describe('measurements between the decision in the ride and the write to the tra
       sample(watts, bpm)
       await flush()
     }
-    return { ride, machine, spin, point, bike, sample }
+    return { ride, machine, spin, point, bike, sample, status }
   }
+
+  it.each([
+    [450, 100],
+    [550, 100],
+    [1500, 100],
+    [2100, 300],
+  ])(
+    'keeps pulse control when Reset status trails its answer (%i ms, %i ms replies)',
+    async (ms, delay) => {
+      const { ride, machine, spin, sample, status } = await pairedRide()
+      machine.echoOpeningReset = false
+      machine.delay = delay
+      const goal = { kind: 'pulse' as const, min: 135, max: 145, startWatts: 100, pacing: guidedPacing }
+      ride.plan({ main: { goal } }, 160)
+      sample(110, 140)
+      ride.start('trainer')
+      await spin(500, 110, 140)
+      expect(ride.takeControl(click(), ride.drive.view!.section, 160, 100)).toBeUndefined()
+      await spin(ms, 110, 140)
+      status.notify(1)
+      await spin(2 * delay + 50, 110, 140)
+      expect(ride.drive.error).toBeUndefined()
+      expect(ride.drive.view!.confirmed?.watts).toBe(100)
+      expect(machine.writes()).toEqual(turnedOn(100))
+      status.notify(1)
+      await spin(200, 110, 140)
+      expect(ride.drive.enabled).toBe(false)
+      expect(ride.running).toBe(true)
+      ride.dispose()
+    },
+  )
 
   it.each([
     [200, 'acknowledged', 120],
@@ -254,7 +288,7 @@ describe('measurements between the decision in the ride and the write to the tra
   )
 
   async function restart() {
-    const { ride, machine, spin, point, bike, sample } = await pairedRide()
+    const { ride, machine, spin, point, bike, sample, status } = await pairedRide()
     const goal = { kind: 'pulse' as const, min: 135, max: 145, startWatts: 180, pacing: guidedPacing }
     ride.plan({ main: { goal } }, 350)
     sample(0, 140)
@@ -276,8 +310,22 @@ describe('measurements between the decision in the ride and the write to the tra
     machine.log.length = 0
     await spin(500, 80, 134)
     expect(machine.log).toEqual([])
-    return { ride, machine, spin, point, bike }
+    return { ride, machine, spin, point, bike, status }
   }
+
+  it.each([134, 148])('rechecks pulse after a delayed Reset on restart (%i bpm)', async (bpm) => {
+    const { ride, machine, spin, status } = await restart()
+    machine.echoOpeningReset = false
+    await spin(500, 90, 134)
+    await spin(700, 90, bpm)
+    expect(machine.writes()).toEqual(CLEAR)
+    status.notify(1)
+    await flush()
+    expect(machine.writes()).toEqual(bpm === 134 ? turnedOn(110) : [...CLEAR, RESET])
+    expect(ride.drive.enabled).toBe(bpm === 134)
+    ride.dispose()
+    await flush()
+  })
 
   it.each([
     [250, 31, 'no-pulse'],
@@ -2485,17 +2533,48 @@ describe('targets left behind', () => {
     await next.disconnect()
   })
 
+  it('starts without a status echo and still stops on the first Reset after the target', async () => {
+    const { machine, status } = trainer()
+    machine.echoOpeningReset = false
+    const link = await connectTrainer(vi.fn(), vi.fn())
+    const attempt = link.powerControl!.activate({ ...press(), targetW: 90 })
+    await wait(500)
+    expect(machine.writes()).toEqual(CLEAR)
+    await wait(1500)
+    const session = await attempt
+    expect(session.status.confirmedW).toBe(90)
+    status.notify(1)
+    await flush()
+    expect(session.status).toMatchObject({ phase: 'ended', reason: 'reset-on-device' })
+    await link.disconnect()
+  })
+
+  it('returns control immediately on cancellation while waiting for Reset status', async () => {
+    const { machine } = trainer()
+    machine.echoOpeningReset = false
+    const link = await connectTrainer(vi.fn(), vi.fn())
+    const caller = new AbortController()
+    const attempt = link.powerControl!.activate({ event: click(), signal: caller.signal, targetW: 90 })
+    await wait(300)
+    caller.abort()
+    await expect(attempt).rejects.toMatchObject({ code: 'aborted', handback: 'reset' })
+    await wait(2000)
+    expect(machine.writes()).toEqual([...CLEAR, RESET])
+    await link.disconnect()
+  })
+
   it('ignores the echo of its own Reset until the first target is written', async () => {
     const { machine, status } = trainer()
-    machine.delay = 200
+    machine.echoOpeningReset = false
+    machine.delay = 600
     const connection = await connectTrainer(vi.fn(), vi.fn())
     const attempt = connection.powerControl!.activate({ ...press(), targetW: 100 })
-    await wait(700)
+    await wait(3300)
     expect(machine.writes().at(-1)).toEqual(START)
     status.notify(0x01)
     status.notify(0x07, 0)
     status.notify(0x08, 0, 0)
-    await wait(300)
+    await wait(1100)
     expect((await attempt).status).toMatchObject({ phase: 'active', confirmedW: 100 })
     machine.delay = 0
     await connection.disconnect()
@@ -3932,6 +4011,7 @@ describe('workout approval on a trainer that echoes everything and holds its tar
   async function ride() {
     const rig = trainer()
     rig.machine.keepsTarget = true
+    rig.machine.echoOpeningReset = false // This rig sends every echo itself.
     const write = rig.point.writeValueWithResponse.getMockImplementation()!
     const echo = { on: true }
     rig.point.writeValueWithResponse.mockImplementation(async (value) => {
@@ -4196,6 +4276,7 @@ describe('workout approval while nobody is pedalling', () => {
     'recognises only one timely Reset echo on restart ($when)',
     async ({ when, op, after, echo, allowed }) => {
       const { machine, status, start, link } = await waiting('while coasting')
+      machine.echoOpeningReset = false
       await wait(4000)
       if (when === 'second request') machine.replies.set(1, [LOST])
       else machine.replies.set(op, [LOST])
@@ -4210,8 +4291,10 @@ describe('workout approval while nobody is pedalling', () => {
         machine.answer(1, 1)
         await flush()
       }
+      const beforeStart = op === 7 && !echo ? 2000 : 0
+      await wait(beforeStart)
       expect(machine.log.at(-1)).toEqual([op])
-      await wait(after)
+      await wait(after - beforeStart)
       const before = machine.log.length
       status.notify(1)
       machine.answer(op, 1)
@@ -4338,6 +4421,7 @@ describe('workout approval while nobody is pedalling', () => {
     { name: 'a restored default', packet: [0x07, 50], starts: true },
   ])('tells $name from the Reset before Start', async ({ packet, starts }) => {
     const { machine, status, start, link } = await waiting('while coasting')
+    machine.echoOpeningReset = false
     machine.delay = 100
     const outcome = start().then(
       () => 'active',
@@ -5579,6 +5663,7 @@ describe('the control log', () => {
       'Antwort  Steuerung anfordern (0x00): OK',
       'Strom    Reset (0x01)',
       'Antwort  Reset (0x01): OK',
+      'Status   Reset (0x01)',
       'Strom    Steuerung anfordern (0x00)',
       'Antwort  Steuerung anfordern (0x00): OK',
       'Strom    Start (0x07)',
@@ -5598,7 +5683,7 @@ describe('the control log', () => {
     ])
     const at = entries().map((line) => line.slice(0, 10))
     // The click of the rig takes 1 ms. Every answer to the hand-back takes 25 ms.
-    expect(at.slice(12, 19)).toEqual([
+    expect(at.slice(13, 20)).toEqual([
       '000:00.001',
       '000:00.026',
       '000:00.026',
@@ -5618,7 +5703,7 @@ describe('the control log', () => {
     await wait(3_000)
     expect(await back).toBe('unconfirmed')
     expect(gatt.connected).toBe(false)
-    expect(texts().slice(11)).toEqual([
+    expect(texts().slice(12)).toEqual([
       'Strom    Zielleistung 170 W (0x05)',
       'Antwort  Zielleistung (0x05): abgelehnt, ungültiger Wert',
       'Strom    Zielleistung 0 W (0x05)',

@@ -1,8 +1,8 @@
 <p align="center"><img src="medien/strom-marke.svg" width="120" alt="Strom logo"></p>
 <h1 align="center">Strom</h1>
 <p align="center"><b>The urban cycling app for your indoor trainer.</b><br>Ride through Düsseldorf, Berlin and Paderborn in 3D, right on your Mac.</p>
-<p align="center"><i>Pre-release 0.1.2 · Three cities, five loops</i></p>
-<p align="center"><a href="https://github.com/jwckr/strom/releases/download/v0.1.2/Strom-0.1.2.dmg"><b>Download 0.1.2 for Mac</b></a> · <a href="https://jwckr.github.io/strom/">See it in motion</a> · <a href="#build-it-yourself">Build it yourself</a></p>
+<p align="center"><i>Pre-release 0.1.3 · Three cities, five loops</i></p>
+<p align="center"><a href="https://github.com/jwckr/strom/releases/download/v0.1.3/Strom-0.1.3.dmg"><b>Download 0.1.3 for Mac</b></a> · <a href="https://jwckr.github.io/strom/">See it in motion</a> · <a href="#build-it-yourself">Build it yourself</a></p>
 
 [![Passing Schloß Hamborn in the evening sun on the Paderborn loop](https://jwckr.github.io/strom/medien/fahrt-paderborn.jpg)](https://jwckr.github.io/strom/#haxterberg)
 
@@ -18,9 +18,9 @@
 
 Roads, elevation and buildings come from open map and survey data, rebuilt for the game.
 
-**New in 0.1.2** · Start at Maspernplatz in Paderborn, climb past the market square to Haxterberg airfield and return through the Alme valley. Thanks to [David (@DavidIsermann)](https://github.com/DavidIsermann) for contributing [Haxterberg und Almetal in PR #1](https://github.com/jwckr/strom/pull/1).
+**New in 0.1.3** · Use the arrow keys to make pedalling easier or harder during a controlled workout. In a heart rate workout, Strom keeps your zone and continues from the new load. The ride view leaves more of the road visible. [Release notes](docs/releases/0.1.3.md)
 
-[See the new ride](https://jwckr.github.io/strom/#haxterberg) · [Route and survey notes](src/paderborn-course/README.md) · [Release notes](docs/releases/0.1.2.md)
+Thanks to [David (@DavidIsermann)](https://github.com/DavidIsermann) for contributing [Haxterberg und Almetal in PR #1](https://github.com/jwckr/strom/pull/1). [See the ride](https://jwckr.github.io/strom/#haxterberg) · [Route and survey notes](src/paderborn-course/README.md)
 
 ## Your ride
 
@@ -39,7 +39,7 @@ Roads, elevation and buildings come from open map and survey data, rebuilt for t
 
 You need a Mac with Apple silicon, macOS 13 or later and [Google Chrome](https://www.google.com/chrome/). To train, add a Bluetooth trainer (FTMS). The demo ride works without one.
 
-1. Download [Strom-0.1.2.dmg](https://github.com/jwckr/strom/releases/download/v0.1.2/Strom-0.1.2.dmg) (443 MB) and open it. All five loops and their scenery are included. A [SHA-256 checksum](https://github.com/jwckr/strom/releases/download/v0.1.2/Strom-0.1.2.dmg.sha256) is available.
+1. Download [Strom-0.1.3.dmg](https://github.com/jwckr/strom/releases/download/v0.1.3/Strom-0.1.3.dmg) and open it. All five loops and their scenery are included. A [SHA-256 checksum](https://github.com/jwckr/strom/releases/download/v0.1.3/Strom-0.1.3.dmg.sha256) is available.
 2. Drag **Strom** onto the folder next to it, which is your Applications folder.
 3. Open Strom. macOS says it cannot verify the app. Click **Done**.
 4. In **System Settings > Privacy & Security**, scroll down and choose **Open Anyway** next to Strom. You do this once, because Strom is not notarised by Apple yet.
@@ -51,7 +51,7 @@ To quit, save your ride first, then use the bicycle in the menu bar. Quit the ol
 
 ## Known limits
 
-Strom 0.1.2 is a pre-release. Expect rough edges, and please [open an issue](https://github.com/jwckr/strom/issues) when something breaks.
+Strom 0.1.3 is a pre-release. Expect rough edges, and please [open an issue](https://github.com/jwckr/strom/issues) when something breaks.
 
 - **Trainer control is experimental.** During earlier rides, one trainer kept applying resistance after control stopped. The revised handover still needs to be checked on real hardware. You can follow a workout without giving Strom control.
 - **Bluetooth compatibility is limited.** Heart rate has been tested with a WHOOP band. Other heart rate sensors may work over standard Bluetooth profiles. There is no Apple Watch app.

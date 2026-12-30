@@ -1,6 +1,6 @@
 # Preparing a Strom pre-release
 
-[0.1.2 · Paderborn](0.1.2.md) is the rider-facing text for GitHub Releases. Keep it useful on GitHub and in a source checkout. Link to the exact installer, checksum and source data. Give credit for contributed routes and flag unverified hardware behaviour.
+[0.1.3 · Trainer control](0.1.3.md) is the rider-facing text for GitHub Releases. Keep it useful on GitHub and in a source checkout. Link to the exact installer, checksum and source data. Give credit for contributed routes and flag unverified hardware behaviour.
 
 ## Identify what is shipping
 

@@ -25,7 +25,7 @@ import { Home } from './Home'
 import { DriveSafety } from './PowerPanel'
 import { PHASE_GUARD_MS, TrainingPage } from './TrainingPage'
 import { usualPace } from './goals'
-import { adjustWatts, stepKey } from './wattAdjust'
+import { adjustWatts, stepKey, trainerArrow } from './wattAdjust'
 import { RoomProvider } from './RideRoom'
 import { Together } from './Together'
 
@@ -289,6 +289,7 @@ export default function App({ ride }: { ride: Workout }) {
       if (e.key.toLowerCase() === 'x' && ride.drive.enabled && !editsText(e.target)) {
         e.preventDefault()
         ride.releaseControl()
+        setMessage('')
         return
       }
       if (panel || recap) return
@@ -298,6 +299,12 @@ export default function App({ ride }: { ride: Workout }) {
       )
         return
       if (e.repeat && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+      const hint = e.isTrusted && !e.shiftKey && trainerArrow(ride, e)
+      if (hint) {
+        flash(hint)
+        e.preventDefault()
+        return
+      }
       const step = stepKey(e)
       if (step) {
         if (ride.demoGear !== undefined) {

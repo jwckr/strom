@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PowerControl, PowerRange, SensorReading } from '../sensors'
 import { defaults } from '../training/profile'
 import { Workout } from '../training/session'
-import type { Plan } from '../workout'
+import { guidedPacing, type Plan } from '../workout'
 import { Hud } from './Hud'
-import { adjustWatts, stepKey } from './wattAdjust'
+import { adjustWatts, stepKey, trainerArrow } from './wattAdjust'
 
 vi.mock('./Map', () => ({ MiniMap: () => null, RideLocation: () => null }))
 afterEach(() => {
@@ -39,11 +39,11 @@ async function controlled(plan = main, { range = fine, cap = 150 } = {}) {
     return { name: 'Test', protocol: 'FTMS', disconnect: async () => {}, powerControl }
   })
   ride.plan(plan)
-  notify({ powerW: 110 })
+  notify({ powerW: 110, heartRateBpm: 120 })
   ride.start('trainer')
   await ride.drive.inspect()
   const { section, goal } = ride.drive.view!
-  const shown = goal.kind === 'power' ? goal.watts : 0
+  const shown = goal.kind === 'power' ? goal.watts : goal.kind === 'pulse' ? goal.startWatts : 0
   expect(ride.takeControl(new Event('click'), section, cap, shown)).toBeUndefined()
   await settle()
   return ride
@@ -135,6 +135,43 @@ describe('beside the pause button', () => {
 })
 
 describe('keys', () => {
+  it('shifts one step per press, keeping the pulse goal and respecting control off', async () => {
+    const ride = await controlled({
+      main: { goal: { kind: 'pulse', min: 115, max: 125, startWatts: 85, pacing: guidedPacing } },
+    })
+    for (const [key, watts] of [
+      ['ArrowLeft', 80],
+      ['ArrowRight', 85],
+      ['ArrowUp', 90],
+      ['ArrowDown', 85],
+    ] as const) {
+      expect(trainerArrow(ride, { key, repeat: false })).toContain('Puls')
+      await settle()
+      expect(trainerArrow(ride, { key, repeat: true })).toBeUndefined()
+      expect(ride.drive.view!.confirmed?.watts).toBe(watts)
+      expect(ride.drive.view!.goal).toMatchObject({ kind: 'pulse', min: 115, max: 125 })
+    }
+    ride.releaseControl()
+    await settle()
+    expect(trainerArrow(ride, { key: 'ArrowLeft', repeat: false })).toContain('Regelung aus')
+    expect(trainerArrow(ride, { key: 'ArrowRight', repeat: false })).toContain('Training (T)')
+    expect(ride.drive.enabled).toBe(false)
+    expect(markup(ride)).toContain('Regelung aus · T')
+    expect(trainerArrow(ride, { key: 't', repeat: false })).toBeUndefined()
+  })
+
+  it('shifts a fixed target, leaving pauses and demo keys alone', async () => {
+    const fixed = await controlled()
+    const up = { key: 'ArrowUp', repeat: false }
+    expect(trainerArrow(fixed, up)).toContain('125 W')
+    expect(fixed.drive.view!.requested.watts).toBe(125)
+    fixed.pause()
+    expect(trainerArrow(fixed, up)).toBeUndefined()
+    const demo = new Workout(undefined, defaults, () => 0)
+    demo.start('demo')
+    expect(trainerArrow(demo, up)).toBeUndefined()
+  })
+
   const none = { ctrlKey: false, metaKey: false, altKey: false, repeat: false }
   it.each([
     ['German plus', '+', 'BracketRight', 1],

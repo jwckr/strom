@@ -60,6 +60,8 @@ export function pulseExpired(atMs: number, sampleMs: number) {
 
 /** Coarser trainers cannot follow small pulse steps. */
 const maxDeviceStepWatts = 10
+/** A virtual shift uses the existing ERG target, never a second resistance mode. */
+const shiftWatts = 5
 /** Minimum interval even when the last warm-up step is followed by a phase change. */
 const warmupStepSeconds = 3
 /** A trainer may be unable to brake this little at speed. More than requested is no defiance then. */
@@ -157,6 +159,7 @@ export type Event =
   /** One watt more or less for the running main part. Corrects its goal in place, so the section, its
    * planned end and everything still to come stay. Only while switched on. Less applies at once. */
   | { type: 'adjust'; at: SectionRef; by: 1 | -1 }
+  | { type: 'shift'; at: SectionRef; by: 1 | -1 }
   /** Leave the plan and ride on without any request. */
   | { type: 'free' }
   /** The trainer's reply to this request. Untimed replies simulate immediate confirmation. */
@@ -178,6 +181,8 @@ export type Refusal =
   /** The pulse steps are smaller than the grid of the trainer. */
   | 'coarse-device'
   | 'not-engaged'
+  | 'shift-pending'
+  | 'pulse-ceiling'
   | 'free-phase'
   | 'disconnected'
   /** The last release is unanswered. */
@@ -246,6 +251,11 @@ type Regulation = {
   /** Fixed watts: every increase still waiting was chosen watt by watt with `adjust`. Unlike the way
    * back after a stop, single watts less then count against it instead of ending it. */
   stepped?: boolean
+  /** One explicit pulse shift, consumed on the next tick. Only that request may rise in-zone. */
+  shiftUp?: number
+  manualRise?: number
+  /** The pulse can still reflect the previous load just after the rider shifted down. */
+  lighterSince?: number
 }
 type Silence = { standstill: number; stall: number; pulseAtMs?: number; answer: number }
 
@@ -433,7 +443,7 @@ function switchOff(s: WorkoutState, reason: OffReason): WorkoutState {
   const level =
     s.gradualCooldown && current !== null ? Math.min(current, s.confirmed?.watts ?? current) : current
   const { started, mode, back } = s.regulation
-  const proven = started ? mode !== 'raising' : !!back?.proven
+  const proven = started ? mode !== 'raising' && s.regulation.lighterSince === undefined : !!back?.proven
   // An aborted activation is still the same stop. Its first load never became a confirmed level.
   const retry = program?.restart && activating(s) ? s.rest : null
   return {
@@ -879,14 +889,33 @@ function guidedRise(trend: Trend, goal: PulseGoal, bpm: number, current: number,
   return { watts, seconds, coming: missing <= 0 || bpm >= goal.min }
 }
 
+/** Automatic rises stop at the lower edge. A single rider shift can also use the band. */
+export function pulseRiseCeiling(s: WorkoutState, goal: PulseGoal) {
+  return s.regulation.manualRise === latest(s)?.seq && s.regulation.manualRise !== undefined
+    ? goal.max
+    : goal.min
+}
+
 function regulatePulse(s: WorkoutState, goal: PulseGoal, limits: Limits, dt: number): WorkoutState {
   const bpm = controlPulse(s)
   const riseSeq = pendingRise(s)
+  const { shiftUp } = s.regulation
+  if (shiftUp !== undefined) {
+    const next = { ...s, regulation: { ...s.regulation, shiftUp: undefined } }
+    if (bpm === undefined || !fresh(s) || bpm >= goal.max || !pedalling(s) || unanswered(s)) return next
+    const watts = fit(shiftUp, limits).watts
+    if (watts <= requested(s)!) return next
+    const raised = request(next, watts, 'goal')
+    return { ...raised, regulation: { ...next.regulation, manualRise: latest(raised)!.seq } }
+  }
   // An interruption retires an unsent rise even if the signals recover before GATT is free.
   // As at write time, compare the rider's output with the load already accepted.
   if (
     riseSeq !== undefined &&
-    (bpm === undefined || !fresh(s) || bpm >= goal.min || !pedalling(s, s.confirmed?.watts))
+    (bpm === undefined ||
+      !fresh(s) ||
+      bpm >= pulseRiseCeiling(s, goal) ||
+      !pedalling(s, s.confirmed?.watts))
   ) {
     s = { ...s, interruptedRise: riseSeq }
   }
@@ -934,10 +963,23 @@ function regulatePulse(s: WorkoutState, goal: PulseGoal, limits: Limits, dt: num
       s.last!.atMs - lastHighMs < guidance.highGapSeconds * 1000
     highSeconds = high ? Math.min(highSeconds + dt, pacing.downSeconds) : Math.max(0, highSeconds - dt)
   }
+  // The pulse can lag a manual reduction. Wait one normal response interval
+  // before treating this load as sufficient for the next restart.
+  const { lighterSince } = s.regulation
+  const heldLighterLoad =
+    lighterSince !== undefined &&
+    s.clock - lighterSince >= pacing.upSeconds &&
+    !unanswered(s) &&
+    fresh(s) &&
+    bpm !== undefined &&
+    bpm >= min &&
+    bpm <= max
   const set = (next: Partial<Regulation>): WorkoutState => ({
     ...s,
     regulation: {
       started: true,
+      manualRise: riseSeq === s.regulation.manualRise ? riseSeq : undefined,
+      lighterSince: heldLighterLoad ? undefined : lighterSince,
       mode,
       lowSeconds,
       lowJoules,
@@ -951,7 +993,7 @@ function regulatePulse(s: WorkoutState, goal: PulseGoal, limits: Limits, dt: num
   })
   /** One step at most. The time that led to it is spent, however long it was. */
   const step = (watts: number, reason: RequestReason) =>
-    request(set({ lowSeconds: 0, lowJoules: 0, highSeconds: 0 }), watts, reason)
+    request(set({ lowSeconds: 0, lowJoules: 0, highSeconds: 0, lighterSince: undefined }), watts, reason)
 
   if (bpm === undefined) return set({ lowSeconds: null, lowJoules: 0, hold: 'pulse-missing' })
   if (mode === 'lowering') {
@@ -1316,7 +1358,48 @@ function adjustable(s: WorkoutState): Adjustable | null {
   }
 }
 
-function adjust(s: WorkoutState, by: 1 | -1): Outcome {
+function shiftLoad(s: WorkoutState, by: 1 | -1): Outcome {
+  const { phase, goal } = running(s)
+  if (phase !== 'main' || goal.kind === 'free') return { state: s, refused: 'wrong-phase' }
+  if (!s.control.on || activating(s)) return { state: s, refused: 'not-engaged' }
+  const { limits } = s.control
+  const current = requested(s)!
+  const confirmed = s.confirmed!.watts!
+  const step = limits.device.stepWatts
+  const size = goal.kind === 'pulse' ? Math.min(shiftWatts, goal.pacing.stepUpWatts) : shiftWatts
+  const delta = Math.max(1, Math.floor(size / step)) * step
+  if (by > 0) {
+    if (unanswered(s) || s.regulation.shiftUp !== undefined)
+      return { state: s, refused: 'shift-pending' }
+    if (!pedalling(s)) return { state: s, refused: 'no-power' }
+    if (goal.kind === 'pulse') {
+      const bpm = controlPulse(s)
+      if (bpm === undefined || !fresh(s)) return { state: s, refused: 'no-pulse' }
+      if (bpm >= goal.max) return { state: s, refused: 'pulse-ceiling' }
+      if (!s.regulation.started && !s.regulation.back) return { state: s, refused: 'shift-pending' }
+    }
+  }
+  // A return ramp can still be well below the fixed goal. Raising that goal must
+  // never replace it with a lower ramp value. Easing off works from the load now.
+  const wish = goal.kind === 'power' ? fit(adjustable(s)!.watts, limits).watts : current
+  const base = by < 0 ? Math.min(current, confirmed) : wish
+  const lower = minimumLimit(limits.device, goal.kind === 'pulse')
+  const watts = fit(Math.max(lower, base + by * delta), limits).watts
+  if (by > 0 ? watts <= wish : watts >= current) return { state: s, refused: 'invalid-limits' }
+  if (goal.kind === 'power') return adjust(s, by, watts)
+  // Keep the plan and zone intact. Start the automatic correction timers over at this load.
+  const bpm = controlPulse(s)
+  const regulation: Regulation = {
+    ...idle,
+    started: true,
+    mode: bpm !== undefined && bpm < goal.min ? 'raising' : 'holding',
+  }
+  if (by > 0) return { state: { ...s, regulation: { ...regulation, shiftUp: watts } } }
+  regulation.lighterSince = s.clock
+  return { state: request({ ...s, regulation }, watts, 'goal') }
+}
+
+function adjust(s: WorkoutState, by: 1 | -1, shifted?: number): Outcome {
   const refuse = (refused: Refusal): Outcome => ({ state: s, refused })
   const section = running(s)
   if (section.phase !== 'main' || section.goal.kind !== 'power') return refuse('wrong-phase')
@@ -1327,7 +1410,7 @@ function adjust(s: WorkoutState, by: 1 | -1): Outcome {
   const present = requested(s)!
   const waiting = fit(range.watts, limits).watts > present
   const stepped = waiting ? s.regulation.stepped : true
-  let watts = by > 0 ? Math.floor(range.watts) + 1 : Math.ceil(range.watts) - 1
+  let watts = shifted ?? (by > 0 ? Math.floor(range.watts) + 1 : Math.ceil(range.watts) - 1)
   if (watts < range.lowestWatts || watts > range.highestWatts) return refuse('invalid-limits')
   if (by < 0) {
     // An answer on its way only delays the steps, they still add up. Whoever takes watts off while the
@@ -1382,6 +1465,7 @@ function withhold(s: WorkoutState, seq: number): WorkoutState {
   return {
     ...s,
     requests: s.requests.slice(0, index + 1),
+    regulation: { ...s.regulation, manualRise: undefined },
     interruptedRise: undefined,
     silence: { ...s.silence, answer: 0 },
   }
@@ -1403,7 +1487,8 @@ export function dispatch(state: WorkoutState, event: Event): Outcome {
     type === 'next' ||
     type === 'cooldown' ||
     type === 'change' ||
-    type === 'adjust'
+    type === 'adjust' ||
+    type === 'shift'
   ) {
     const another = type === 'change' && event.plan
     if (finished(state) && !another) return { state, refused: 'finished' }
@@ -1432,6 +1517,8 @@ export function dispatch(state: WorkoutState, event: Event): Outcome {
       return change(state, event)
     case 'adjust':
       return adjust(state, event.by)
+    case 'shift':
+      return shiftLoad(state, event.by)
     case 'free': {
       if (finished(state)) return { state, refused: 'finished' }
       const off = { ...switchOff(state, 'rider'), main: undefined, cooldown: undefined }

@@ -7,7 +7,9 @@ Die erste Wahl beginnt in Gang 7. Mit − oder ← leichter schalten, mit + oder
 ↑ und ↓ ändern die Leistung weiterhin um 10 W, **0** lässt das Rad ausrollen.
 Die Wahl bleibt bei einer Pause und beim kurzen Wechsel zu Watt erhalten.
 Eine neue oder wiederhergestellte Fahrt beginnt im Wattmodus. Mit Trainingsplan
-und in einer echten Fahrt gibt es keine Gangwahl.
+und in einer echten Fahrt entfällt diese simulierte Übersetzung. Auf der Rolle ändern
+die Pfeiltasten bei aktiver [Watt- oder Pulsregelung](../workout/README.md) im Hauptteil
+die angeforderte Leistung um eine Stufe.
 
 Die [Demo](demo.ts) nutzt das 50er-Kettenblatt der Figur, 2,105 m Radumfang und
 13 virtuelle Ritzel von 40 bis 11 Zähnen. Die Entfaltung reicht von 2,63 bis 9,57 m

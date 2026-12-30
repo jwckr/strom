@@ -3,6 +3,45 @@ import type { Workout } from '../training/session'
 import { stepWatts, wattTarget, type WattStep, type WattTarget } from '../training/wattTarget'
 import { refusalText } from './PowerPanel'
 
+/** One press, one request through the active workout. Never starts or renews control. */
+export function trainerArrow(
+  ride: Workout,
+  { key, repeat }: Pick<KeyboardEvent, 'key' | 'repeat'>,
+): string | undefined {
+  if (ride.source !== 'trainer' || !ride.running || repeat) return
+  const by =
+    key === 'ArrowLeft' || key === 'ArrowDown' ? -1 : key === 'ArrowRight' || key === 'ArrowUp' ? 1 : 0
+  if (!by) return
+  const { view, pending, starting, releasing, needsReconnect } = ride.drive
+  if (needsReconnect) return refusalText['needs-reconnect']
+  if (pending || starting || releasing) return refusalText['shift-pending']
+  if (!view || view.goal.kind === 'free')
+    return t(
+      'Zum Schalten Watt- oder Pulsziel wählen (T)',
+      'Choose a power or heart rate goal to shift (T)',
+    )
+  if (!view.control.on) return t('Regelung aus · Training (T) öffnen', 'Control off · Open training (T)')
+  if (view.phase !== 'main') return t('Schalten im Hauptteil möglich', 'Shift during the main part')
+  const refused = ride.changeGoal({ type: 'shift', at: view.section, by })
+  if (refused === 'invalid-limits')
+    return by > 0
+      ? t('Wattgrenze erreicht', 'Power limit reached')
+      : t('Niedrigste Stufe erreicht', 'Lowest step reached')
+  if (refused === 'no-pulse')
+    return t('Kein aktueller Puls · Keine Erhöhung', 'No current heart rate · No increase')
+  if (refused === 'no-power') return t('Zum Hochschalten weiter treten', 'Keep pedalling to shift up')
+  if (refused) return refusalText[refused]
+  if (view.goal.kind === 'power') {
+    const target = ride.drive.view?.adjustable?.watts
+    return target == null
+      ? refusalText['shift-pending']
+      : t('Wattziel ', 'Power target ') + target + ' W'
+  }
+  const watts = ride.drive.view?.requested.watts
+  if (watts == null || watts === view.requested.watts) return refusalText['shift-pending']
+  return t('Soll ', 'Target ') + watts + ' W' + t(' · Pulsziel bleibt', ' · Heart rate goal unchanged')
+}
+
 /** Plus and minus on the main keys or the number pad. With Ctrl or Cmd they zoom the browser. */
 export function stepKey(
   event: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'repeat'>,

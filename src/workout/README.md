@@ -47,6 +47,7 @@ sichtbaren Cooldown-Knopf.** Nach dem Plan folgt `free`, die Vorgabe ist dann au
 | `next`, `cooldown` mit `at`                             | Nächste Phase oder Cooldown jetzt. `cooldown.phase` ergänzt einen ungeplanten                |
 | `change` mit `at` und `now`, `main`, `cooldown`         | Änderung ab jetzt. `now` ersetzt den Rest der laufenden Phase, `cooldown: null` entfernt ihn |
 | `adjust` mit `at` und `by` (1 oder −1)                  | Festwatt-Hauptteil im Betrieb um genau 1 W korrigieren, ohne neuen Abschnitt                 |
+| `shift` mit `at` und `by` (1 oder −1)                   | Geregelten Watt- oder Pulshauptteil um eine Laststufe ändern                                 |
 | `change` mit `at` und `plan`                            | Nur im freien Fahren nach dem Plan: weiterer Plan ab jetzt, immer ausgeschaltet              |
 | `free`                                                  | Plan verlassen, sofort ohne Vorgabe weiterfahren                                             |
 | `answer` mit `seq` und `ok`                             | Antwort der Rolle auf genau diese Anforderung                                                |
@@ -74,6 +75,20 @@ sich. Cooldown, Wattgrenze und Freigabe bleiben. Die Zahl der Schritte ist nicht
 - **Rückblick:** `goal` eines Abschnitts ist nach Korrekturen das **letzte** Ziel, nicht das durchgehend
   gefahrene. Den Verlauf zeigen die `requests` mit Zeit und Grund `goal`. Nach mehr als 200 Anforderungen
   fehlen die ältesten, erkennbar an der ersten `seq` über 1.
+
+**Schalten mit `shift`.** Ein Tastendruck ändert die angeforderten Watt über dieselbe Steuerung.
+Die Stufe beträgt 5 W, abgerundet auf das Geräteraster, mindestens einen Geräteschritt.
+Die Wattgrenze, das Minimum und die Schrittweite des Pulsprogramms begrenzen die Wahl.
+Bei festen Watt zählt Hochschalten auch während der Rückkehr vom gewählten Ziel aus.
+Herunterschalten geht von der aktuellen Last aus. Beim Pulsziel bleiben
+Startleistung und Zone erhalten. Die Automatik beginnt ihre Wartezeiten am neuen Wert von vorn.
+Ein leichterer Gang kann eine ausstehende Erhöhung zurücknehmen.
+Zum Hochschalten müssen die vorherigen Watt bestätigt sein und die Pedale sich bewegen.
+Nach einem Stopp kann der Fahrer ab der ersten bestätigten Stufe die Rückkehr zum früheren
+Pulsniveau durch einen eigenen Schritt beenden.
+Nur der ausdrücklich angeforderte Schritt darf im Zielbereich bis unter die obere Pulsgrenze
+ausgelöst werden. Ein fehlender, veralteter oder zu hoher Puls verwirft ihn auch noch vor dem
+Schreiben. Automatische Erhöhungen bleiben auf Messwerte unter der Zone beschränkt.
 
 **Weiterer Plan in derselben Fahrt.** Nach Planende oder `free` lehnen `now`, `main` und `cooldown` mit
 `finished` ab, `plan` beginnt dagegen einen neuen Plan. Alle gefahrenen Abschnitte bleiben, der erste neue
@@ -315,7 +330,7 @@ Wortwahl: „angefordert 150 W“, „von der Rolle angenommen“, „gemessen 1
 - Nach der Freigabe regelt die App selbstständig. Bei einem Messwert von `min` bis `max`
   einschließlich bleiben die Watt bei der Pulsregelung gleich. Eigene Zieländerungen,
   Phasenwechsel, Wattgrenzen und Sicherheitsstopps gelten weiterhin.
-- Ein Schritt nach oben braucht mindestens `upSeconds` Wartezeit und einen Puls unter `min`.
+- Ein automatischer Schritt nach oben braucht mindestens `upSeconds` Wartezeit und einen Puls unter `min`.
   Gesenkt wird frühestens nach `downSeconds` und nur bei einem Messwert über `max`.
   Einzelne Werte im Ziel dürfen eine laufende Korrektur unterbrechen, ohne die Wartezeit zu löschen.
 - Der Schritt zählt ab der tatsächlichen Anforderung und wird auf das Raster abgerundet. Er überschreitet
@@ -416,7 +431,9 @@ Nach dem Wiederantritt unterscheidet `view.recovery` das Halten im Zielbereich v
   Vorgabe behält ihre echte Antwort.
 - **Wieder bei der früheren Last:** Hatte sie den Puls vor dem Halt schon in die Zone gebracht, wartet der
   Rückweg dort auf den Puls. Ohne das Warten legt die Regelung wegen des trägen Pulses weitere Watt darauf und er
-  steigt später über die Zone. Sonst übernimmt sofort die normale Regelung.
+  steigt später über die Zone. Nach manuellem Herunterschalten zählt die niedrigere Last erst,
+  wenn nach mindestens `upSeconds` die Rolle die Stufe bestätigt hat und ein frischer Puls in der Zone liegt.
+  Sonst übernimmt sofort die normale Regelung.
 - **Ende:** wenn der Puls bei der früheren Last in der Zone ist, wenn er `downSeconds` über der Zone lag (dann wird
   wie immer gesenkt) oder nach 240 s Fahrzeit seit dem Wiederantritt (`comeback.forgetSeconds`). Danach gilt nur noch
   die normale Regelung ab den jetzigen Watt. Ein weiterer Halt beginnt die 240 s neu.

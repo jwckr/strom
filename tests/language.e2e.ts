@@ -96,7 +96,8 @@ test('keeps the complete shortcut list visible in portrait and landscape', async
   await button('Einstellungen').click()
   await button('Bedienung').click()
   const rows = page.locator('dialog[open] ul.lane-options')
-  await expect(rows.locator('kbd')).toHaveCount(17)
+  await expect(rows.locator('kbd')).toHaveCount(18)
+  await expect(rows.first().locator('kbd')).toContainText(['←↓ / →↑', '+ / −'])
   for (const [width, height] of [
     [768, 1024],
     [962, 740],

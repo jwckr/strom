@@ -177,13 +177,14 @@ Eine Rolle kann ein Ziel über das Trennen hinaus behalten, `Start or Resume` w�
 
 1. `Request Control`, denn `Reset` verlangt die Erlaubnis.
 2. `Reset`. Setzt die Vorgaben auf Standardwerte und beendet die Erlaubnis (§4.16.2.1, §4.16.2.2).
-3. Erneut `Request Control`, dann `Start or Resume` und das neue Ziel.
+3. Erneut `Request Control`. Fehlt noch die separate Statusmeldung des Resets, wartet Strom bis zu zwei Sekunden ab der Antwort, höchstens drei Sekunden ab dem Schreiben von `Reset`. Eine passende Meldung beendet die Wartezeit sofort. Die Frist ist eine Wahl für den Start, keine gemessene Geräteeigenschaft.
+4. Vor `Start or Resume` und nochmals vor dem neuen Ziel prüft Strom die Freigabe und die aktuellen Messwerte. Während der Wartezeit kann jederzeit abgebrochen werden.
 
 Ohne bestätigtes `Reset` endet das Einschalten vor `Start or Resume` mit `failed`. Eine Rolle, die `Reset` nicht unterstützt, lässt sich mit Strom also nicht steuern. Sie ließe sich auch nicht verlässlich ausschalten. Bei einer solchen Ablehnung bleibt die erteilte Erlaubnis bis zum Trennen bestehen und kann andere Apps blockieren.
 
 **Offen:** Bestätigt eine Rolle `Reset`, ohne ihr Ziel aufzuheben, kann `Start or Resume` nach einem Funkabbruch kurz das alte Ziel wecken, bis das neue ankommt. Nach einer vollständigen [Rückgabe](#rückgabe) ist höchstens das Minimum übrig.
 
-Vor dem ersten Ziel zählt nur ein passendes Reset-Echo innerhalb von 3 s ab dem Schreiben. Beim Wiederantritt beendet ein weiterer oder späterer Reset den Versuch. Eine Pause und ein Entzug der Erlaubnis können jeweils einmal vor der Reset-Antwort zu diesem Reset gehören. Die Antwort selbst beendet diese Ausnahme sofort. Eine kurze Meldung der Standard-Widerstandsstufe mit einem Datenbyte ist einmal bis zur zweiten Erlaubnis im selben Echofenster zulässig. Eine neue Last beim Wiederantritt erfordert einen neuen Klick.
+Vor dem ersten Ziel zählt nur ein passendes Reset-Echo innerhalb von 3 s ab dem Schreiben. Beim Wiederantritt beendet ein weiterer oder späterer Reset den Versuch. **Ab dem Schreiben des ersten Wattziels beendet jeder Reset die Regelung**, auch wenn er noch vom Einschalten stammen könnte. Eine Pause und ein Entzug der Erlaubnis können jeweils einmal vor der Reset-Antwort zu diesem Reset gehören. Die Antwort selbst beendet diese Ausnahme sofort. Eine kurze Meldung der Standard-Widerstandsstufe mit einem Datenbyte ist einmal bis zur zweiten Erlaubnis im selben Echofenster zulässig. Eine neue Last beim Wiederantritt erfordert einen neuen Klick.
 
 Bis zur ersten Zielbestätigung merkt sich Strom die höchste mögliche gemeldete Last. Während der anfängliche Reset noch läuft, kann die Rolle erst ihren alten Wert und dann das Minimum melden. Nach der Reset-Antwort genügt ein Statuspaket allein nicht mehr. Meldet die Rolle zum Beispiel 280 W und bleibt der erste Befehl für 60 W unbestätigt, warnt Strom auch nach einem Echo von 60 W weiter vor 280 W. Ein bestätigtes neues Ziel oder eine bestätigte Absenkung mit erfolgreicher Rückgabe löst die Warnung ab.
 
