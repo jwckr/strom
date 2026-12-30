@@ -16,6 +16,7 @@ function film(video) {
   let aktiv = false
   let versuch = 0
   let frist
+  let position
 
   function stoppen() {
     versuch++
@@ -38,18 +39,24 @@ function film(video) {
     else starten(video.dataset.kleinSrc)
   }
 
-  function warten() {
-    if (!aktiv || !video.hasAttribute('src')) return
+  // WebKit meldet „playing“ teils lange vor dem ersten Bild. Nur Fortschritt
+  // verlängert die Frist. Die kleine Datei darf auch länger puffern.
+  function fortschritt() {
+    const src = video.getAttribute('src')
+    if (!src || src === video.dataset.kleinSrc || video.currentTime === position) return
+    position = video.currentTime
     clearTimeout(frist)
     frist = setTimeout(ausweichen, 7000)
   }
 
   function starten(src) {
     const id = ++versuch
+    clearTimeout(frist)
+    position = null
     taste.hidden = true
     video.muted = true
     video.src = src
-    warten()
+    fortschritt()
     video.play().catch((fehler) => {
       // Nach einem Szenenwechsel kann noch der alte Startversuch fehlschlagen.
       if (id !== versuch) return
@@ -61,8 +68,7 @@ function film(video) {
   taste.onclick = () => {
     if (aktiv) starten(video.dataset.kleinSrc)
   }
-  video.addEventListener('playing', () => clearTimeout(frist))
-  video.addEventListener('waiting', warten)
+  video.addEventListener('timeupdate', fortschritt)
   video.addEventListener('error', () => {
     if (video.error) ausweichen()
   })
@@ -150,6 +156,7 @@ function plane() {
 }
 addEventListener('scroll', plane, { passive: true })
 addEventListener('resize', plane)
+new ResizeObserver(plane).observe(document.body)
 
 function bewegung() {
   for (const zeige of spieler.values()) zeige(false)

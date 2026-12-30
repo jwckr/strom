@@ -49,7 +49,7 @@ For `sonne` use the separate [wide shot](../tools/stammfilm/README.md). Its 360 
 
 The builder produces a poster from the first frame and three silent streams per scene. The [player](filme.js) uses 720p H.264 for narrow cards and small touch screens, and 1080p H.264 for larger views. Above 1920 CSS pixels it can select HEVC at up to 1440p. Foliage and road surfaces need more bandwidth in the two Havel films and the Große Rheinschleife.
 
-The opening section plays the visible scene or two scenes during a wipe. Farther down the page, only the row closest to the centre plays. Leaving a scene releases its video source. The player tries the smaller stream once on a load error or after seven seconds of buffering. If playback is blocked, the small stream fails or the visitor prefers reduced motion, a button starts the video on demand.
+The opening section plays the visible scene or two scenes during a wipe. Farther down the page, only the row closest to the centre plays. Leaving a scene releases its video source. The player tries the smaller stream once on a load error or after seven seconds without playback progress. The small stream keeps buffering even on slower connections. If playback is blocked, the small stream fails or the visitor prefers reduced motion, a button starts the video on demand.
 
 ## Capture the interface
 
@@ -72,7 +72,7 @@ python3 tools/rides/gpu_job.py --wait 5400 --seconds 600 "$run/page.jsonl" \
 
 [The browser check](pruefen.mjs) serves only the staged files inside Playwright. It checks both languages, six viewport sizes, reduced motion, route links and playback. Check the rider’s position at each diagonal transition in the screenshots. Watch the loop boundaries in each film. Check the actual release files separately before deploying. Only `.nojekyll`, `index.html` and the referenced files under `medien/` belong in the site output. The copied README is for comparison. See the [release checklist](../docs/releases/README.md).
 
-Run the [video regression check](video-test.mjs) against the staged files in Chrome and Playwright WebKit. It simulates a blocked automatic start and a page returning from the back-forward cache, taps the play button, checks offscreen unloading and tests a missing desktop stream with real local video files.
+Run the [video regression check](video-test.mjs) against the staged files in Chrome and Playwright WebKit. It simulates a blocked automatic start and a page returning from the back-forward cache, taps the play button, checks offscreen unloading and tests a missing desktop stream with real local video files. It also simulates a premature playback event followed by a stalled stream.
 
 ```sh
 node produkt/video-test.mjs "$run/site"

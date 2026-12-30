@@ -34,7 +34,8 @@ try {
       return play.call(this)
     }
   })
-  await page.goto(pathToFileURL(resolve(process.argv[2], 'index.html')).href)
+  const url = pathToFileURL(resolve(process.argv[2], 'index.html')).href
+  await page.goto(url)
   const scroll = () =>
     page.evaluate(async () => {
       for (let i = 0; i < 12; i++) {
@@ -96,6 +97,29 @@ try {
   })
   await playing(scene.locator('video'))
   await expect(scene.locator('video')).toHaveAttribute('src', 'medien/rheinufer-klein.mp4')
+
+  // WebKit can fire playing before the first frame and never report waiting again.
+  const slow = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  await slow.clock.install()
+  await slow.addInitScript(() => {
+    window.streams = []
+    HTMLMediaElement.prototype.play = function () {
+      window.streams.push(this.getAttribute('src'))
+      this.dispatchEvent(new Event(window.streams.length === 1 ? 'playing' : 'waiting'))
+      return Promise.resolve()
+    }
+  })
+  await slow.goto(url)
+  const first = slow.locator('.scene video').first()
+  await expect(first).toHaveAttribute('src', 'medien/rheinufer.mp4')
+  await slow.clock.fastForward(7500)
+  await expect(first).toHaveAttribute('src', 'medien/rheinufer-klein.mp4')
+  await slow.clock.fastForward(15000)
+  await expect(first).toHaveAttribute('src', 'medien/rheinufer-klein.mp4')
+  expect(await slow.evaluate(() => window.streams)).toEqual([
+    'medien/rheinufer.mp4',
+    'medien/rheinufer-klein.mp4',
+  ])
 } finally {
   await browser.close()
 }
