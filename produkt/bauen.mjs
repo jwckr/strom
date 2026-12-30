@@ -108,7 +108,8 @@ const texte = {
   release: `${github}/releases/tag/v${version}`,
 }
 const quellen = (name) =>
-  `<source media="(max-width:760px)" src="medien/${name}-klein.mp4" type="video/mp4"><source src="medien/${name}-gross.mp4" type='video/mp4; codecs="hvc1.1.6.L153.B0"'><source src="medien/${name}.mp4" type="video/mp4">`
+  `data-klein-src="medien/${name}-klein.mp4" data-gross-src="medien/${name}-gross.mp4" data-src="medien/${name}.mp4"`
+const start = '<button type="button" class="play" hidden>[[Play video||Video abspielen]]</button>'
 const seite = readFileSync(join(project, 'produkt/index.html'), 'utf8')
 // [[English||Deutsch]] becomes two spans, or an attribute with its German counterpart.
 const runde = (r) => {
@@ -117,7 +118,7 @@ const runde = (r) => {
     ? `<a class="credit" href="${github}/pull/1">[[Route contributed by David||Streckenbeitrag von David]] ↗</a>`
     : ''
   const news = featured ? '<strong class="new">[[New in 0.1.2||Neu in 0.1.2]]</strong>' : ''
-  return `<article class="route pad" id="${r.id}"><video src="medien/${r.film}.mp4" poster="medien/${r.film}.jpg" muted loop playsinline preload="none" aria-label="${r.bild}"></video><div><svg viewBox="0 0 ${r.w} ${r.h}" aria-hidden="true"><path d="${r.d}"/></svg><div>${news}<h3>${r.name}</h3><p>${r.ort} · <b>${r.km} km</b> · <b>${r.hm} m ↑</b><br>${r.text}</p>${note}</div></div></article>`
+  return `<article class="route pad" id="${r.id}"><video src="medien/${r.film}.mp4" data-poster="medien/${r.film}.jpg" muted loop playsinline preload="none" aria-label="${r.bild}"></video><div><svg viewBox="0 0 ${r.w} ${r.h}" aria-hidden="true"><path d="${r.d}"/></svg><div>${news}<h3>${r.name}</h3><p>${r.ort} · <b>${r.km} km</b> · <b>${r.hm} m ↑</b><br>${r.text}</p>${note}</div></div></article>`
 }
 // The scroll sequence. All films keep the rider at the same place in the frame.
 const szenen = [
@@ -157,8 +158,10 @@ const html = seite
   .replace('<!--SZENEN-->', szenen.map(szene).join('\n'))
   .replace(
     /(<video) src="medien\/([a-z-]+)\.mp4"([^>]*)>/g,
-    (_, tag, name, rest) => `${tag}${rest}>${quellen(name)}`,
+    (_, tag, name, rest) => `${tag} ${quellen(name)}${rest}>`,
   )
+  .replaceAll('</video>', '</video>' + start)
+  .replace('<!--FILME-->', readFileSync(join(project, 'produkt/filme.js'), 'utf8'))
   .replace(/\{\{([a-z-]+)\}\}/g, (_, name) => texte[name])
   .replace(tag, (text) => {
     const deutsch = {}

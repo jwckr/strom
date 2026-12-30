@@ -136,7 +136,7 @@ try {
         ['Berlin', 'Düsseldorf', 'Paderborn'],
       )
       assert.match(await page.locator('.wide').getAttribute('aria-label'), /promenade/i)
-      assert.equal(await page.locator('.wide').getAttribute('poster'), 'medien/sonne.jpg')
+      assert.equal(await page.locator('.wide').getAttribute('data-poster'), 'medien/sonne.jpg')
       const note = (await page.locator('#haxterberg').innerText()).replace(/\s+/g, ' ')
       assert.ok(
         note.includes((l === 'de' ? '24,5' : '24.5') + ' km') &&
@@ -197,11 +197,12 @@ try {
         v.loop,
       ])
       assert.equal(playing[3] && playing[4], true)
-      assert.ok(playing[0] >= (width <= 760 ? 1280 : 1920), name + ' at ' + width)
+      const small = await video.evaluate((v) => v.clientWidth <= 760)
+      assert.ok(playing[0] >= (small ? 1280 : 1920), name + ' at ' + width)
       assert.equal(playing[0] * 9, playing[1] * 16)
       assert.equal(await video.evaluate((v) => v.playbackRate), 1)
-      if (width > 760) assert.ok([name + '.mp4', name + '-gross.mp4'].includes(playing[2]))
-      if (width <= 760) assert.equal(playing[2], name + '-klein.mp4')
+      if (!small) assert.ok([name + '.mp4', name + '-gross.mp4'].includes(playing[2]))
+      if (small) assert.equal(playing[2], name + '-klein.mp4')
       console.log(width, ...playing.slice(0, 3))
     }
     // The wipe reveals the new city from the right. Both films must keep playing.

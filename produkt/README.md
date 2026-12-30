@@ -47,7 +47,9 @@ The example records the two Paderborn scenes. To record a different scene, use i
 
 For `sonne` use the separate [wide shot](../tools/stammfilm/README.md). Its 360 frames still need the blend. The builder expects 720 frames for all other recordings. All inputs are silent, at 2560 × 1440 and 30 frames per second.
 
-The builder produces a poster from the first frame and three silent streams per scene. H.264 covers phones at 720p and desktop browsers at 1080p. HEVC goes up to 1440p in the scrolling sequence. Foliage and road surfaces need more bandwidth in the two Havel films and the Große Rheinschleife.
+The builder produces a poster from the first frame and three silent streams per scene. The [player](filme.js) uses 720p H.264 for narrow cards and small touch screens, and 1080p H.264 for larger views. Above 1920 CSS pixels it can select HEVC at up to 1440p. Foliage and road surfaces need more bandwidth in the two Havel films and the Große Rheinschleife.
+
+The opening section plays the visible scene or two scenes during a wipe. Farther down the page, only the row closest to the centre plays. Leaving a scene releases its video source. The player tries the smaller stream once on a load error or after seven seconds of buffering. If playback is blocked, the small stream fails or the visitor prefers reduced motion, a button starts the video on demand.
 
 ## Capture the interface
 
@@ -69,3 +71,13 @@ python3 tools/rides/gpu_job.py --wait 5400 --seconds 600 "$run/page.jsonl" \
 ```
 
 [The browser check](pruefen.mjs) serves only the staged files inside Playwright. It checks both languages, six viewport sizes, reduced motion, route links and playback. Check the rider’s position at each diagonal transition in the screenshots. Watch the loop boundaries in each film. Check the actual release files separately before deploying. Only `.nojekyll`, `index.html` and the referenced files under `medien/` belong in the site output. The copied README is for comparison. See the [release checklist](../docs/releases/README.md).
+
+Run the [video regression check](video-test.mjs) against the staged files in Chrome and Playwright WebKit. It simulates a blocked automatic start and a page returning from the back-forward cache, taps the play button, checks offscreen unloading and tests a missing desktop stream with real local video files.
+
+```sh
+node produkt/video-test.mjs "$run/site"
+npx playwright install webkit
+WEBKIT=1 node produkt/video-test.mjs "$run/site"
+```
+
+On an iPhone and in Safari on a Mac, also try a fresh visit, scrolling back through the scenes and returning from another tab. With autoplay disabled, check that the button stays tappable during the wipe.

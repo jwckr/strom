@@ -13,6 +13,7 @@
 <meta property="og:image" content="https://jwckr.github.io/strom/medien/fahrt-paderborn.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="medien/strom-klein.svg">
+<link rel="preload" as="image" href="medien/rheinufer.jpg">
 <style>
 @font-face{font-family:Barlow SC;font-weight:800;font-style:italic;font-display:swap;src:url(medien/barlow-800i.woff2) format("woff2")}
 @font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(medien/geist.woff2) format("woff2")}
@@ -92,7 +93,12 @@ a:focus-visible,.go:focus-visible{outline:3px solid #fff;outline-offset:5px}
 .split img{width:100%;border-radius:0 clamp(8px,1.2vw,18px) clamp(8px,1.2vw,18px) 0}
 .split.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.75fr);padding:clamp(20px,3vw,44px) 0 clamp(20px,3vw,44px) max(5vw,18px)}
 .split.flip img{border-radius:clamp(8px,1.2vw,18px) 0 0 clamp(8px,1.2vw,18px)}
-.wide{width:100%;margin-top:clamp(40px,6vw,90px);max-height:92svh;object-fit:cover;object-position:62% 60%}
+.panorama{position:relative;margin-top:clamp(40px,6vw,90px)}
+.play{position:absolute;top:18px;right:18px;min-height:44px;padding:10px 16px;border:1px solid #ffffff50;border-radius:24px;color:var(--ink);background:#0b100fda;font:600 15px Geist,system-ui,sans-serif;cursor:pointer}
+.play::before{content:"";display:inline-block;margin-right:10px;border-block:6px solid transparent;border-left:10px solid var(--lime)}
+.play:hover{background:var(--bg)}.play:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+.stage>.play{top:110px;left:max(5vw,18px);right:auto;z-index:3}
+.wide{width:100%;aspect-ratio:16/9;max-height:92svh;object-fit:cover;object-position:62% 60%}
 /* Laden */
 .load{background:var(--lime);color:#0b100f;padding-block:clamp(54px,7vw,110px)}
 .load p,.load li{color:#1c2a18}
@@ -181,7 +187,7 @@ footer p{max-width:60em}footer p+p{margin-top:12px}
   </div>
 </section>
 
-<video src="medien/sonne.mp4" class="wide" poster="medien/sonne.jpg" muted loop playsinline preload="none" aria-label="[[Riding into the evening sun on the Rhine promenade in Düsseldorf||Fahrt in die Abendsonne an der Düsseldorfer Rheinpromenade]]"></video>
+<div class="panorama"><video src="medien/sonne.mp4" class="wide" data-poster="medien/sonne.jpg" muted loop playsinline preload="none" aria-label="[[Riding into the evening sun on the Rhine promenade in Düsseldorf||Fahrt in die Abendsonne an der Düsseldorfer Rheinpromenade]]"></video></div>
 
 <section class="load pad" id="laden">
   <div class="cols">
@@ -223,49 +229,7 @@ let sprache='en';try{sprache=localStorage.getItem('strom-sprache')||'en'}catch{}
 if(new URLSearchParams(location.search).has('de'))sprache='de';
 if(sprache==='de')stelle('de');
 document.getElementById('sprache').onclick=()=>{const l=wurzel.lang==='de'?'en':'de';stelle(l);try{localStorage.setItem('strom-sprache',l)}catch{}};
-const ruhig=matchMedia('(prefers-reduced-motion:reduce)');
-const abspielen=()=>!ruhig.matches&&!document.hidden;
-const fahrt=document.getElementById('fahrt'),buehne=fahrt.querySelector('.stage');
-const szenen=[...fahrt.querySelectorAll('.scene')],kanten=[...fahrt.querySelectorAll('.edge path')];
-// Pausierte Filme halten ihre Verbindung offen, und der Browser erlaubt nur wenige. Wer weit weg ist,
-// gibt sie frei und zeigt wieder das Standbild.
-const ruhen=v=>{v.pause();if(v.networkState===2||v.readyState){v.preload='none';v.load()}};
-let sichtbar=true,geplant=false;
-// Je Stadt etwas Ruhe, danach fährt die Kante einmal von rechts nach links durchs Bild.
-const schieben=()=>{
-  geplant=false;
-  const h=buehne.clientHeight,neigung=h*.25/buehne.clientWidth*100;
-  const anteil=Math.min(1,Math.max(0,-fahrt.getBoundingClientRect().top/(fahrt.offsetHeight-h)));
-  const lage=anteil*(szenen.length-1+.35);
-  let offen=null;const zu=[1];
-  szenen.forEach((s,i)=>{
-    if(!i)return;
-    const t=Math.min(1,Math.max(0,(lage-i+.7)/.7)),x=(108+neigung)*(1-t*t*(3-2*t))-neigung-8;
-    zu[i]=t;
-    s.style.visibility=t>0?'visible':'hidden';
-    s.style.clipPath=t>0&&t<1?`polygon(${x+neigung}% 0,110% 0,110% 100%,${x}% 100%)`:'none';
-    if(t>0&&t<1)offen=x;
-  });
-  kanten.forEach((k,i)=>{const l=offen+i*2;k.setAttribute('d',offen===null?'':`M${l+neigung} 0h1.4L${l+1.4} 100h-1.4Z`)});
-  szenen.forEach((s,i)=>{
-    const v=s.firstElementChild,an=abspielen()&&sichtbar&&zu[i]>0&&!(zu[i+1]>=1);
-    if(an&&v.paused)v.play().catch(()=>{});else if(!an&&!v.paused)v.pause();
-    if(!sichtbar||!abspielen())ruhen(v);
-  });
-};
-const plane=()=>{if(!geplant){geplant=true;requestAnimationFrame(schieben)}};
-new IntersectionObserver(([e])=>{sichtbar=e.isIntersecting;plane()}).observe(fahrt);
-addEventListener('scroll',plane,{passive:true});addEventListener('resize',plane);
-const filme=document.querySelectorAll('.route video,.wide');
-const seher=new IntersectionObserver(l=>l.forEach(e=>abspielen()&&e.isIntersecting?e.target.play().catch(()=>{}):ruhen(e.target)),{rootMargin:'8% 0px'});
-const bewegung=()=>{
-  seher.disconnect();
-  filme.forEach(v=>abspielen()?seher.observe(v):ruhen(v));
-  schieben();
-};
-ruhig.addEventListener('change',bewegung);
-document.addEventListener('visibilitychange',bewegung);
-bewegung();
+<!--FILME-->
 }
 </script>
 </body>
