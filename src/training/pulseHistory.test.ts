@@ -53,7 +53,10 @@ const look = (journal: Parameters<typeof pulseHistory>[0], target = zone, signal
   pulseHistory(journal, target, signal, today)
 const suggest = (...rides: Activity[]) => look(log(...rides))
 
-const at = (watts: number) => ({ watts, limitW: watts + 10 })
+const at = (watts: number) => ({
+  watts,
+  limitW: Math.round((watts + Math.max(10, watts * 0.15)) / 5) * 5,
+})
 
 describe('a forecast from own rides', () => {
   it('takes what was ridden in the middle of the zone and leaves room above', async () => {
@@ -74,14 +77,37 @@ describe('a forecast from own rides', () => {
   })
 
   it('questions a limit that was too low, and names the result rough', async () => {
+    // 40 bpm are missing, but the strap may be wrong. So one ride adds 25 W at most.
     const low = ride([[15, steady(110, 100)]])
-    expect(await suggest(low)).toMatchObject({ ...at(150), rides: 1, rough: true })
+    const rough = { limitW: 145, rides: 1, rough: true }
+    expect(await suggest(low)).toMatchObject({ ...rough, watts: 135 })
+    // Never beyond watts that were clearly too much on another ride.
+    const hard = ride([[15, steady(120, 170)]])
+    expect(await suggest(low, hard)).toMatchObject({ ...rough, watts: 120, limitW: 130 })
     // Any ride near the zone is better evidence, even an older one.
     expect(await suggest(low, ride([[15, steady(180, 140)]]))).toMatchObject({
       ...at(180),
       rides: 1,
       rough: false,
     })
+  })
+
+  it('lets rides in the zone decide, and newer ones just below it only raise the result', async () => {
+    const inside = ride([[15, steady(150, 140)]])
+    const above = ride([[15, steady(150, 157)]])
+    const under = ride([[15, steady(150, 125)]])
+    expect(await suggest(above, inside)).toMatchObject({ ...at(150), rides: 1 })
+    expect(await suggest(under, inside)).toMatchObject({ ...at(165), rides: 1 })
+    expect(await suggest(inside, under)).toMatchObject({ ...at(150), rides: 1 })
+    const weak = ride([[15, steady(100, 125)]])
+    expect(await suggest(weak, inside)).toMatchObject({ ...at(150), rides: 1 })
+    // Without any ride inside, both sides count.
+    expect(await suggest(above, under, under)).toMatchObject({ ...at(165), rides: 3 })
+  })
+
+  it('judges a long ride before the pulse drifts away', async () => {
+    const drift: Second = (s) => ({ powerW: 130, heartRateBpm: 140 + Math.max(0, s - 1200) / 120 })
+    expect(await suggest(ride([[90, drift]]))).toMatchObject(at(130))
   })
 
   it('reads a ride back from the real journal', async () => {
@@ -111,8 +137,9 @@ describe('a forecast from own rides', () => {
 
   it('stays within the first target of a trainer and above the least the pulse control can hold', async () => {
     expect(await suggest(ride([[15, steady(290, 140)]]))).toMatchObject(at(290))
-    expect(await suggest(ride([[15, steady(450, 140)]]))).toMatchObject(at(390))
-    expect(await suggest(ride([[15, steady(20, 140)]]))).toBeUndefined()
+    expect(await suggest(ride([[15, steady(450, 140)]]))).toMatchObject({ watts: 390, limitW: 400 })
+    expect(await suggest(ride([[15, steady(20, 140)]]))).toMatchObject({ watts: 25, limitW: 35 })
+    expect(await suggest(ride([[15, steady(0, 140)]]))).toBeUndefined()
   })
 })
 
@@ -225,7 +252,7 @@ describe('what does not count', () => {
     // In the zone only while the pulse is still catching up with the power.
     const late: Second = (s) => ({ powerW: 180, heartRateBpm: Math.min(172, 130 + s / 8) })
     expect(await suggest(ride([[12, late]]))).toBeUndefined()
-    const drift: Second = (s) => ({ powerW: 130, heartRateBpm: 135 + s / 60 })
+    const drift: Second = (s) => ({ powerW: 130, heartRateBpm: 142 + s / 60 })
     expect(await suggest(ride([[30, drift]]))).toBeUndefined()
   })
 
@@ -242,7 +269,7 @@ describe('what does not count', () => {
 
 describe('reading the journal', () => {
   it('reads few rides, one at a time and the newest first', async () => {
-    const many = Array.from({ length: 12 }, () => ride([[15, example]]))
+    const many = Array.from({ length: 30 }, () => ride([[15, example]]))
     const useful = log(...many)
     expect(await look(useful, zone)).toMatchObject({ rides: 3 })
     expect(useful.load.mock.calls.flat()).toEqual(many.slice(0, 3).map((r) => r.entry.id))
@@ -257,7 +284,18 @@ describe('reading the journal', () => {
       return read(id)
     })
     expect(await look(useless, { min: 60, max: 80 })).toBeUndefined()
-    expect(useless.load).toHaveBeenCalledTimes(8)
+    expect(useless.load).toHaveBeenCalledTimes(25)
+  })
+
+  it('reads a ride once for every zone, and again only after it changed', async () => {
+    const one = ride([[15, steady(110, 140)]])
+    const journal = log(one)
+    await look(journal)
+    expect(await look(journal, { min: 140, max: 160 })).toMatchObject({ watts: 120 })
+    expect(journal.load).toHaveBeenCalledTimes(1)
+    one.entry = { ...one.entry, revision: 2 }
+    await look(journal)
+    expect(journal.load).toHaveBeenCalledTimes(2)
   })
 
   it('goes on after damaged rides', async () => {

@@ -64,8 +64,15 @@ describe('one choice of zone and total time before the ride', () => {
     expect(submitted(own).limit).toBe(105)
     expect(firstPower(submitted(own).plan, 105, range)).toBe(55)
     expect(applyHistory(editSetup(p, 'start', '80'), history).draft.start).toBe('80')
-    expect(applyHistory(editSetup(p, 'limit', '92'), history).limit).toBe('92')
-    expect(applyHistory(editSetup(p, 'warmupW', '63'), history).draft.warmupW).toBe('63')
+    // A typed limit or easy phase stays, the rest still follows the rides.
+    const capped = applyHistory(editSetup(p, 'limit', '92'), history)
+    expect(capped).toMatchObject({ limit: '92', forecast: history, draft: { start: '92' } })
+    expect(editSetup(capped, 'limit', '9').draft.start).toBe('95')
+    expect(applyHistory(editSetup(p, 'warmupW', '63'), history)).toMatchObject({
+      limit: '105',
+      draft: { start: '95', warmupW: '63', cooldownW: '50' },
+    })
+    expect(editSetup(own, 'warmupW', '120')).toMatchObject({ limit: '120', forecast: history })
     // A typed range has its own rides, but the forecast of the zone does not move along with it.
     const narrower = editSetup(own, 'min', '145')
     expect(narrower).toMatchObject({ forecast: undefined, draft: { start: '75' } })
@@ -90,15 +97,26 @@ describe('one choice of zone and total time before the ride', () => {
     const last = submitted(applyHistory(chooseDuration(pulse(), 60), history))
     const choice = { band: 2 as const, manual: {} }
     const again = repeatSetup('pulse', zones, { ...last, choice })
-    expect(again).toMatchObject({ band: 2, limit: '110', draft: { main: '50', start: '75' } })
-    expect(applyHistory(again, history).draft.start).toBe('95')
+    expect(again).toMatchObject({ band: 2, limit: '105', draft: { main: '50', start: '95' } })
+    const newer = { ...history, watts: 120, limitW: 140 }
+    expect(applyHistory(again, newer)).toMatchObject({ limit: '140', draft: { start: '120' } })
+    // Every ride behind it became too old. The defaults never exceed what it said.
+    const old = repeatSetup('pulse', zones, { ...last, choice, forecast: newer })
+    expect(applyHistory(old)).toMatchObject({ limit: '110', draft: { start: '75', cooldownW: '40' } })
+    const easy = { ...history, watts: 60, limitW: 70, cooldownW: 30 }
+    expect(applyHistory(repeatSetup('pulse', zones, { ...last, choice, forecast: easy }))).toMatchObject(
+      {
+        limit: '70',
+        forecast: undefined,
+        draft: { start: '60', warmupW: '60', cooldownW: '30' },
+      },
+    )
     const capped = repeatSetup('pulse', zones, {
       ...last,
       limit: 90,
       choice: { ...choice, manual: { limit: true } },
     })
-    expect(applyHistory(capped, history)).toEqual(capped)
-    expect(capped.limit).toBe('90')
+    expect(applyHistory(capped, history)).toMatchObject({ limit: '90', draft: { start: '90' } })
     expect(takeSuggestion(capped, history)).toMatchObject({
       limit: '105',
       manual: {},

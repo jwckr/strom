@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import type { Workout } from '../training/session'
 import { personalBands, pulseBandOrder, type PulseBand } from '../training/pulseBands'
+import { expectedWatts, hasOwnWatts, validLimit } from '../training/plannedTraining'
 import { pulseHistory, type PulseForecast } from '../training/pulseHistory'
 import { validPulseTarget } from '../training/pulse'
 import { signalBounds } from '../workout'
@@ -26,11 +27,19 @@ import { phaseLabel, type PlanDraft } from './trainingEditor'
 export function usePlanSetup(ride: Workout, kind: 'free' | 'power' | 'pulse') {
   const bands = personalBands(ride.profile)
   const [values, set] = useState(() => {
-    const { plannedWorkout: plan, lastTraining } = ride
-    const open = (kind: 'pulse' | 'power') =>
-      plan?.main.goal.kind === kind
-        ? createSetup(kind, bands, plan, ride.plannedLimit, ride.plannedChoice, ride.plannedForecast)
-        : repeatSetup(kind, bands, lastTraining)
+    const {
+      plannedWorkout: plan,
+      plannedLimit: limit,
+      plannedChoice,
+      plannedForecast,
+      lastTraining,
+    } = ride
+    const open = (kind: 'pulse' | 'power') => {
+      if (plan?.main.goal.kind !== kind) return repeatSetup(kind, bands, lastTraining)
+      return ride.repeatsTraining && plannedChoice
+        ? repeatSetup(kind, bands, { plan, limit, choice: plannedChoice, forecast: plannedForecast })
+        : createSetup(kind, bands, plan, limit, plannedChoice, plannedForecast)
+    }
     return { pulse: open('pulse'), power: open('power') }
   })
   /** What the rides say about the range on screen. `forecast` is absent if they say nothing. */
@@ -51,12 +60,11 @@ export function usePlanSetup(ride: Workout, kind: 'free' | 'power' | 'pulse') {
       .then((forecast) => {
         if (controller.signal.aborted) return
         setFound({ range, forecast })
-        if (forecast)
-          set((previous) => {
-            const { draft } = previous.pulse
-            if (+draft.min !== min || +draft.max !== max) return previous
-            return { ...previous, pulse: applyHistory(previous.pulse, forecast) }
-          })
+        set((previous) => {
+          const { draft } = previous.pulse
+          if (+draft.min !== min || +draft.max !== max) return previous
+          return { ...previous, pulse: applyHistory(previous.pulse, forecast) }
+        })
       })
       .catch(() => {
         /* The local history is optional. The displayed starting values still work. */
@@ -71,10 +79,10 @@ export function usePlanSetup(ride: Workout, kind: 'free' | 'power' | 'pulse') {
   return {
     setup,
     bands,
-    /** The search is over and no ride fits. */
-    unknown: !!known && !offer,
+    /** The search is over and no ride fits, so the watts are the cautious defaults. */
+    unknown: !!known && !offer && !!setup && !hasOwnWatts(setup),
     /** Only offered while other watts are in the form. */
-    offer: setup?.forecast ? undefined : offer,
+    offer: offer?.watts === setup?.forecast?.watts ? undefined : offer,
     take: () => offer && adjust((s) => takeSuggestion(s, offer)),
     expanded,
     expand,
@@ -208,7 +216,12 @@ export function QuickChoices({
         ))}
         <small>min</small>
       </div>
-      {!more && <TrainingOutline draft={draft} expected={forecast?.watts} />}
+      {!more && (
+        <TrainingOutline
+          draft={draft}
+          expected={forecast && expectedWatts(forecast, validLimit(+limit) ? +limit : undefined)}
+        />
+      )}
       <div className="plan-tuning">
         <button
           className="plan-text"

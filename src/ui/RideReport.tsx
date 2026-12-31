@@ -355,6 +355,12 @@ export function RideReport(props: Props) {
               <span className="report-forecast">
                 {t('Hauptteil ', 'Main part ')}
                 <strong>{num(outcome.riddenW)} W</strong>
+                {outcome.bpm && (
+                  <span className="report-forecast-pulse">
+                    {t(' bei ', ' at ')}
+                    {num(outcome.bpm)} bpm
+                  </span>
+                )}
                 {t(', erwartet ≈ ', ', expected ≈ ')}
                 {num(outcome.expectedW)} W
               </span>

@@ -1,5 +1,12 @@
 import { FIRST_TARGET_LIMIT_W, type PowerRange } from '../sensors'
-import { minimumLimit, pacingBounds, planProblems, signalBounds, type Plan } from '../workout'
+import {
+  minimumLimit,
+  pacingBounds,
+  planProblems,
+  signalBounds,
+  type EasyPhase,
+  type Plan,
+} from '../workout'
 import { copyPhase } from '../workout/plan'
 import type { Profile } from './profile'
 import { personalBands, pulseBandOrder, type PulseBand } from './pulseBands'
@@ -59,22 +66,53 @@ export const hasOwnWatts = ({ manual }: PlanChoice) => fields.some((field) => ma
 export const expectedWatts = (forecast: PulseForecast, limit = Infinity) =>
   Math.min(forecast.watts, limit)
 
-/** New watts for a training that is ridden again. What the rider typed stays. Without usable rides the
- * old estimate has expired, so only the cautious defaults remain. */
+/** Watts of a pulse plan around the fields the rider typed. Without a forecast an earlier one has
+ * expired. Then the cautious defaults remain, but never more than before. */
+export function suggestedWatts(
+  manual: PlanChoice['manual'],
+  own: { limit?: number; warmupW?: number; cooldownW?: number },
+  forecast?: PulseForecast,
+  expired?: PulseForecast,
+) {
+  // A limit that is still being typed holds nothing back yet.
+  const most = manual.limit && (own.limit ?? 0) >= pacingBounds.minPulseWatts ? own.limit! : Infinity
+  const start = Math.min(most, forecast?.watts ?? Math.min(quickPulse.start, expired?.watts ?? Infinity))
+  const cooldown = Math.min(
+    start,
+    forecast?.cooldownW ?? Math.min(quickPulse.cooldown, expired?.cooldownW ?? Infinity),
+  )
+  const warmupW = (manual.warmupW && own.warmupW) || start
+  const cooldownW = (manual.cooldownW && own.cooldownW) || cooldown
+  const limit = forecast?.limitW ?? Math.min(quickPulse.limit, expired?.limitW ?? Infinity)
+  return {
+    start,
+    warmupW,
+    cooldownW,
+    // A generated limit never holds back an easy phase the rider typed.
+    limit: manual.limit
+      ? own.limit
+      : Math.min(FIRST_TARGET_LIMIT_W, Math.max(limit, warmupW, cooldownW)),
+  }
+}
+
+/** New watts for a training that is ridden again. What the rider typed stays, and a typed starting
+ * value makes the whole plan the rider's own. */
 export function repeatTraining(current: PlannedTraining, forecast?: PulseForecast): PlannedTraining {
   const { plan, choice, limit } = current
   const goal = plan.main.goal
-  if (goal.kind !== 'pulse' || hasOwnWatts(choice)) return current
+  if (goal.kind !== 'pulse' || choice.manual.start) return current
   if (forecast && JSON.stringify(forecast) === JSON.stringify(current.forecast)) return current
   if (!forecast && !current.forecast) return current
   const next = proposal(plan, limit, choice, forecast)
   next.repeat = true
-  next.limit = forecast?.limitW ?? quickPulse.limit
-  const startWatts = forecast?.watts ?? quickPulse.start
-  next.plan.main.goal = { ...goal, startWatts }
   const { warmup, cooldown } = next.plan
-  if (warmup?.goal.kind === 'power') warmup.goal.watts = startWatts
-  if (cooldown?.goal.kind === 'power') cooldown.goal.watts = forecast?.cooldownW ?? quickPulse.cooldown
+  const watts = (phase?: EasyPhase) => (phase?.goal.kind === 'power' ? phase.goal.watts : undefined)
+  const own = { limit, warmupW: watts(warmup), cooldownW: watts(cooldown) }
+  const fill = suggestedWatts(choice.manual, own, forecast, current.forecast)
+  next.limit = fill.limit
+  next.plan.main.goal = { ...goal, startWatts: fill.start }
+  if (warmup?.goal.kind === 'power') warmup.goal.watts = fill.warmupW
+  if (cooldown?.goal.kind === 'power') cooldown.goal.watts = fill.cooldownW
   return next
 }
 
@@ -96,6 +134,9 @@ export function followZone(current: PlannedTraining, profile: Profile): PlannedT
   fresh.plan.main.goal = { ...goal, ...next, startWatts }
   if (!manual.warmupW && fresh.plan.warmup?.goal.kind === 'power')
     fresh.plan.warmup.goal.watts = Math.min(fresh.plan.warmup.goal.watts, startWatts)
+  const { cooldown } = fresh.plan
+  if (!manual.cooldownW && cooldown?.goal.kind === 'power')
+    cooldown.goal.watts = Math.min(cooldown.goal.watts, quickPulse.cooldown, startWatts)
   if (!manual.limit && !manual.start && limit !== undefined)
     fresh.limit = Math.min(limit, quickPulse.limit)
   // The accepted watts belonged to other limits, so the rides may suggest new ones.

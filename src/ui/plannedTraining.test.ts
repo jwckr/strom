@@ -149,7 +149,10 @@ it('retains the individually chosen fields when the zone changes', () => {
   accept(next(), editSetup(editSetup(zone4(), 'warmupW', '48'), 'limit', '90'))
   const easy = selectBand(reopen(next()), 1, bands[1]!)
   expect(easy).toMatchObject({ limit: '90', draft: { start: '75', warmupW: '48' } })
-  expect(applyHistory(easy, forecast(190))).toEqual(easy)
+  expect(applyHistory(easy, forecast(190))).toMatchObject({
+    limit: '90',
+    draft: { start: '90', warmupW: '48' },
+  })
   accept(next(), editSetup(zone4(), 'start', '85'))
   expect(selectBand(reopen(next()), 1, bands[1]!).draft).toMatchObject({ start: '85', warmupW: '85' })
 })
@@ -231,13 +234,14 @@ describe('riding the same training again', () => {
   }
   const app = (rides: [number, number][] = []) => new Workout(journal(rides), profile, () => 0)
   const refresh = (ride: Workout) => ride.refreshForecast(new AbortController().signal)
-  /** Starts and gives up at once. The training itself is what counts here. */
+  /** Rides for a moment. The training itself is what counts here. */
   async function departed(setup: PlanSetup, rides: [number, number][] = []) {
     const ride = app(rides)
     accept(ride, setup)
     ride.devices.trainer = { name: 'Test', protocol: 'FTMS', disconnect: async () => {} }
     ride.start('trainer')
-    expect(ride.session).not.toBeNull()
+    ride.receive('trainer', { powerW: 90 })
+    expect(ride.phase).toBe('riding')
     await ride.discard()
     memory.clear()
     return ride
@@ -261,7 +265,7 @@ describe('riding the same training again', () => {
     const later = app([[120, 122]])
     await refresh(later)
     expect(later.plannedForecast).toMatchObject({ watts: 125, rides: 1, rough: false })
-    expect(later.plannedLimit).toBe(135)
+    expect(later.plannedLimit).toBe(145)
     expect(later.plannedWorkout).toMatchObject({
       warmup: { goal: { watts: 125 } },
       main: { goal: { startWatts: 125 } },
@@ -288,7 +292,49 @@ describe('riding the same training again', () => {
     const typed = app([[120, 122]])
     await refresh(typed)
     expect(typed.plannedLimit).toBe(90)
-    expect(typed.plannedWorkout?.main.goal).toMatchObject({ startWatts: 75 })
+    expect(typed.plannedForecast).toMatchObject({ watts: 125 })
+    expect(typed.plannedWorkout?.main.goal).toMatchObject({ startWatts: 90 })
+
+    await departed(editSetup(pulse(), 'start', '80'))
+    const own = app([[120, 122]])
+    await refresh(own)
+    expect(own.plannedForecast).toBeUndefined()
+    expect(own.plannedWorkout?.main.goal).toMatchObject({ startWatts: 80 })
+  })
+
+  it('keeps the accepted watts if the start is cancelled before the first pedal stroke', async () => {
+    const ride = app([[120, 122]])
+    accept(ride, pulse())
+    ride.devices.trainer = { name: 'Test', protocol: 'FTMS', disconnect: async () => {} }
+    ride.start('trainer')
+    expect(ride.phase).toBe('waiting')
+    ride.pause()
+    expect(ride.session).toBeNull()
+    await refresh(ride)
+    expect(ride.repeatsTraining).toBe(false)
+    expect(ride.plannedLimit).toBe(110)
+    expect(app().lastTraining).toBeUndefined()
+  })
+
+  it('leaves a demo free, unless the training was planned for it', async () => {
+    await departed(pulse())
+    const free = app()
+    free.start('demo')
+    expect(free.drive.programmed).toBe(false)
+    const planned = app()
+    accept(planned, pulse())
+    planned.start('demo')
+    expect(planned.drive.programmed).toBe(true)
+  })
+
+  it('lowers the cooldown along with a changed zone', () => {
+    const ride = next()
+    accept(ride, applyHistory(pulse(), forecast(190)))
+    ride.updateProfile({ pulseTarget: higher })
+    expect(ride.plannedWorkout).toMatchObject({
+      main: { goal: { startWatts: 75 } },
+      cooldown: { goal: { watts: 40 } },
+    })
   })
 
   it('changes nothing once the start screen has cancelled the search', async () => {

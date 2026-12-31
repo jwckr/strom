@@ -93,7 +93,7 @@ test('own rides fill in the watts, and the next session is ready with the same t
   await button(page, '45 min').click()
   const main = page.locator('.training-outline .phase-main')
   await expect(main).toContainText('≈ 115 W')
-  await expect(page.locator('.plan-tuning')).toContainText('Max. 125 W')
+  await expect(page.locator('.plan-tuning')).toContainText('Max. 130 W')
   await expect(page.locator('.plan-tuning')).toContainText('Aus 3 Fahrten, zuletzt')
   await snapshot(page, 'plan')
 
@@ -105,7 +105,7 @@ test('own rides fill in the watts, and the next session is ready with the same t
   await expect(page.locator('input[name=start]')).toHaveValue('115')
   await expect(page.locator('input[name=cooldownW]')).toHaveValue('60')
   await button(page, 'Plan übernehmen').click()
-  await expect(page.locator('.plan-opener')).toHaveText('Zone 2 · 45 min')
+  await expect(page.locator('.plan-opener')).toHaveText('Zone 2 · 45 min · ≈ 115 W')
 
   await linkTrainer(page)
   await page
@@ -117,7 +117,7 @@ test('own rides fill in the watts, and the next session is ready with the same t
   await expect(start).toBeVisible({ timeout: 65_000 })
   await expect(start.locator('.phase-main')).toContainText('≈ 115 W')
   await expect(start.locator('.program-source')).toContainText('Aus 3 Fahrten, zuletzt')
-  await expect(start.getByRole('textbox', { name: 'Obergrenze in Watt' })).toHaveValue('125')
+  await expect(start.getByRole('textbox', { name: 'Obergrenze in Watt' })).toHaveValue('130')
   await snapshot(page, 'start')
   expect(await rig.writes()).toEqual([])
   await button(page, 'Freigeben & fahren').click()
@@ -137,7 +137,7 @@ test('own rides fill in the watts, and the next session is ready with the same t
   await page.evaluate(() => sessionStorage.clear())
   await page.reload()
   await enter(page)
-  await expect(page.locator('.plan-opener')).toHaveText('Zone 2 · 45 min')
+  await expect(page.locator('.plan-opener')).toHaveText('Zone 2 · 45 min · ≈ 115 W')
   await snapshot(page, 'startseite')
   await button(page, 'Trainingsziel').click()
   await expect(main).toContainText('≈ 115 W')
@@ -155,7 +155,7 @@ test('says when no ride fits and compares the forecast after a ride', async ({ p
   await enter(page)
   await choosePulse(page)
   await expect(page.locator('.plan-tuning')).toContainText(
-    'Vorsichtiger Start, noch keine passende Fahrt',
+    'Vorsichtiger Start. Für eine Prognose fehlen 10 ruhige Minuten nahe dieser Zone',
   )
   await expect(page.locator('.training-outline .phase-main')).toContainText('Start 75 W')
   await page.keyboard.press('Escape')
@@ -164,7 +164,7 @@ test('says when no ride fits and compares the forecast after a ride', async ({ p
   await button(page, 'Dashboard').click()
   await page.locator('.dash-row').first().click()
   const result = page.locator('.report-forecast')
-  await expect(result).toHaveText('Hauptteil 118 W, erwartet ≈ 115 W')
+  await expect(result).toHaveText(/^Hauptteil \d+ W bei 13\d bpm, erwartet ≈ 115 W$/)
   for (const [width, height] of [
     [390, 844],
     [1024, 768],

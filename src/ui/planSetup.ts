@@ -5,6 +5,7 @@ import type { PulseBand } from '../training/pulseBands'
 import {
   hasOwnWatts,
   quickPulse,
+  suggestedWatts,
   type PlanChoice,
   type PlannedTraining,
 } from '../training/plannedTraining'
@@ -18,21 +19,21 @@ export type PlanSetup = PlanChoice & {
   draft: PlanDraft
   limit: string
   pacing?: Pacing
-  // Suggestions may update an untouched selection. They never change a typed or previously accepted value.
-  keepWatts: boolean
+  /** Confirmed for this very ride, so no suggestion moves its watts. Typed ones never move anyway. */
+  accepted: boolean
   separateWarmup: boolean
   fixedLimit: boolean
   forecast?: PulseForecast
 }
 
-function initialWatts(kind: 'pulse' | 'power', forecast?: PulseForecast) {
+function initialWatts(kind: 'pulse' | 'power') {
   const pulse = kind === 'pulse'
-  const start = forecast?.watts ?? quickPulse.start
+  const { start, cooldown } = quickPulse
   return {
     power: '100',
     start: String(start),
     warmupW: pulse ? String(start) : '60',
-    cooldownW: String(forecast?.cooldownW ?? Math.min(quickPulse.cooldown, start)),
+    cooldownW: String(cooldown),
   }
 }
 
@@ -83,31 +84,37 @@ export function createSetup(
       kind !== 'pulse' ? undefined : goal?.kind === 'pulse' ? choice?.band : bands[2] ? 2 : undefined,
     pacing: goal?.kind === 'pulse' ? goal.pacing : undefined,
     limit: plan && (limit != null || choice?.manual.limit) ? String(limit ?? '') : suggestedLimit(draft),
-    keepWatts: !!plan,
+    accepted: !!plan,
     separateWarmup: !!plan && (!!choice?.manual.warmupW || draft.warmupW !== draft.start),
     fixedLimit: !!plan,
     forecast: plan && forecast,
   }
 }
 
-/** The form of the latest training: same goal, same times. Its watts are only kept if they were typed. */
+/** The form for a training that is ridden again. Its generated watts may still follow the rides. */
 export function repeatSetup(kind: 'pulse' | 'power', bands: Bands, last?: PlannedTraining): PlanSetup {
   if (last?.plan.main.goal.kind !== kind) return createSetup(kind, bands)
-  const setup = createSetup(kind, bands, last.plan, last.limit, last.choice)
-  return kind === 'pulse' && !hasOwnWatts(last.choice) ? freshWatts(setup) : setup
+  const setup = createSetup(kind, bands, last.plan, last.limit, last.choice, last.forecast)
+  return kind === 'power' ? setup : { ...setup, accepted: false, fixedLimit: !!setup.manual.limit }
 }
 
-/** Generated watts throughout, from the rides if they say anything. */
-function freshWatts(setup: PlanSetup, forecast?: PulseForecast): PlanSetup {
-  const draft = { ...setup.draft, ...initialWatts('pulse', forecast) }
+function fillWatts(setup: PlanSetup, manual: PlanChoice['manual'], forecast?: PulseForecast): PlanSetup {
+  const { draft, limit } = setup
+  const own = { limit: +limit, warmupW: +draft.warmupW, cooldownW: +draft.cooldownW }
+  const fill = suggestedWatts(manual, own, forecast, setup.forecast)
   return {
     ...setup,
-    draft,
-    manual: {},
-    limit: forecast ? String(forecast.limitW) : suggestedLimit(draft),
-    keepWatts: false,
-    separateWarmup: false,
-    fixedLimit: false,
+    manual,
+    // What was typed stays as it is, even if it is not finished yet.
+    draft: {
+      ...draft,
+      start: String(fill.start),
+      warmupW: manual.warmupW ? draft.warmupW : String(fill.warmupW),
+      cooldownW: manual.cooldownW ? draft.cooldownW : String(fill.cooldownW),
+    },
+    limit: manual.limit ? limit : String(fill.limit),
+    separateWarmup: !!manual.warmupW,
+    fixedLimit: !!manual.limit,
     forecast,
   }
 }
@@ -125,7 +132,7 @@ function changeRange(setup: PlanSetup, draft: PlanDraft, band?: PulseBand): Plan
     pacing: undefined,
     forecast: undefined,
     limit: manual.limit ? setup.limit : suggestedLimit(draft),
-    keepWatts: !!(manual.start || manual.warmupW || manual.cooldownW || manual.limit),
+    accepted: false,
     separateWarmup: !!manual.warmupW,
     fixedLimit: !!manual.limit,
   }
@@ -136,39 +143,50 @@ export function selectBand(setup: PlanSetup, band: PulseBand, target: PulseTarge
   return changeRange(setup, { ...setup.draft, min: String(target.min), max: String(target.max) }, band)
 }
 
-export function applyHistory(setup: PlanSetup, history: PulseForecast): PlanSetup {
-  return setup.keepWatts || setup.draft.kind !== 'pulse' ? setup : freshWatts(setup, history)
+/** Without `history` the search is over and no ride fits, so an earlier forecast has expired. */
+export function applyHistory(setup: PlanSetup, history?: PulseForecast): PlanSetup {
+  const { accepted, manual, draft, forecast } = setup
+  if (accepted || manual.start || draft.kind !== 'pulse' || (!history && !forecast)) return setup
+  return fillWatts(setup, manual, history)
 }
 
 /** The rider asks for the suggestion, so it replaces typed and accepted watts as well. */
-export const takeSuggestion = freshWatts
+export const takeSuggestion = (setup: PlanSetup, forecast: PulseForecast) =>
+  fillWatts({ ...setup, accepted: false }, {}, forecast)
+
+/** The generated watts still come from the forecast on screen. */
+const follows = ({ accepted, manual, forecast }: PlanSetup) => !!forecast && !accepted && !manual.start
 
 export function editSetup(setup: PlanSetup, key: SetupField, value: string): PlanSetup {
-  if (key === 'limit')
-    return {
-      ...setup,
-      manual: { ...setup.manual, limit: true },
-      limit: value,
-      keepWatts: true,
-      fixedLimit: true,
-      forecast: undefined,
-    }
+  if (key === 'limit') {
+    const next = { ...setup, limit: value, fixedLimit: true }
+    const manual = { ...setup.manual, limit: true as const }
+    return follows(setup) ? fillWatts(next, manual, setup.forecast) : { ...next, manual }
+  }
   const draft = { ...setup.draft, [key]: value }
   if (key === 'min' || key === 'max') return changeRange(setup, draft)
   const watts = key === 'start' || key === 'warmupW' || key === 'cooldownW' || key === 'power'
   if (key === 'start' && !setup.separateWarmup) draft.warmupW = value
-  if (key === 'power' && !setup.keepWatts && within(value, 1, FIRST_TARGET_LIMIT_W)) {
+  // Each digit of a fixed goal updates the defaults until the rider explicitly edits an easy phase.
+  if (
+    key === 'power' &&
+    !setup.accepted &&
+    !hasOwnWatts(setup) &&
+    within(value, 1, FIRST_TARGET_LIMIT_W)
+  ) {
     draft.warmupW = String(Math.min(60, +value))
     draft.cooldownW = String(Math.min(40, +value))
   }
+  const manual = watts && key !== 'power' ? { ...setup.manual, [key]: true as const } : setup.manual
+  // Another easy phase does not change what the main part will take.
+  if (watts && key !== 'start' && follows(setup))
+    return fillWatts({ ...setup, draft }, manual, setup.forecast)
   return {
     ...setup,
     draft,
-    manual: watts && key !== 'power' ? { ...setup.manual, [key]: true } : setup.manual,
+    manual,
     limit: !setup.fixedLimit && watts ? suggestedLimit(draft) : setup.limit,
-    forecast: watts ? undefined : setup.forecast,
-    // Each digit of a fixed goal updates the defaults until the rider explicitly edits an easy phase.
-    keepWatts: setup.keepWatts || (watts && key !== 'power'),
+    forecast: key === 'start' ? undefined : setup.forecast,
     separateWarmup: setup.separateWarmup || key === 'warmupW',
   }
 }

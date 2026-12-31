@@ -894,6 +894,9 @@
 .report[data-narrow] .report-status:has(.report-forecast) b {
   display: none;
 }
+.report[data-narrow] .report-forecast-pulse {
+  display: none;
+}
 .report[data-narrow] .report-forecast {
   margin-left: 0.5em;
 }

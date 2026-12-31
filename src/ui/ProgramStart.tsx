@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { FIRST_TARGET_LIMIT_W } from '../sensors'
-import { approvalMinimum, expectedWatts } from '../training/plannedTraining'
+import { approvalMinimum, expectedWatts, hasOwnWatts } from '../training/plannedTraining'
 import { personalBands } from '../training/pulseBands'
 import type { Workout } from '../training/session'
 import type { DriveRefusal } from '../training/trainerDrive'
@@ -100,7 +100,9 @@ export function ProgramStart({
           forecast && expectedWatts(forecast, within(cap, 1, FIRST_TARGET_LIMIT_W) ? +cap : undefined)
         }
       />
-      {pulse && <p className="program-source">{forecastSource(forecast)}</p>}
+      {pulse && (forecast || !hasOwnWatts(ride.plannedChoice!)) && (
+        <p className="program-source">{forecastSource(forecast)}</p>
+      )}
       <div className="program-settings">
         <div className="program-first">
           <span>{t('Erste Vorgabe', 'First target')}</span>

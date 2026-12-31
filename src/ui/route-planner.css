@@ -305,6 +305,9 @@
   }
 }
 @media (max-width: 679px) {
+  .home .plan-expected {
+    display: none;
+  }
   .home .goal-row[data-aim] .wish-open span {
     display: none;
   }

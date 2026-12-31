@@ -157,6 +157,10 @@ export class Workout {
   get plannedForecast() {
     return this.planned?.forecast
   }
+  /** Taken over from an earlier ride and not looked at for this one yet. */
+  get repeatsTraining() {
+    return !!this.planned?.repeat
+  }
   /** Fills the form even after the plan was removed. In the rider's current zones. */
   get lastTraining() {
     const last = readLastTraining()
@@ -747,7 +751,9 @@ export class Workout {
     }
     const { route, ftp, weightKg, bikeKg, calibrated, targetMinutes } = this.profile
     this.drive.connect(source === 'trainer' ? this.devices.trainer?.powerControl : undefined)
-    this.drive.prepare(this.plannedWorkout)
+    // A demo rides freely unless the rider planned this very ride. Otherwise the last training would
+    // take away its gears for good.
+    this.drive.prepare(source === 'demo' && this.planned?.repeat ? undefined : this.plannedWorkout)
     if (approval) {
       const live = this.signals.forControl(at)
       const refusal = this.drive.authorize(approval, at, live.heartRateAgeSeconds, live.heartRateWallMs)
@@ -763,11 +769,7 @@ export class Workout {
         : undefined
     // From here the recording is authoritative. A tab reload can only resume it paused.
     const { planned } = this
-    if (source === 'trainer' && planned) {
-      rememberProposal()
-      planned.repeat = true
-      rememberLastTraining(planned)
-    }
+    if (source === 'trainer' && planned) rememberProposal()
     this.drink.reset(0, source === 'demo')
     const startM = this.startM
     this.session = {
@@ -823,8 +825,14 @@ export class Workout {
   private begin(now: number) {
     const active = this.session!
     active.stopped = false
-    if (!active.engine.frame.seconds) active.session.startedAt = Date.now()
-    else {
+    if (!active.engine.frame.seconds) {
+      active.session.startedAt = Date.now()
+      // Only now the training is being ridden. A cancelled start keeps the watts just accepted.
+      if (this.source === 'trainer' && this.planned) {
+        this.planned = { ...this.planned, repeat: true }
+        rememberLastTraining(this.planned)
+      }
+    } else {
       // The sensor timeout or last recorded frame can predate our wake-up by minutes.
       // Reconstruct that instant from the recorded timeline. A later journal write must
       // not move it, including after a reload or an interrupted save.
