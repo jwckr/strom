@@ -43,11 +43,16 @@ NODE_OPTIONS=--not-a-node-flag "$tmp/tests" "$fake" "$(command -v node)" "$versi
 producer="$tmp/Test Producer"
 web="$tmp/Abnahme 1"
 mkdir -p "$producer"/{native,scripts,public} "$web"/{assets,atmo,havelstadt}
+cp LICENSE "$producer/"
 cp -R native/mac-app native/mac-ble "$producer/native/"
 cp scripts/{start,ble-bridge,asset-id}.mjs scripts/assets.sha256 "$producer/scripts/"
 cp public/strom.svg public/strom-klein.svg "$producer/public/"
 mkdir -p "$producer/node_modules" "$producer/src/ort"
 cp -cR node_modules/{three,react,react-dom,scheduler,idb,@phosphor-icons,@fontsource,@fontsource-variable} "$producer/node_modules/"
+mkdir -p "$producer/src/grafenberg" "$producer/src/paderborn"
+cp src/grafenberg/duesselBridges.ts "$producer/src/grafenberg/"
+cp src/paderborn/lakeField.ts "$producer/src/paderborn/"
+echo 'export const points = [[1,2]]' > "$producer/src/ort/survey.ts"
 echo '[[1,2]]' > "$producer/src/ort/wege.json"
 echo 'export const secret = 1' > "$producer/src/ort/engine.ts"
 cp public/strom.svg public/strom-klein.svg "$web/"
@@ -126,9 +131,10 @@ cmp "$tmp/expected-helper" "$resources/.cache/strom-ble"
 [[ -z "$(find "$app" -type l -print)" ]]
 [[ -z "$(find "$app" -name node_modules)" ]]
 [[ "$("$resources/node/node" --version)" == "${runtime##*/}" ]]
+grep -q 'GNU AFFERO GENERAL PUBLIC LICENSE' "$resources/Lizenzen/Lizenzen.html"
 grep -q 'Node.js v22' "$resources/Lizenzen/Lizenzen.html"
 [[ "$(unzip -Z1 "$resources/Lizenzen/Strom-Kartendaten.zip" | grep -v '/$' | sort | xargs)" == \
-  "Strom-Kartendaten/LIESMICH.txt Strom-Kartendaten/ort/wege.json" ]]
+  "Strom-Kartendaten/LIESMICH.txt Strom-Kartendaten/grafenberg/duesselBridges.ts Strom-Kartendaten/ort/survey.ts Strom-Kartendaten/ort/wege.json Strom-Kartendaten/paderborn/lakeField.ts" ]]
 echo 'changed' > "$web/index.html"
 rm -rf "$producer" "$web"
 plutil -lint "$app/Contents/Info.plist"

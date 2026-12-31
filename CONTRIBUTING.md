@@ -23,7 +23,7 @@ npm run build
 npm run test:full
 ```
 
-The [download](scripts/assets.json) and [released file list](scripts/assets-release.sha256) go together. Version 0.1.2 includes the Paderborn city model and all five preview sets. After updating from 0.1.1, repeat the sync to bring an older pack up to date. Development can add new assets before the next release. When the complete [development set](scripts/assets.sha256) is available locally, use it explicitly.
+The [download](scripts/assets.json) and [released file list](scripts/assets-release.sha256) go together. Version 0.1.4 adds the Grafenberg and Seentour city models and includes previews for all seven loops. Repeat the sync after updating an older checkout. Development can add new assets before the next release. When the complete [development set](scripts/assets.sha256) is available locally, use it explicitly.
 
 ```sh
 STROM_ASSETS=/path/to/unpacked/files npm run assets:sync

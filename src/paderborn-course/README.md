@@ -31,7 +31,7 @@ Die Haxterberg-Wertung endet auf der ersten Kuppe. Bis zum höchsten Punkt der R
 - Der Ursprung liegt bei 51,723106° N und 8,751818° E. X wächst nach Osten mit 69.130 m je Längengrad, Z nach Süden mit 111.260 m je Breitengrad. Y entspricht der NHN-Höhe in Metern minus 100. Die Alme erhält ein eigenes Gefälle.
 - [data.json](data.json) enthält 7.008 Punkte in Millimeterdifferenzen, acht Brückenabschnitte, die Alme und die sechs Fahrbahnachsen der A 33 und B 64. Die Rundengrenze ist eine reguläre Kante. [Path](../world/path.ts) schließt sie ohne doppelten Startpunkt. [index.ts](index.ts) ordnet 21 Einstiege zu.
 - Die [Karte](../cartography/paderborn.ts) lädt getrennt von der [3D-Szene](../world/paderborn.ts). Die Szene verwendet [7.374 Gebäudeteile aus LoD2 und OSM](../../tools/paderborn-city/README.md), ohne Datenpaket 5.461 einfache Häuser, 381 Abschnitte von Nebenstraßen und 48.288 gemessene Bäume und Sträucher. Bäume, Hecken und Boden beschreibt [ein eigenes Modul](../paderborn/vegetation/README.md). Sie funktioniert auch ohne das große Datenpaket.
-- Die Mac-App und das Datenpaket 0.1.2 enthalten die drei [Menüfilme und ihre Standbilder](../../tools/welcome/README.md#paderborn). Ohne sie zeigen Menü und Rückblick eine Grafik mit dem Höhenprofil der Runde. Die Streckenwahl lädt keine 3D-Welt.
+- Seit 0.1.2 enthalten die Mac-App und das Datenpaket die drei [Menüfilme und ihre Standbilder](../../tools/welcome/README.md#paderborn). Ohne sie zeigen Menü und Rückblick eine Grafik mit dem Höhenprofil der Runde. Die Streckenwahl lädt keine 3D-Welt.
 
 ### Messwerte und Annäherungen
 

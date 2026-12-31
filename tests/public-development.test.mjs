@@ -152,7 +152,7 @@ describe('public and development data', () => {
   })
 })
 
-it('ships the city model and all nine Paderborn previews with the current release', async () => {
+it('ships both Paderborn routes and Grafenberg with their city models and previews', async () => {
   const available = JSON.parse(await read('scripts/assets.json'))
   const released = parseIndex(await read('scripts/assets-release.sha256'))
   const current = parseIndex(await read('scripts/assets.sha256'))
@@ -164,7 +164,12 @@ it('ships the city model and all nine Paderborn previews with the current releas
   const files = new Set(current.map(({ name }) => name))
   expect(released.every(({ name }) => files.has(name))).toBe(true)
   const published = new Set(released.map(({ name }) => name))
-  expect(published.has('paderborn/stadt.bin')).toBe(true)
+  for (const model of ['paderborn/stadt.bin', 'paderborn/seentour.bin', 'grafenberg/ufer.bin'])
+    expect(published.has(model)).toBe(true)
+  for (const route of ['seentour', 'grafenberg'])
+    for (const light of ['day', 'sunset', 'dusk'])
+      for (const type of ['mp4', 'jpg', 'webp'])
+        expect(published.has(`scenes/${route}-${light}.${type}`)).toBe(true)
   expect(previews.every(({ name }) => published.has(name))).toBe(true)
   expect(previews).toHaveLength(9)
   expect(previews.every(({ name }) => name.startsWith('scenes/haxterberg-') && files.has(name))).toBe(

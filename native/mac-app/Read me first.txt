@@ -1,10 +1,10 @@
 Strom · Urban Cycling App
 
-Pre-release 0.1.3 · Düsseldorf, Berlin and Paderborn
+Pre-release 0.1.4 · Düsseldorf, Berlin and Paderborn
 
 Updating? Save your ride and quit Strom from the bicycle menu first. Use the same Chrome profile to keep your ride history.
 
-All five loops and their scenery are included. No extra download is needed.
+All seven loops and their scenery are included. No extra download is needed.
 Deutsche Anleitung: https://jwckr.github.io/strom/?de#laden
 
 You need a Mac with Apple silicon, macOS 13 or later and Google Chrome.
