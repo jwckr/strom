@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import routes from '../entdecken/routes.json' with { type: 'json' }
 import { enter, tryRoute } from './start'
 
 // Run with a bare checkout as well as either pack. A successful ride alone
@@ -39,7 +40,7 @@ for (const title of [
 
 for (const width of [1440, 390]) {
   test(
-    'the local tour shows the five route maps with the installed media at ' + width,
+    'the local tour shows the seven route maps with the installed media at ' + width,
     async ({ page }) => {
       const installed = (name: string) => existsSync(join(process.env.STROM_DIST ?? 'dist', name))
       const errors = new Set<string>()
@@ -51,7 +52,7 @@ for (const width of [1440, 390]) {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/entdecken/')
       const choices = page.locator('.courses button')
-      await expect(choices).toHaveCount(5)
+      await expect(choices).toHaveCount(7)
       if (!installed('panorama/rider.webp') && !installed('panorama/lights.json'))
         await expect(page.locator('.stage')).toHaveClass(/empty/)
       if (
@@ -60,18 +61,35 @@ for (const width of [1440, 390]) {
         !installed('panorama/fahrt.mp4')
       )
         await expect(page.locator('.cinema')).toBeHidden()
-      for (const choice of await choices.all()) {
+      const cover = page.locator('.cover')
+      for (const [i, route] of routes.entries()) {
+        const choice = choices.nth(i)
+        await expect(choice).toContainText(route.name)
         await choice.click()
-        await expect(page.locator('.selected h3')).toHaveText(
-          (await choice.locator('strong').textContent())!,
-        )
-        await expect(page.locator('.cover .trace path')).toHaveAttribute('d', /^M/)
+        await expect(page.locator('.selected h3')).toHaveText(route.name)
+        await expect(page.locator('.selected .km')).toHaveText(route.km.replace('.', ','))
+        await expect(page.locator('.selected .up')).toHaveText(String(route.rise))
+        await expect(cover.locator('.trace path')).toHaveAttribute('d', route.d)
+        const key = await cover.getAttribute('data-motif')
+        if (
+          !installed('scenes/' + key + '.jpg') &&
+          !installed('scenes/' + key + '.mp4') &&
+          !installed('panorama/' + key + '.webp')
+        ) {
+          await expect(cover).toHaveClass(/map-only/)
+          await expect(cover.locator('.route-film-toggle')).toBeHidden()
+          await expect(cover.locator('img')).toBeHidden()
+        }
       }
-      if (!installed('scenes/haxterberg-day.jpg') && !installed('scenes/haxterberg-day.mp4')) {
-        await expect(page.locator('.cover')).toHaveClass(/map-only/)
-        await expect(page.locator('.route-film-toggle')).toBeHidden()
-        await expect(page.locator('.cover img')).toBeHidden()
-      }
+      await page.locator('.locale').click()
+      await expect(page.locator('.intro')).toContainText('Seven loops')
+      await expect(page.locator('.selected p')).toContainText('Ride from Maspernplatz')
+      await expect(page.locator('.selected .km')).toHaveText('25.88')
+      await choices.last().press('ArrowLeft')
+      await expect(page.locator('.selected p')).toContainText('Climb to the racecourse')
+      await expect(page.locator('.selected .km')).toHaveText('22.04')
+      await page.locator('.locale').click()
+      await expect(page.locator('.selected p')).toContainText('Hinauf zur Galopprennbahn')
       await expect(page.locator('.early')).toContainText('experimentell')
       expect([...errors]).toEqual([])
     },
