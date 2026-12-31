@@ -1,6 +1,17 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
 const full = process.env.STROM_FILM === '1'
+// A source-only build deliberately omits the panorama. Keep testing a broken
+// or incomplete copy whenever its inputs were available at build time.
+const hasPanorama = (root: string) =>
+  ['rider.webp', 'lights.json'].some((name) => existsSync(join(root, 'panorama', name)))
+test.skip(
+  !full && !hasPanorama('public') && !hasPanorama(process.env.STROM_DIST || 'dist'),
+  'Requires the city panoramas. The static tour and all seven maps are covered in ride-assets.',
+)
+
 const lake = full ? 'Stößensee' : 'Bahnhof Grunewald'
 const fair = full ? 'Messe Süd' : 'Messedamm'
 const place = (p: Page) => p.locator('.place span')
@@ -187,26 +198,6 @@ test('rotating inside the article keeps the offset past the last available scene
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(size.height * (stops - 1) + 93)
     await expect(place(page)).toHaveText(fair)
   }
-})
-
-test('a panorama outage leaves a static title and a working local app link', async ({ page }) => {
-  await page.setViewportSize(format)
-  await page.route('**/panorama/*', (r) => r.fulfill({ status: 404 }))
-  await page.goto('/entdecken/')
-  await expect(page.locator('.caption')).toBeHidden()
-  await expect(page.locator('.cyclist')).toBeHidden()
-  await expect(page.locator('.stage footer button:visible')).toHaveCount(0)
-  await expect(page.locator('.stage .locale')).toBeVisible()
-  await expect(page.getByRole('heading', { name: /Strom Urban Indoor Cycling/i })).toBeVisible()
-  expect(await page.evaluate(() => document.querySelector('.journey')!.clientHeight)).toBe(format.height)
-  const open = page.getByRole('link', { name: 'App öffnen' })
-  await expect(open).toHaveAttribute('href', '/')
-  await page.keyboard.press('Tab')
-  await expect(page.locator('.locale')).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(open).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('region', { name: 'Startseite' })).toBeVisible()
 })
 
 test('a failed orientation stops rendering until the same place can be shown again', async ({
@@ -417,7 +408,7 @@ test('a turn between scrolling and painting uses the latest position, even on a 
   }
 })
 
-test('the local app uses its own five previews and makes no requests for extra media', async ({
+test('the local app uses its own seven previews and makes no requests for extra media', async ({
   page,
 }) => {
   test.skip(full, 'Only the bundled edition uses the smaller set of ten files.')
@@ -445,13 +436,15 @@ test('the local app uses its own five previews and makes no requests for extra m
   await expect(page.locator('.training')).toBeHidden()
   await page.locator('.cover').scrollIntoViewIfNeeded()
   const choices = page.locator('.courses button')
-  await expect(choices).toHaveCount(5)
+  await expect(choices).toHaveCount(7)
   for (const [i, name] of [
     'city-day',
     'north-sunset',
     'long-dusk',
     'havel-day',
     'haxterberg-day',
+    'grafenberg-day',
+    'seentour-sunset',
   ].entries()) {
     await choices.nth(i).click()
     await expect(page.locator('.cover img')).toHaveAttribute('src', '/scenes/' + name + '.jpg')

@@ -22,11 +22,11 @@ python3 tools/rides/gpu_job.py --wait 1200 --seconds 360 ~/.cache/strom-review/f
   nice -n 16 node tools/welcome/previews.mjs city-sunset havel-day
 ```
 
-Der Befehl legt ein neues Verzeichnis an und gibt dessen Pfad aus. Mit `STROM_FILM_OUTPUT` lässt sich der Zielordner wählen. Ohne Angabe verwendet das Werkzeug `~/.cache/strom-review`. Mit `--all` anstelle der beiden Namen werden alle achtzehn Filme neu erstellt. Dafür das Zeitlimit auf dem Testrechner erhöhen. Das Werkzeug schreibt weder ins Datenpaket noch in eine installierte App. Die Aufnahmen brauchen keinen Bluetooth-Zugriff und kein persönliches Browserprofil.
+Der Befehl legt ein neues Verzeichnis an und gibt dessen Pfad aus. Mit `STROM_FILM_OUTPUT` lässt sich der Zielordner wählen. Ohne Angabe verwendet das Werkzeug `~/.cache/strom-review`. Mit `--all` anstelle der beiden Namen werden alle 21 Filme neu erstellt. Dafür das Zeitlimit auf dem Testrechner erhöhen. Das Werkzeug schreibt weder ins Datenpaket noch in eine installierte App. Die Aufnahmen brauchen keinen Bluetooth-Zugriff und kein persönliches Browserprofil.
 
 ### Paderborn
 
-Das [öffentliche Datenpaket 0.1.2](../../scripts/assets-release.sha256) enthält drei Filme und sechs Bilder der ausgebauten Strecke Haxterberg und Almetal. `npm run assets:sync` holt sie zusammen mit dem detaillierten Stadtmodell. Ohne die Aufnahmen zeigt Strom das Höhenprofil.
+Das [öffentliche Datenpaket 0.1.4](../../scripts/assets-release.sha256) enthält drei Filme und sechs Bilder der ausgebauten Strecke Haxterberg und Almetal. `npm run assets:sync` holt sie zusammen mit dem detaillierten Stadtmodell. Ohne die Aufnahmen zeigt Strom das Höhenprofil.
 
 #### Historische Vorschauen
 
@@ -70,7 +70,7 @@ node tools/welcome/check.mjs "$AUSGABE" haxterberg-day haxterberg-sunset haxterb
 
 Die Streckenfilme zeigen den Padersee, die Franz Dirksmeyer-Brücke am Lippesee und Schloss Neuhaus. Die Menükamera zeigt die Ufer links vom Rad und hebt beim Schloss den Blick zu den Türmen. Der Startfilm bleibt unverändert. Die [alten Prüfsummen](seentour.sha256) dokumentieren Davids [erste Aufnahmen](https://github.com/DavidIsermann/strom/releases/tag/seentour-previews-v1) vor dem neuen Stadtmodell.
 
-Für die aktuellen Filme mit `public/paderborn/seentour.bin` wie bei Haxterberg aufnehmen, die WebP-Bilder erzeugen und die Schleifen prüfen. Die Sollwerte für alle neun Dateien und das Modell stehen in [scripts/assets.sha256](../../scripts/assets.sha256). Das veröffentlichte Datenpaket bleibt unverändert.
+Für die aktuellen Filme mit `public/paderborn/seentour.bin` wie bei Haxterberg aufnehmen, die WebP-Bilder erzeugen und die Schleifen prüfen. Die Sollwerte für alle neun Dateien und das Modell stehen in [scripts/assets.sha256](../../scripts/assets.sha256). Das Datenpaket 0.1.4 enthält diese zehn Dateien.
 
 ```sh
 node tools/welcome/previews.mjs seentour-day seentour-sunset seentour-dusk
@@ -93,7 +93,7 @@ Die neuen Aufnahmen zeigen den ARAG-Tower ohne nachgezeichnetes Firmenzeichen. A
 )
 ```
 
-Für die aktuellen Filme mit `public/grafenberg/ufer.bin` wie bei Haxterberg aufnehmen, die WebP-Bilder erzeugen und die Schleifen prüfen. Die Sollwerte für alle neun Dateien und das Modell stehen in [scripts/assets.sha256](../../scripts/assets.sha256). Das veröffentlichte Datenpaket bleibt unverändert.
+Für die aktuellen Filme mit `public/grafenberg/ufer.bin` wie bei Haxterberg aufnehmen, die WebP-Bilder erzeugen und die Schleifen prüfen. Die Sollwerte für alle neun Dateien und das Modell stehen in [scripts/assets.sha256](../../scripts/assets.sha256). Das Datenpaket 0.1.4 enthält diese zehn Dateien.
 
 ```sh
 node tools/welcome/previews.mjs grafenberg-day grafenberg-sunset grafenberg-dusk

@@ -152,7 +152,7 @@ describe('public and development data', () => {
   })
 })
 
-it('ships the city model and all nine Paderborn previews with the current release', async () => {
+it('ships both Paderborn routes and Grafenberg with their city models and previews', async () => {
   const available = JSON.parse(await read('scripts/assets.json'))
   const released = parseIndex(await read('scripts/assets-release.sha256'))
   const current = parseIndex(await read('scripts/assets.sha256'))
@@ -164,7 +164,12 @@ it('ships the city model and all nine Paderborn previews with the current releas
   const files = new Set(current.map(({ name }) => name))
   expect(released.every(({ name }) => files.has(name))).toBe(true)
   const published = new Set(released.map(({ name }) => name))
-  expect(published.has('paderborn/stadt.bin')).toBe(true)
+  for (const model of ['paderborn/stadt.bin', 'paderborn/seentour.bin', 'grafenberg/ufer.bin'])
+    expect(published.has(model)).toBe(true)
+  for (const route of ['seentour', 'grafenberg'])
+    for (const light of ['day', 'sunset', 'dusk'])
+      for (const type of ['mp4', 'jpg', 'webp'])
+        expect(published.has(`scenes/${route}-${light}.${type}`)).toBe(true)
   expect(previews.every(({ name }) => published.has(name))).toBe(true)
   expect(previews).toHaveLength(9)
   expect(previews.every(({ name }) => name.startsWith('scenes/haxterberg-') && files.has(name))).toBe(
@@ -202,20 +207,21 @@ it('builds the bilingual product page from this checkout and advertises the same
     expect(readme).toContain(pack.url)
     for (const text of [readme, html, notes]) {
       expect(text).toContain(links[0][0] + '.sha256')
-      expect(text).toContain('https://github.com/jwckr/strom/pull/1')
+      for (const pr of [1, 2, 3]) expect(text).toContain('https://github.com/jwckr/strom/pull/' + pr)
     }
     expect(html).toContain('/releases/tag/v' + installer.version)
     expect(html).not.toMatch(/<video[^>]*\bautoplay\b/)
     for (const [, file] of readme.matchAll(/https:\/\/jwckr\.github\.io\/strom\/(medien\/[\w.-]+)/g))
       expect(html).toContain(file)
-    expect(html.match(/<article class="route pad"/g)).toHaveLength(5)
+    expect(html.match(/<article class="route pad"/g)).toHaveLength(7)
     expect(html.match(/class="scene pad"/g)).toHaveLength(4)
-    for (const clip of ['haxterberg', 'fahrt-paderborn']) {
+    for (const clip of ['grafenberg', 'seentour', 'haxterberg', 'fahrt-paderborn']) {
       expect(html).toContain('poster="medien/' + clip + '.jpg"')
       for (const suffix of ['-klein', '-gross', ''])
         expect(html).toContain('src="medien/' + clip + suffix + '.mp4"')
     }
-    expect(html).toContain('href="https://github.com/jwckr/strom/pull/1"')
+    expect(html).toContain('Grafenberger Bergrunde')
+    expect(html).toContain('Paderborner Seentour')
     expect(html).toContain('David')
     expect(html).toContain('24.5')
     expect(html).toContain('24,5')

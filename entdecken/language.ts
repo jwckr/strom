@@ -30,7 +30,7 @@ export function languagePicker(refresh: (language: Language) => void) {
     document.documentElement.lang = language
     document.title = english ? 'Strom – Urban Indoor Cycling in Düsseldorf, Berlin and Paderborn' : title
     meta.content = english
-      ? 'Ride five routes in Düsseldorf, Berlin and Paderborn with Strom. Connect your smart trainer or try a demo ride.'
+      ? 'Ride seven routes in Düsseldorf, Berlin and Paderborn with Strom. Connect your smart trainer or try a demo ride.'
       : description
     for (const item of text) item.element.textContent = item[language]
     for (const item of labels) item.element.ariaLabel = item[language]

@@ -28,9 +28,26 @@ const ff = (...args) =>
 
 const runden = [
   {
+    id: 'grafenberg',
+    film: 'grafenberg',
+    ort: 'Düsseldorf',
+    text: '[[Two climbs, then a winding descent through Aaper Wald.||Zwei Anstiege und eine kurvige Abfahrt durch den Aaper Wald.]]',
+    bild: '[[Climbing Rennbahnstraße past the racecourse in Düsseldorf||Auf der Rennbahnstraße an der Düsseldorfer Galopprennbahn vorbei]]',
+    pr: 3,
+    neu: true,
+  },
+  {
+    id: 'seentour',
+    film: 'seentour',
+    ort: 'Paderborn',
+    text: '[[From the Lippesee past Schloss Neuhaus to the Padersee.||Vom Lippesee an Schloss Neuhaus vorbei zum Padersee.]]',
+    bild: '[[Riding along the shore of the Padersee||Fahrt am Ufer des Padersees]]',
+    pr: 2,
+    neu: true,
+  },
+  {
     id: 'city',
     film: 'rheinrunde',
-    name: 'Rheinrunde',
     ort: 'Düsseldorf',
     text: '[[Burgplatz, Medienhafen and back across the Rhine.||Burgplatz, Medienhafen und zurück über den Rhein.]]',
     bild: '[[Evening sun in the Medienhafen with the Gehry buildings||Abendsonne im Medienhafen mit den Gehry-Bauten]]',
@@ -38,7 +55,6 @@ const runden = [
   {
     id: 'long',
     film: 'rheinschleife',
-    name: 'Große Rheinschleife',
     ort: '[[Düsseldorf to Krefeld||Düsseldorf bis Krefeld]]',
     text: '[[Castle ruins, wide meadows and long dykes.||Burgruine, weite Wiesen und lange Deiche.]]',
     bild: '[[Sunset by the castle ruins on the Rhine||Sonnenuntergang an der Burgruine am Rhein]]',
@@ -46,7 +62,6 @@ const runden = [
   {
     id: 'north',
     film: 'loericker',
-    name: 'Löricker Runde',
     ort: 'Düsseldorf',
     text: '[[Over two bridges and through the Rhine meadows.||Über zwei Brücken und durch die Rheinwiesen.]]',
     bild: '[[Daytime on a Rhine bridge||Tag auf einer Rheinbrücke]]',
@@ -54,7 +69,6 @@ const runden = [
   {
     id: 'havel',
     film: 'havelrunde',
-    name: 'Havelrunde',
     ort: 'Berlin',
     text: '[[Grunewald forest, Havelchaussee and the climb to the tower.||Grunewald, Havelchaussee und der Anstieg zum Turm.]]',
     bild: '[[Forest on Havelchaussee||Wald an der Havelchaussee]]',
@@ -62,7 +76,7 @@ const runden = [
   {
     id: 'haxterberg',
     film: 'haxterberg',
-    name: 'Haxterberg und Almetal',
+    pr: 1,
     ort: 'Paderborn',
     text: '[[Climb from the market square to the airfield, then ride back through the Alme valley.||Vom Markt hinauf zum Flugplatz und durchs Almetal zurück.]]',
     bild: '[[Cycling past the fountain on Paderborn’s market square||Am Brunnen auf dem Paderborner Markt]]',
@@ -87,6 +101,7 @@ for (const runde of runden) {
   const hoehe = Math.max(...punkte.map((p) => p.z)) - z0
   const k = 200 / Math.max(breite, hoehe)
   Object.assign(runde, {
+    name: course.title,
     km: zweisprachig(course.length / 1000),
     hm: zahl(course.ascent, 0),
     w: Math.round(breite * k),
@@ -113,11 +128,10 @@ const start = '<button type="button" class="play" hidden>[[Play video||Video abs
 const seite = readFileSync(join(project, 'produkt/index.html'), 'utf8')
 // [[English||Deutsch]] becomes two spans, or an attribute with its German counterpart.
 const runde = (r) => {
-  const featured = r.id === 'haxterberg'
-  const note = featured
-    ? `<a class="credit" href="${github}/pull/1">[[Route contributed by David||Streckenbeitrag von David]] ↗</a>`
+  const note = r.pr
+    ? `<a class="credit" href="${github}/pull/${r.pr}">[[Route contributed by David||Streckenbeitrag von David]] ↗</a>`
     : ''
-  const news = featured ? '<strong class="new">[[New in 0.1.2||Neu in 0.1.2]]</strong>' : ''
+  const news = r.neu ? '<strong class="new">[[New in 0.1.4||Neu in 0.1.4]]</strong>' : ''
   return `<article class="route pad" id="${r.id}"><video src="medien/${r.film}.mp4" data-poster="medien/${r.film}.jpg" muted loop playsinline preload="none" aria-label="${r.bild}"></video><div><svg viewBox="0 0 ${r.w} ${r.h}" aria-hidden="true"><path d="${r.d}"/></svg><div>${news}<h3>${r.name}</h3><p>${r.ort} · <b>${r.km} km</b> · <b>${r.hm} m ↑</b><br>${r.text}</p>${note}</div></div></article>`
 }
 // The scroll sequence. All films keep the rider at the same place in the frame.
@@ -145,7 +159,7 @@ const szene = ([id, film, ort, text]) => {
   const r = runden.find((r) => r.id === id)
   return `<div class="scene pad"><video src="medien/${film}.mp4" poster="medien/${film}.jpg" muted loop playsinline preload="none" aria-hidden="true"></video><div class="place"><svg viewBox="0 0 ${r.w} ${r.h}" aria-hidden="true"><path d="${r.d}"/></svg><div><strong>${ort}</strong><p>${text}</p></div></div></div>`
 }
-// Düsseldorf opens the route list. The new ride closes it at full width.
+// The two new rides open the list. Haxterberg closes it at full width.
 const others = runden.slice(0, -1).map(runde)
 const featured = runde(runden.at(-1))
 const pairs = []
@@ -261,7 +275,7 @@ for (const name of namen) {
     throw Error('Unerwartete Größe, Bildrate oder Länge für ' + name)
   const ziel = join(medien, name)
   const buehne = !runden.some((r) => r.film === name)
-  const busy = ['rheinschleife', 'havelrunde', 'fahrt-havel'].includes(name)
+  const busy = ['rheinschleife', 'havelrunde', 'fahrt-havel', 'grafenberg', 'seentour'].includes(name)
   const vorher = name === 'sonne' ? naht : ''
   // Keep the 1440p HEVC encoder and the two AVC streams out of each other's way.
   await ff(

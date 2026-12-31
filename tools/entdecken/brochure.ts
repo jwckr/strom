@@ -25,7 +25,15 @@ function thin(path: Vertex[]): Vertex[] {
 }
 
 export function brochure() {
-  return [circuits.city, circuits.north, circuits.long, circuits.havel, circuits.haxterberg].map((c) => {
+  return [
+    circuits.city,
+    circuits.north,
+    circuits.long,
+    circuits.havel,
+    circuits.haxterberg,
+    circuits.grafenberg,
+    circuits.seentour,
+  ].map((c) => {
     const points = c.sections(8)
     const xs = points.map((p) => p.x),
       zs = points.map((p) => p.z)

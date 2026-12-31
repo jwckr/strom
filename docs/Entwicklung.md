@@ -19,7 +19,7 @@ npm ci
 npm start
 ```
 
-Alle sieben Runden funktionieren auch ohne zusätzliche Dateien. Für die veröffentlichten Geländedaten, Stadtmodelle und Filme vor dem Start `npm run assets:sync` und `npm run assets:check` ausführen. Das [Datenpaket 0.1.2](https://github.com/jwckr/strom/releases/tag/v0.1.2) umfasst rund 393 MB. Die 162 Dateien enthalten die detaillierten Häuser von Paderborn und die überarbeiteten Filme. Die Mac-App bringt sie mit. Wer das vollständige Paket bereits hat, kann es aus einem entpackten Verzeichnis oder von einer rsync-Adresse übernehmen.
+Alle sieben Runden funktionieren auch ohne zusätzliche Dateien. Für die veröffentlichten Geländedaten, Stadtmodelle und Filme vor dem Start `npm run assets:sync` und `npm run assets:check` ausführen. Das [Datenpaket 0.1.4](https://github.com/jwckr/strom/releases/tag/v0.1.4) umfasst rund 484 MB. Die 182 Dateien enthalten auch die Gebäudemodelle und Vorschaufilme für Grafenberg und die Seentour. Die Mac-App bringt sie mit. Wer das vollständige Paket bereits hat, kann es aus einem entpackten Verzeichnis oder von einer rsync-Adresse übernehmen.
 
 ```sh
 STROM_ASSETS=/Pfad/zum/Datenpaket npm run assets:sync
@@ -29,11 +29,11 @@ npm start
 
 Die Synchronisation prüft die Dateien gegen die Liste für das [öffentliche Paket](../scripts/assets-release.sha256) oder die [Entwicklung](../scripts/assets.sha256). Bei gleicher Fassung und gleichen Daten öffnet `npm start` die laufende App. Erst wenn der lokale Port frei ist und Strom ihn selbst belegt, darf es die Web-App neu bauen. Das schützt eine laufende Fahrt auch bei langsamer Antwort oder einem Doppelklick. Wer die Streckendaten erst nach dem Start ergänzt oder aktualisiert, speichert die Fahrt, beendet den bisherigen Server und startet mit `npm start` erneut. Ein Neuladen allein übernimmt die neuen Dateien nicht. Auch nach Änderungen am Quelltext zuerst die Fahrt speichern und dann neu bauen.
 
-Das Datenpaket 0.1.2 enthält für die fünf veröffentlichten Strecken [Aufnahmen bei drei Lichtstimmungen](../tools/welcome/README.md). Die Anleitungen für die [Grafenberger Bergrunde](../tools/welcome/README.md#grafenberger-bergrunde) und die [Paderborner Seentour](../tools/welcome/README.md#paderborner-seentour) beschreiben den Aufbau des Entwicklungspakets. Beim Blättern bleibt die 3D-Welt geschlossen. Ohne Film zeigt Strom das erste Bild oder eine verfügbare Aufnahme der Strecke. Fehlen auch die Fotos, erscheint eine Illustration mit dem Höhenprofil der Runde. Die Aufnahme zeigt eine charakteristische Stelle der Runde mit einem Beispieloutfit. Dein Startpunkt und deine Ausrüstung gelten in der echten 3D-Fahrt. Bei reduzierter Bewegung bleibt das erste Bild stehen. Für Paderborn ersetzen die neuen Aufnahmen die [früheren Vorschauen](../tools/welcome/README.md#paderborn) aus dem ersten Beitrag.
+Das Datenpaket 0.1.4 enthält für alle sieben Strecken [Aufnahmen bei drei Lichtstimmungen](../tools/welcome/README.md). Die Anleitungen für die [Grafenberger Bergrunde](../tools/welcome/README.md#grafenberger-bergrunde) und die [Paderborner Seentour](../tools/welcome/README.md#paderborner-seentour) beschreiben den Aufbau des Entwicklungspakets. Beim Blättern bleibt die 3D-Welt geschlossen. Ohne Film zeigt Strom das erste Bild oder eine verfügbare Aufnahme der Strecke. Fehlen auch die Fotos, erscheint eine Illustration mit dem Höhenprofil der Runde. Die Aufnahme zeigt eine charakteristische Stelle der Runde mit einem Beispieloutfit. Dein Startpunkt und deine Ausrüstung gelten in der echten 3D-Fahrt. Bei reduzierter Bewegung bleibt das erste Bild stehen. Für Paderborn ersetzen die neuen Aufnahmen die [früheren Vorschauen](../tools/welcome/README.md#paderborn) aus dem ersten Beitrag.
 
 ## Städte entdecken
 
-Auf [Strom entdecken](http://localhost:5190/entdecken/) fährt eine Radfahrerin durch vier Ansichten von Düsseldorf und Berlin. Beim Scrollen wechseln die Orte unter ihr. Weiter unten kannst du die fünf veröffentlichten Strecken in Düsseldorf, Berlin und Paderborn auf der Karte ansehen und ein Stück mitfahren. **App öffnen** führt zur Startseite. Für die [Ausgabe mit bewegter Umgebung und Film](../tools/entdecken/README.md) gibt es ein separates Medienpaket.
+Auf [Strom entdecken](http://localhost:5190/entdecken/) fährt eine Radfahrerin durch vier Ansichten von Düsseldorf und Berlin. Beim Scrollen wechseln die Orte unter ihr. Weiter unten kannst du alle sieben Strecken in Düsseldorf, Berlin und Paderborn auf der Karte ansehen und ein Stück mitfahren. **App öffnen** führt zur Startseite. Für die [Ausgabe mit bewegter Umgebung und Film](../tools/entdecken/README.md) gibt es ein separates Medienpaket.
 
 ## Die erste Fahrt
 
@@ -178,7 +178,7 @@ Zum Wiederherstellen im Zielbrowser unter **Dashboard → Sicherung → Sicherun
 
 - [Eine neue Stadt hinzufügen](Adding-a-city.md) und [Datenquellen](Data-sources.md), beide auf Englisch
 - [Architektur](Architektur.md)
-- [Änderungen in 0.1.3](releases/0.1.3.md), [Veröffentlichung](releases/README.md) und [Website](../produkt/README.md)
+- [Änderungen in 0.1.4](releases/0.1.4.md), [Veröffentlichung](releases/README.md) und [Website](../produkt/README.md)
 - [Stadtstrecken](../src/course/README.md), [Nordschleife](../src/long-course/README.md), [Grafenberger Bergrunde](../src/grafenberg-course/README.md), [Havelrunde](../src/havel-course/README.md) und [Paderborn](Paderborn.md)
 - [Trainingsauswertung](../src/trends/README.md) und [Testfahrten im Renderer](../tools/rides/README.md)
 - [Sicht- und Fahrkorridor](../tools/clearance/README.md) und [Tests der Aufzeichnung](../tools/endurance/README.md)

@@ -21,10 +21,28 @@ const table = /\.(json|csv)$/
 const listing =
   /^(data|sites?|water|layout|streets|plots|groves|farms|stoessensee|contours|.*[sS]urvey)\.ts$/
 
+// These route-specific coordinate tables live alongside the code that
+// transforms them. Include the local origin and axes with the coordinates.
+const routeTables = new Set([
+  'arag/junction.ts',
+  'grafenberg/b7Crossings.ts',
+  'grafenberg/duesselBridges.ts',
+  'grafenberg/islandCrossings.ts',
+  'grafenberg/parkJunctions.ts',
+  'grafenberg/simrock.ts',
+  'grafenberg/stadiumSteps.ts',
+  'grafenberg/tramIslands.ts',
+  'grafenberger-rennbahn/index.ts',
+  'loensstadion/index.ts',
+  'neuhaus/index.ts',
+  'paderborn/lakeField.ts',
+  'wolfsaap/index.ts',
+])
+
 export function mapData(source) {
   return readdirSync(source, { recursive: true })
     .map(String)
-    .filter((file) => table.test(file) || listing.test(basename(file)))
+    .filter((file) => table.test(file) || listing.test(basename(file)) || routeTables.has(file))
     .sort()
 }
 
@@ -40,7 +58,9 @@ aus Luftbildern (2024) von Geobasis NRW (DL-DE Zero 2.0).
 Lizenz dieser Datensammlung: Open Database License (ODbL) 1.0,
 https://opendatacommons.org/licenses/odbl/1-0/
 
-Die Lizenz gilt für die Daten in diesem Archiv. Der übrige Programmcode von Strom gehört nicht dazu.
+Die ODbL gilt für die Daten in diesem Archiv. Einige Tabellen sind zusammen mit ihren
+Umrechnungen und Darstellungsfunktionen enthalten. Der Programmcode steht unter der
+GNU AGPL 3.0 oder neuer. Der Lizenztext liegt in der Datei Lizenzen.html neben diesem Archiv.
 
 Die Ordner entsprechen den Orten im Spiel. JSON und CSV sind Tabellen. In den TypeScript-Dateien
 stehen Listen mit Koordinaten in Metern, bezogen auf einen lokalen Ursprung der jeweiligen Stadt.
@@ -55,6 +75,11 @@ export function writeLicenses(project, runtime, target) {
     const folder = join(project, 'node_modules', name)
     const { version, license } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
     return { name: `${name} ${version}`, license, text: readFileSync(join(folder, 'LICENSE'), 'utf8') }
+  })
+  texts.unshift({
+    name: 'Strom',
+    license: 'AGPL-3.0-or-later',
+    text: readFileSync(join(project, 'LICENSE'), 'utf8'),
   })
   texts.push({
     name: 'Node.js ' + basename(runtime),

@@ -12,6 +12,15 @@ const site = resolve(input)
 const report = resolve(output)
 await mkdir(report)
 const { version } = JSON.parse(await readFile(new URL('download.json', import.meta.url), 'utf8'))
+const rides = [
+  ['grafenberg', 'grafenberg'],
+  ['seentour', 'seentour'],
+  ['city', 'rheinrunde'],
+  ['long', 'rheinschleife'],
+  ['north', 'loericker'],
+  ['havel', 'havelrunde'],
+  ['haxterberg', 'haxterberg'],
+]
 const prefix = 'https://strom.test/strom/'
 const errors = new Set()
 const types = {
@@ -121,13 +130,25 @@ try {
           .map((el) => el.className + ' / ' + el.textContent.slice(0, 32)),
       )
       for (const el of overflow) errors.add([width, l, 'overflow', el].join(' '))
-      assert.deepEqual(await page.locator('.route').evaluateAll((nodes) => nodes.map((el) => el.id)), [
-        'city',
-        'long',
-        'north',
-        'havel',
-        'haxterberg',
-      ])
+      const de = l === 'de'
+      assert.equal(
+        await page.locator('#strecken h2 span:visible').textContent(),
+        de ? 'Drei Städte, sieben Runden' : 'Three cities, seven loops',
+      )
+      assert.ok(
+        (await page.locator('meta[name=description]').getAttribute('content')).includes(
+          de ? 'Sieben' : 'Seven',
+        ),
+      )
+      assert.deepEqual(
+        await page.locator('.route').evaluateAll((nodes) => nodes.map((el) => el.id)),
+        rides.map(([id]) => id),
+      )
+      const maps = await page
+        .locator('.route svg path')
+        .evaluateAll((paths) => paths.map((p) => p.getAttribute('d')))
+      assert.equal(new Set(maps).size, rides.length)
+      for (const d of maps) assert.match(d, /^M[\d. L]+Z$/)
       assert.match(await page.locator('.scene video').first().getAttribute('aria-label'), /Düsseldorf/i)
       assert.deepEqual(
         await page
@@ -137,20 +158,39 @@ try {
       )
       assert.match(await page.locator('.wide').getAttribute('aria-label'), /promenade/i)
       assert.equal(await page.locator('.wide').getAttribute('data-poster'), 'medien/sonne.jpg')
-      const note = (await page.locator('#haxterberg').innerText()).replace(/\s+/g, ' ')
-      assert.ok(
-        note.includes((l === 'de' ? '24,5' : '24.5') + ' km') &&
-          note.includes('248 m') &&
-          note.includes('David'),
-        note,
-      )
+      assert.equal(await page.locator('.route .new').count(), 2)
+      for (const [id, title, km, ascent, pr] of [
+        ['grafenberg', 'Grafenberger Bergrunde', '22.0', 165, 3],
+        ['seentour', 'Paderborner Seentour', '25.9', 66, 2],
+        ['haxterberg', 'Haxterberg und Almetal', '24.5', 248, 1],
+      ]) {
+        const card = page.locator('#' + id)
+        assert.equal(await card.locator('h3').textContent(), title)
+        assert.deepEqual(await card.locator('b').allInnerTexts(), [
+          (de ? km.replace('.', ',') : km) + ' km',
+          ascent + ' m ↑',
+        ])
+        assert.match(await card.locator('.credit').innerText(), /David/)
+        assert.equal(
+          await card.locator('.credit').getAttribute('href'),
+          'https://github.com/jwckr/strom/pull/' + pr,
+        )
+        if (id !== 'haxterberg') {
+          assert.equal(
+            await card.locator('.new span:visible').textContent(),
+            de ? 'Neu in 0.1.4' : 'New in 0.1.4',
+          )
+          const label = await card.locator('video').getAttribute('aria-label')
+          assert.match(label, de ? /^(Auf der|Fahrt am)/ : /^(Climbing|Riding)/)
+        }
+      }
+      const releases = 'https://github.com/jwckr/strom/releases'
+      const dmg = `${releases}/download/v${version}/Strom-${version}.dmg`
+      assert.equal(await page.locator('#download').getAttribute('href'), dmg)
+      assert.equal(await page.locator('#laden a[href$=".sha256"]').getAttribute('href'), dmg + '.sha256')
       assert.equal(
-        await page.locator('.credit').getAttribute('href'),
-        'https://github.com/jwckr/strom/pull/1',
-      )
-      assert.equal(
-        await page.locator('#download').getAttribute('href'),
-        'https://github.com/jwckr/strom/releases/download/v' + version + '/Strom-' + version + '.dmg',
+        await page.locator('#laden a[href*="/tag/"]').getAttribute('href'),
+        `${releases}/tag/v${version}`,
       )
     }
     await checkLayout(lang)
@@ -268,14 +308,15 @@ try {
       await verify(opening[i - 1])
       assert.equal(await scenes.nth(i).evaluate((scene) => getComputedStyle(scene).visibility), 'hidden')
     }
-    for (const [id, name] of [
-      ['city', 'rheinrunde'],
-      ['long', 'rheinschleife'],
-      ['north', 'loericker'],
-      ['havel', 'havelrunde'],
-      ['haxterberg', 'haxterberg'],
-    ]) {
+    for (const [id, name] of rides) {
       await move('#' + id)
+      const base = 'medien/' + name
+      assert.deepEqual(
+        await page
+          .locator('#' + id + ' video')
+          .evaluate(({ dataset: d }) => [d.poster, d.kleinSrc, d.src, d.grossSrc]),
+        [base + '.jpg', base + '-klein.mp4', base + '.mp4', base + '-gross.mp4'],
+      )
       await verify(name)
       await snap(id === 'haxterberg' ? 'markt' : id)
     }

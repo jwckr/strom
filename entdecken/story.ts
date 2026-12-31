@@ -2,14 +2,16 @@ import { filmEdition } from './scenes'
 import routes from './routes.json'
 import type { Language } from './language'
 
-// Both editions use the Paderborn movie from the ride. The separate film pack
-// predates this loop and still supplies its original four previews.
+// The optional film pack only supplies its original four route previews.
+const filmRoutes = new Set(['city', 'north', 'long', 'havel'])
 const routePreviews = {
   city: 'city-day',
   north: 'north-sunset',
   long: 'long-dusk',
   havel: 'havel-day',
   haxterberg: 'haxterberg-day',
+  grafenberg: 'grafenberg-day',
+  seentour: 'seentour-sunset',
 }
 const missing = new Set<string>(import.meta.env.STROM_MISSING_SCENES ?? [])
 function mediaPath(key: string, suffix: string) {
@@ -36,6 +38,14 @@ const descriptions = {
   haxterberg: {
     de: 'Vom Paderborner Markt hinauf zum Flugplatz, vorbei an Schloß Hamborn und durchs Almetal zurück.',
     en: 'Climb from Paderborn’s market square to the airfield, pass Schloß Hamborn and return through the Alme valley.',
+  },
+  grafenberg: {
+    de: 'Hinauf zur Galopprennbahn, über die Bergische Landstraße nach Knittkuhl und durch den Aaper Wald bergab.',
+    en: 'Climb to the racecourse, follow Bergische Landstraße to Knittkuhl and descend through the Aaper Wald.',
+  },
+  seentour: {
+    de: 'Vom Maspernplatz zum Lippesee und über Schloss Neuhaus am Padersee entlang zurück.',
+    en: 'Ride from Maspernplatz to the Lippesee, then return past Schloss Neuhaus and along the Padersee.',
   },
 }
 
@@ -350,7 +360,7 @@ export function mountStory(onPreview: (active: boolean) => void) {
     get('.selected p').textContent = info[language]
     get('.selected .km').textContent = format(route.km)
     get('.selected .up').textContent = String(route.rise)
-    const separate = filmEdition && route.id !== 'haxterberg'
+    const separate = filmEdition && filmRoutes.has(route.id)
     const key = separate ? 'strecke-' + route.id : routePreviews[route.id as keyof typeof routePreviews]
     const src = mediaPath(key, separate ? '.webp' : '.jpg')
     const frame = cover.parentElement!
