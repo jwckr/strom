@@ -95,3 +95,24 @@ for (const width of [1440, 390]) {
     },
   )
 }
+
+test('a panorama outage leaves a static title and a working local app link', async ({ page }) => {
+  const format = { width: 390, height: 844 }
+  await page.setViewportSize(format)
+  await page.route('**/panorama/*', (r) => r.fulfill({ status: 404 }))
+  await page.goto('/entdecken/')
+  await expect(page.locator('.caption')).toBeHidden()
+  await expect(page.locator('.cyclist')).toBeHidden()
+  await expect(page.locator('.stage footer button:visible')).toHaveCount(0)
+  await expect(page.locator('.stage .locale')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Strom Urban Indoor Cycling/i })).toBeVisible()
+  expect(await page.evaluate(() => document.querySelector('.journey')!.clientHeight)).toBe(format.height)
+  const open = page.getByRole('link', { name: 'App öffnen' })
+  await expect(open).toHaveAttribute('href', '/')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.locale')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(open).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Startseite' })).toBeVisible()
+})
