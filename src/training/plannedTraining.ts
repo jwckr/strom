@@ -3,6 +3,7 @@ import { minimumLimit, pacingBounds, planProblems, signalBounds, type Plan } fro
 import { copyPhase } from '../workout/plan'
 import type { Profile } from './profile'
 import { personalBands, pulseBandOrder, type PulseBand } from './pulseBands'
+import { validForecast, type PulseForecast } from './pulseHistory'
 
 export const quickPulse = { start: 75, limit: 110, cooldown: 40 } as const
 const fields = ['start', 'warmupW', 'cooldownW', 'limit'] as const
@@ -11,8 +12,17 @@ export type PlanChoice = {
   band?: PulseBand
   manual: Partial<Record<(typeof fields)[number], true>>
 }
-export type PlannedTraining = { plan: Plan; limit?: number; choice: PlanChoice }
+export type PlannedTraining = {
+  plan: Plan
+  limit?: number
+  choice: PlanChoice
+  /** What the own rides said about this goal when its watts were filled in. */
+  forecast?: PulseForecast
+  /** Taken over from an earlier ride, not yet looked at for this one. Its watts may follow newer rides. */
+  repeat?: true
+}
 const key = 'strom.next-workout.1'
+const lastKey = 'strom.last-training.1'
 export const validLimit = (limit: number, plan?: Plan) =>
   Number.isInteger(limit) &&
   limit >= (plan?.main.goal.kind === 'pulse' ? pacingBounds.minPulseWatts : 1) &&
@@ -21,7 +31,12 @@ export const validLimit = (limit: number, plan?: Plan) =>
 export const approvalMinimum = ({ minW, stepW }: PowerRange, pulse: boolean) =>
   Math.max(1, minimumLimit({ minWatts: minW, stepWatts: stepW }, pulse))
 
-export function proposal(plan: Plan, limit?: number, choice?: PlanChoice): PlannedTraining {
+export function proposal(
+  plan: Plan,
+  limit?: number,
+  choice?: PlanChoice,
+  forecast?: PulseForecast,
+): PlannedTraining {
   // Keep the accepted, numeric plan only. The editor also holds strings and interim suggestions.
   const manual: PlanChoice['manual'] = {}
   for (const field of fields) if (choice?.manual[field] === true) manual[field] = true
@@ -34,7 +49,33 @@ export function proposal(plan: Plan, limit?: number, choice?: PlanChoice): Plann
     },
     limit,
     choice: { band, manual },
+    ...(forecast && plan.main.goal.kind === 'pulse' && { forecast }),
   }
+}
+
+export const hasOwnWatts = ({ manual }: PlanChoice) => fields.some((field) => manual[field])
+
+/** Expected watts of the main part. A lower limit of the rider wins. */
+export const expectedWatts = (forecast: PulseForecast, limit = Infinity) =>
+  Math.min(forecast.watts, limit)
+
+/** New watts for a training that is ridden again. What the rider typed stays. Without usable rides the
+ * old estimate has expired, so only the cautious defaults remain. */
+export function repeatTraining(current: PlannedTraining, forecast?: PulseForecast): PlannedTraining {
+  const { plan, choice, limit } = current
+  const goal = plan.main.goal
+  if (goal.kind !== 'pulse' || hasOwnWatts(choice)) return current
+  if (forecast && JSON.stringify(forecast) === JSON.stringify(current.forecast)) return current
+  if (!forecast && !current.forecast) return current
+  const next = proposal(plan, limit, choice, forecast)
+  next.repeat = true
+  next.limit = forecast?.limitW ?? quickPulse.limit
+  const startWatts = forecast?.watts ?? quickPulse.start
+  next.plan.main.goal = { ...goal, startWatts }
+  const { warmup, cooldown } = next.plan
+  if (warmup?.goal.kind === 'power') warmup.goal.watts = startWatts
+  if (cooldown?.goal.kind === 'power') cooldown.goal.watts = forecast?.cooldownW ?? quickPulse.cooldown
+  return next
 }
 
 /** A change of profile must not preserve a high historical estimate from a different range. */
@@ -57,6 +98,8 @@ export function followZone(current: PlannedTraining, profile: Profile): PlannedT
     fresh.plan.warmup.goal.watts = Math.min(fresh.plan.warmup.goal.watts, startWatts)
   if (!manual.limit && !manual.start && limit !== undefined)
     fresh.limit = Math.min(limit, quickPulse.limit)
+  // The accepted watts belonged to other limits, so the rides may suggest new ones.
+  fresh.repeat = true
   return fresh
 }
 
@@ -79,9 +122,45 @@ export function rememberProposal(p?: PlannedTraining) {
 export function readProposal(): PlannedTraining | undefined {
   if (typeof window === 'undefined') return
   try {
-    const raw = window.sessionStorage.getItem(key)
+    return parseTraining(window.sessionStorage.getItem(key))
+  } catch {
+    return
+  }
+}
+
+type LastTraining = { training: PlannedTraining; next: boolean }
+/** The training of the latest ride, across sessions. It never contains a permission. `next` is false
+ * once the rider removed it. Then it only fills the form. */
+export function readLastTraining(): LastTraining | undefined {
+  if (typeof window === 'undefined') return
+  try {
+    const raw = window.localStorage.getItem(lastKey)
+    const training = parseTraining(raw)
+    if (training)
+      return { training: { ...training, repeat: true }, next: JSON.parse(raw!).next === true }
+  } catch {
+    return
+  }
+}
+
+export function rememberLastTraining(training: PlannedTraining, next = true) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(lastKey, JSON.stringify({ ...training, next }))
+  } catch {
+    // An outdated training must not come back in place of this one.
+    try {
+      window.localStorage.removeItem(lastKey)
+    } catch {
+      /* Storage is disabled. */
+    }
+  }
+}
+
+function parseTraining(raw: string | null): PlannedTraining | undefined {
+  try {
     if (!raw || raw.length > 4096) return
-    const { plan, choice, limit } = JSON.parse(raw) as PlannedTraining
+    const { plan, choice, limit, forecast, repeat } = JSON.parse(raw) as PlannedTraining
     if (!plan?.main || !choice?.manual || typeof choice.manual !== 'object' || planProblems(plan).length)
       return
     if (choice.band !== undefined && !pulseBandOrder.includes(choice.band)) return
@@ -105,7 +184,9 @@ export function readProposal(): PlannedTraining | undefined {
     // a new choice instead of replacing that ceiling with a higher default.
     if (limit !== undefined && !validLimit(limit, plan))
       return proposal(plan, undefined, { ...choice, manual: { ...choice.manual, limit: true } })
-    return proposal(plan, limit, choice)
+    const read = proposal(plan, limit, choice, validForecast(forecast))
+    if (repeat === true) read.repeat = true
+    return read
   } catch {
     return
   }

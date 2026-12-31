@@ -59,6 +59,9 @@ export const goalLabel = (goal: Goal) =>
     : goal.kind === 'power'
       ? goal.watts + ' W'
       : goal.min + '–' + goal.max + ' bpm'
+/** `undefined` with an open main part. */
+export const plannedSeconds = ({ warmup, main, cooldown }: Plan) =>
+  main.seconds && (warmup?.seconds ?? 0) + main.seconds + (cooldown?.seconds ?? 0)
 // A single fixed value can be the displayed ceiling. Pulse control needs a separate personal choice.
 export const proposalLimit = (goal: Goal) =>
   goal.kind === 'power' && goal.watts <= FIRST_TARGET_LIMIT_W ? String(goal.watts) : ''

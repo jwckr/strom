@@ -127,6 +127,10 @@ Auf der Startseite öffnet **Freie Fahrt** oder das eingestellte Ziel die Traini
 
 Für ein Training mit Vorgabe wählst du ein Wattziel oder einen Pulsbereich. Unter **Einstellungen → Training → Alle Pulszonen** kannst du deine eigenen Grenzen für die Zonen 1 bis 5 speichern. Für die Pulsregelung braucht Strom ein aktuelles Pulssignal. Warm-up und Cooldown sind optional.
 
+Bei einem Pulsziel füllt Strom die Watt aus deinen eigenen Fahrten vor. **≈ 115 W** ist die erwartete Leistung im Hauptteil. Darunter steht, aus wie vielen Fahrten sie stammt. Ohne passende Fahrt beginnt der Plan vorsichtig. Was du selbst einträgst, bleibt stehen, auch beim nächsten Mal. **Vorschlag** setzt die Werte wieder auf die Schätzung. Nach der Fahrt vergleicht die Auswertung erwartete und gefahrene Watt.
+
+Strom merkt sich Ziel und Dauer deines letzten Trainings und wählt beides beim nächsten Start vor. Entfernst du den Plan, bleibt es bei der freien Fahrt. Die Freigabe der Rolle wird nie gespeichert.
+
 ### Vor dem Losfahren
 
 - **Freigeben & fahren** erlaubt Strom, für dieses Workout die Leistung auf einer kompatiblen FTMS-Rolle zu regeln. Prüfe vorher die Wattgrenze und den Startwert. Strom gibt die erste Wattzahl vor, sobald du trittst und die nötigen Messwerte vorliegen.

@@ -419,7 +419,7 @@ function PlanForm({ ride, view, close }: Props & { view?: WorkoutView }) {
     const result = setup ? parseSetup(setup) : readPlan(draft)
     if (!result.ok) return show(result)
     if (!ride.session) {
-      if (!ride.plan(result.plan, setup && Number(setup.limit), setup))
+      if (!ride.plan(result.plan, setup && Number(setup.limit), setup, setup?.forecast))
         return show({
           message: t('Das Ziel konnte nicht übernommen werden.', 'The goal could not be applied.'),
         })

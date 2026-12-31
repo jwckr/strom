@@ -2,7 +2,9 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it, vi } from 'vitest'
 import { RideEngine, type Reading } from '../ride'
 import { Journal, type Activity, type Entry } from '../storage/journal'
-import { pulseHistory } from './pulseHistory'
+import { guidedPacing } from '../workout'
+import { rig } from '../workout/testing'
+import { pulseHistory, validForecast } from './pulseHistory'
 
 // Entirely synthetic. One reading per active second.
 type Second = (second: number) => Reading
@@ -45,69 +47,144 @@ function log(...rides: Activity[]) {
     load: vi.fn(async (id: string) => rides.find((r) => r.entry.id === id)!),
   }
 }
-const suggest = (...rides: Activity[]) => pulseHistory(log(...rides), zone)
+/** The day of the synthetic rides. */
+const today = Date.UTC(2026, 0, 11)
+const look = (journal: Parameters<typeof pulseHistory>[0], target = zone, signal?: AbortSignal) =>
+  pulseHistory(journal, target, signal, today)
+const suggest = (...rides: Activity[]) => look(log(...rides))
 
-describe('a suggestion from own rides', () => {
-  it('begins below a steady quarter of an hour and ends at its level', async () => {
-    expect(await suggest(ride([[15, example]]))).toEqual({ startW: 85, limitW: 105, rides: 1 })
-    const narrow = { min: 135, max: 145 }
-    expect(await pulseHistory(log(ride([[15, example]])), narrow)).toMatchObject({ limitW: 105 })
+const at = (watts: number) => ({ watts, limitW: watts + 10 })
+
+describe('a forecast from own rides', () => {
+  it('takes what was ridden in the middle of the zone and leaves room above', async () => {
+    expect(await suggest(ride([[15, steady(110, 140)]]))).toEqual({
+      ...at(110),
+      cooldownW: 55,
+      rides: 1,
+      latest: Date.UTC(2026, 0, 10),
+      rough: false,
+    })
   })
 
-  it('lowers a proposal by one step after short excursions close to the top of the band', async () => {
-    // Just over a fifth of the settled interval slightly above the goal, then in range again.
-    const series =
-      (n: number, above: number, end = false): Second =>
-      (s) => ({
-        powerW: s < 540 ? 110 : 105,
-        heartRateBpm: (s >= 260 && s < 260 + n) || (end && s >= 1020) ? above : 144,
-      })
-    expect(await suggest(ride([[18, series(212, 154)]]))).toEqual({ startW: 80, limitW: 100, rides: 1 })
-    expect(await suggest(ride([[18, series(212, 160)]]))).toBeUndefined()
-    expect(await suggest(ride([[18, series(212, 153, true)]]))).toBeUndefined()
-    expect(await suggest(ride([[18, series(350, 152)]]))).toBeUndefined()
+  it('moves up a little for a low pulse and further down for a high one', async () => {
+    expect(await suggest(ride([[15, steady(110, 125)]]))).toMatchObject(at(125))
+    expect(await suggest(ride([[15, steady(110, 150)]]))).toMatchObject(at(90))
+    // A pulse that keeps climbing counts with its later part.
+    expect(await suggest(ride([[15, example]]))).toMatchObject(at(95))
+  })
+
+  it('questions a limit that was too low, and names the result rough', async () => {
+    const low = ride([[15, steady(110, 100)]])
+    expect(await suggest(low)).toMatchObject({ ...at(150), rides: 1, rough: true })
+    // Any ride near the zone is better evidence, even an older one.
+    expect(await suggest(low, ride([[15, steady(180, 140)]]))).toMatchObject({
+      ...at(180),
+      rides: 1,
+      rough: false,
+    })
   })
 
   it('reads a ride back from the real journal', async () => {
     const journal = new Journal('pulse-history-' + crypto.randomUUID())
     const { entry, samples } = ride([[15, example]])
     await journal.append(entry, { ...entry.state, samples }, 'open', 0)
-    expect(await pulseHistory(journal, zone)).toBeUndefined()
+    expect(await look(journal, zone)).toBeUndefined()
     await journal.append(entry, entry.state, 'saved', 1, samples)
-    expect(await pulseHistory(journal, zone)).toEqual({ startW: 85, limitW: 105, rides: 1 })
+    expect(await look(journal, zone)).toMatchObject({ ...at(95), rides: 1 })
   })
 
-  it('never derives one zone from another', async () => {
+  it('never takes the watts of a much harder ride for an easy zone', async () => {
     const journal = log(ride([[20, steady(110, 140)]]))
-    expect(await pulseHistory(journal, { min: 150, max: 165 })).toBeUndefined()
-    expect(await pulseHistory(journal, { min: 110, max: 125 })).toBeUndefined()
+    expect(await look(journal, { min: 100, max: 125 })).toBeUndefined()
   })
 
-  it('takes a typical level rather than the highest, and starts below all of them', async () => {
+  it('takes a typical level rather than the highest', async () => {
     const rides = [150, 100, 120].map((watts) => ride([[15, steady(watts, 140)]]))
-    expect(await suggest(...rides)).toEqual({ startW: 80, limitW: 120, rides: 3 })
-    expect(await suggest(...rides.slice(0, 2))).toEqual({ startW: 80, limitW: 100, rides: 2 })
+    expect(await suggest(...rides)).toMatchObject({ ...at(120), rides: 3 })
+    expect(await suggest(...rides.slice(0, 2))).toMatchObject({ ...at(100), rides: 2 })
     const both = ride([
-      [12, steady(100, 132)],
-      [12, steady(140, 145)],
+      [12, steady(100, 140)],
+      [12, steady(140, 140)],
     ])
-    expect(await suggest(both)).toEqual({ startW: 80, limitW: 100, rides: 1 })
+    expect(await suggest(both)).toMatchObject({ ...at(100), rides: 1 })
   })
 
-  it('stays within 200 W and above the least the pulse control can hold', async () => {
-    expect(await suggest(ride([[15, steady(290, 140)]]))).toEqual({ startW: 160, limitW: 200, rides: 1 })
-    expect(await suggest(ride([[15, steady(28, 140)]]))).toBeUndefined()
+  it('stays within the first target of a trainer and above the least the pulse control can hold', async () => {
+    expect(await suggest(ride([[15, steady(290, 140)]]))).toMatchObject(at(290))
+    expect(await suggest(ride([[15, steady(450, 140)]]))).toMatchObject(at(390))
+    expect(await suggest(ride([[15, steady(20, 140)]]))).toBeUndefined()
+  })
+})
+
+/** Rides under the real pulse control, each with the forecast of the ones before. The rider is a
+ * simple synthetic model, so this shows that the two fit together and nothing about real people. */
+describe('ride after ride with the pulse control', () => {
+  type Body = { rest: number; perWatt: number; seconds: number; drift: number }
+  function guided(body: Body, startWatts: number, limitW: number, day: number) {
+    const course = rig({
+      warmup: { goal: { kind: 'power', watts: startWatts }, seconds: 300 },
+      main: { goal: { kind: 'pulse', ...zone, startWatts, pacing: guidedPacing }, seconds: 1800 },
+    })
+    let bpm = body.rest + 10
+    course.set({ heartRateBpm: bpm })
+    const device = { minWatts: 5, maxWatts: 600, stepWatts: 5 }
+    const program = { restart: true, easyMaxBpm: zone.min - 1 }
+    expect(course.engage({ acceptedMaxWatts: limitW, device, program })).toBeUndefined()
+    const activity = ride([
+      [
+        35,
+        (s) => {
+          const powerW = course.watts! + ((s * 7) % 5) - 2
+          const settled = body.rest + day + body.perWatt * powerW + (body.drift * s) / 600
+          bpm += (settled - bpm) / body.seconds
+          course.set({ powerW, heartRateBpm: Math.round(bpm) })
+          course.ride(1, 1)
+          return { powerW, heartRateBpm: Math.round(bpm) }
+        },
+      ],
+    ])
+    const main = activity.samples.slice(300)
+    return {
+      activity,
+      watts: main.reduce((sum, s) => sum + s.powerW, 0) / main.length,
+      above: main.filter((s) => s.heartRateBpm! > zone.max).length / main.length,
+    }
+  }
+
+  it.each([
+    ['an average rider', { rest: 70, perWatt: 0.55, seconds: 70, drift: 1.5 }],
+    ['a light rider', { rest: 75, perWatt: 0.85, seconds: 90, drift: 2 }],
+    ['a strong rider far above the first limit', { rest: 55, perWatt: 0.36, seconds: 50, drift: 1 }],
+  ])('settles for %s and predicts the ride', async (_, body) => {
+    const rides: Activity[] = []
+    const days = [0, 3, -3, 2, -2, 3, 0, -3]
+    for (const [i, day] of days.entries()) {
+      const forecast = await suggest(...rides)
+      const next = guided(body, forecast?.watts ?? 75, forecast?.limitW ?? 110, day)
+      rides.unshift(next.activity)
+      expect(next.above).toBeLessThan(0.05)
+      if (i < 5) continue
+      expect(forecast!.rough).toBe(false)
+      expect(Math.abs(next.watts - forecast!.watts)).toBeLessThanOrEqual(12)
+    }
   })
 })
 
 describe('what does not count', () => {
+  it('forgets rides from before a long break', async () => {
+    const old = ride([[15, example]], { startedAt: today - 91 * 86_400_000 })
+    const journal = log(old)
+    expect(await look(journal)).toBeUndefined()
+    expect(journal.load).not.toHaveBeenCalled()
+  })
+
   it('ignores demos, open rides, short rides and rides without a pulse', async () => {
     const journal = log(
       ride([[15, example]], { source: 'demo' }),
       ride([[15, example]], { status: 'open' }),
       ride([[9, example]]),
     )
-    expect(await pulseHistory(journal, zone)).toBeUndefined()
+    expect(await look(journal, zone)).toBeUndefined()
     expect(journal.load).not.toHaveBeenCalled()
     expect(await suggest(ride([[15, steady(110)]]))).toBeUndefined()
   })
@@ -129,9 +206,9 @@ describe('what does not count', () => {
       powerW: s % 60 === 30 ? 900 : 110,
       heartRateBpm: s % 60 === 40 ? 230 : 140,
     })
-    expect(await suggest(ride([[15, spikes]]))).toEqual({ startW: 85, limitW: 110, rides: 1 })
+    expect(await suggest(ride([[15, spikes]]))).toMatchObject(at(110))
     const drops: Second = (s) => ({ powerW: s % 60 < 5 ? 0 : 120, heartRateBpm: 140 })
-    expect(await suggest(ride([[15, drops]]))).toMatchObject({ limitW: 110 })
+    expect(await suggest(ride([[15, drops]]))).toMatchObject(at(110))
   })
 
   it.each([10, 15, 30, 60, 240, 480])('ignores intervals of %i seconds', async (length) => {
@@ -142,7 +219,7 @@ describe('what does not count', () => {
     expect(await suggest(ride([[40, intervals]]))).toBeUndefined()
   })
 
-  it('ignores a ramp and a pulse that has not settled or leaves the zone', async () => {
+  it('ignores a ramp and a pulse that has not settled or runs far above the zone', async () => {
     const ramp: Second = (s) => ({ powerW: 60 + s / 12, heartRateBpm: 140 })
     expect(await suggest(ride([[20, ramp]]))).toBeUndefined()
     // In the zone only while the pulse is still catching up with the power.
@@ -158,7 +235,7 @@ describe('what does not count', () => {
       { min: 150, max: 130 },
       { min: NaN, max: 150 },
     ])
-      expect(await pulseHistory(journal, target)).toBeUndefined()
+      expect(await look(journal, target)).toBeUndefined()
     expect(journal.list).not.toHaveBeenCalled()
   })
 })
@@ -167,7 +244,7 @@ describe('reading the journal', () => {
   it('reads few rides, one at a time and the newest first', async () => {
     const many = Array.from({ length: 12 }, () => ride([[15, example]]))
     const useful = log(...many)
-    expect(await pulseHistory(useful, zone)).toMatchObject({ rides: 3 })
+    expect(await look(useful, zone)).toMatchObject({ rides: 3 })
     expect(useful.load.mock.calls.flat()).toEqual(many.slice(0, 3).map((r) => r.entry.id))
 
     const useless = log(...many)
@@ -179,7 +256,7 @@ describe('reading the journal', () => {
       reading--
       return read(id)
     })
-    expect(await pulseHistory(useless, { min: 60, max: 80 })).toBeUndefined()
+    expect(await look(useless, { min: 60, max: 80 })).toBeUndefined()
     expect(useless.load).toHaveBeenCalledTimes(8)
   })
 
@@ -194,13 +271,13 @@ describe('reading the journal', () => {
       if (id === broken.entry.id) throw new Error('damaged')
       return read(id)
     })
-    expect(await pulseHistory(journal, zone)).toEqual({ startW: 85, limitW: 105, rides: 1 })
+    expect(await look(journal, zone)).toMatchObject({ ...at(95), rides: 1 })
   })
 
   it('stops with the reason of the signal, even if the read then fails', async () => {
     const reason = new Error('another rider')
     const before = log(ride([[15, example]]))
-    await expect(pulseHistory(before, zone, AbortSignal.abort(reason))).rejects.toBe(reason)
+    await expect(look(before, zone, AbortSignal.abort(reason))).rejects.toBe(reason)
     expect(before.list).not.toHaveBeenCalled()
 
     const listing = new AbortController()
@@ -210,7 +287,7 @@ describe('reading the journal', () => {
       listing.abort(reason)
       return rides
     })
-    await expect(pulseHistory(listed, zone, listing.signal)).rejects.toBe(reason)
+    await expect(look(listed, zone, listing.signal)).rejects.toBe(reason)
     expect(listed.load).not.toHaveBeenCalled()
 
     const loading = new AbortController()
@@ -219,7 +296,20 @@ describe('reading the journal', () => {
       loading.abort(reason)
       throw new Error('closed')
     })
-    await expect(pulseHistory(loaded, zone, loading.signal)).rejects.toBe(reason)
+    await expect(look(loaded, zone, loading.signal)).rejects.toBe(reason)
     expect(loaded.load).toHaveBeenCalledTimes(1)
   })
+})
+
+it('reads back only a complete stored forecast', () => {
+  const kept = { watts: 110, limitW: 120, cooldownW: 55, rides: 2, latest: today, rough: false }
+  expect(validForecast(JSON.parse(JSON.stringify(kept)))).toEqual(kept)
+  for (const wrong of [
+    { watts: 130 },
+    { watts: '110' },
+    { limitW: 900 },
+    { rides: 0 },
+    { latest: null },
+  ])
+    expect(validForecast({ ...kept, ...wrong } as typeof kept)).toBeUndefined()
 })

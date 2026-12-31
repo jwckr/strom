@@ -8,7 +8,7 @@ import type { Entry, Source } from '../storage/journal'
 import type { Panel } from './Hud'
 import { IconButton, Switch } from './shared'
 import { MenuBar } from './MenuBar'
-import { goalLabel } from './trainingEditor'
+import { goalLabel, plannedSeconds } from './trainingEditor'
 import {
   ArrowRight,
   MapTrifold,
@@ -179,7 +179,12 @@ export function Home(props: HomeProps) {
   useMenuReturn(page, canvas, away, welcome, lanesNow)
   const aim = readGoal(goal, course, pace)
   const planned = ride.plannedWorkout?.main.goal
-  const mode = planned ? goalLabel(planned) : t('Freie Fahrt', 'Free ride')
+  const zone = ride.plannedChoice?.band
+  const planSeconds = ride.plannedWorkout ? plannedSeconds(ride.plannedWorkout) : undefined
+  const mode = planned
+    ? (zone ? 'Zone ' + zone : goalLabel(planned)) +
+      (zone && planSeconds ? ' · ' + Math.round(planSeconds / 60) + ' min' : '')
+    : t('Freie Fahrt', 'Free ride')
   const removePlan = t('Trainingsplan entfernen', 'Remove training plan')
   const startM = ride.plannedStart(shown.id)
   const startName = placeText(coursePoint(shown, startM))

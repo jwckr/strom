@@ -245,6 +245,14 @@ export default function App({ ride }: { ride: Workout }) {
       window.removeEventListener('focus', refresh)
     }
   }, [ride, ride.session, panel, flash])
+  // Before the start screen opens, never while its numbers are being read. A ride that just ended counts.
+  const { plannedWorkout } = ride
+  useEffect(() => {
+    if (ride.session || starting || panel === 'training') return
+    const controller = new AbortController()
+    void ride.refreshForecast(controller.signal)
+    return () => controller.abort()
+  }, [ride, ride.session, starting, panel, plannedWorkout])
   const fullscreenSwitch = useCallback(() => {
     const promise = document.fullscreenElement
       ? document.exitFullscreen?.()

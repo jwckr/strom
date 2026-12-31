@@ -27,6 +27,8 @@ export interface Session {
   /** `workout` was unusable when the ride went on without it. It stays as it was and is never used
    * again, even once the ride has caught up with its clock. */
   workoutRejected?: true
+  /** Watts of the pulse goal that were expected before the start, as shown to the rider. */
+  forecastW?: number
 }
 
 export interface Entry extends Session {

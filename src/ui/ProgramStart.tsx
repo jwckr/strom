@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { FIRST_TARGET_LIMIT_W } from '../sensors'
-import { approvalMinimum } from '../training/plannedTraining'
+import { approvalMinimum, expectedWatts } from '../training/plannedTraining'
 import { personalBands } from '../training/pulseBands'
 import type { Workout } from '../training/session'
 import type { DriveRefusal } from '../training/trainerDrive'
 import type { Plan } from '../workout'
 import { ArrowRight, Heartbeat, Lightning, SlidersHorizontal } from './icons'
+import { forecastSource } from './forecastText'
 import { easyPulseLimit, firstPower, outlineForTrainer } from './planSetup'
 import { reasonText, refusalText } from './PowerPanel'
 import { TrainingOutline } from './QuickChoices'
@@ -42,6 +43,7 @@ export function ProgramStart({
   const pulse = goal.kind === 'pulse'
   const bands = personalBands(ride.profile)
   const zone = pulse && ride.plannedChoice?.band
+  const forecast = ride.plannedForecast
   const [, refresh] = useState(0)
   useEffect(() => {
     // There may be no packets at all when a heart rate sensor goes silent.
@@ -94,7 +96,11 @@ export function ProgramStart({
       <TrainingOutline
         draft={range && valid ? outlineForTrainer(plan, +cap, range) : draftPlan(plan)}
         first={first}
+        expected={
+          forecast && expectedWatts(forecast, within(cap, 1, FIRST_TARGET_LIMIT_W) ? +cap : undefined)
+        }
       />
+      {pulse && <p className="program-source">{forecastSource(forecast)}</p>}
       <div className="program-settings">
         <div className="program-first">
           <span>{t('Erste Vorgabe', 'First target')}</span>

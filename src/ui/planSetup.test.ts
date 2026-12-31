@@ -6,7 +6,9 @@ import {
   chooseDuration,
   createSetup,
   editSetup,
+  repeatSetup,
   selectBand,
+  takeSuggestion,
   parseSetup,
   easyPulseLimit,
   firstPower,
@@ -16,7 +18,7 @@ import {
 
 const z2 = { min: 132, max: 147 }
 const zones = { 1: { min: 114, max: 131 }, 2: z2, 3: { min: 148, max: 160 } }
-const history = { startW: 85, limitW: 105, rides: 1 }
+const history = { watts: 95, limitW: 105, cooldownW: 50, rides: 1, latest: 0, rough: false }
 const range = { minW: 5, maxW: 600, stepW: 5 }
 const pulse = () => createSetup('pulse', zones)
 
@@ -58,13 +60,16 @@ describe('one choice of zone and total time before the ride', () => {
     expect(submitted(p).plan.main.goal).toMatchObject(zones[3])
     expect(editSetup(p, 'min', '149').band).toBeUndefined()
     const own = applyHistory(p, history)
-    expect(own.draft.warmupW).toBe('85')
+    expect(own.draft).toMatchObject({ start: '95', warmupW: '95', cooldownW: '50' })
     expect(submitted(own).limit).toBe(105)
-    expect(firstPower(submitted(own).plan, 105, range)).toBe(50)
+    expect(firstPower(submitted(own).plan, 105, range)).toBe(55)
     expect(applyHistory(editSetup(p, 'start', '80'), history).draft.start).toBe('80')
     expect(applyHistory(editSetup(p, 'limit', '92'), history).limit).toBe('92')
     expect(applyHistory(editSetup(p, 'warmupW', '63'), history).draft.warmupW).toBe('63')
-    expect(applyHistory(editSetup(p, 'min', '145'), history).draft.start).toBe('75')
+    // A typed range has its own rides, but the forecast of the zone does not move along with it.
+    const narrower = editSetup(own, 'min', '145')
+    expect(narrower).toMatchObject({ forecast: undefined, draft: { start: '75' } })
+    expect(applyHistory(narrower, history).draft.start).toBe('95')
   })
   it('protects typed values and makes changed, provisional suggestions explicit', () => {
     const tuned = editSetup(editSetup(pulse(), 'limit', '90'), 'start', '80')
@@ -80,6 +85,26 @@ describe('one choice of zone and total time before the ride', () => {
     const manual = createSetup('pulse', zones, old.plan, 130)
     expect(applyHistory(manual, history)).toEqual(manual)
     expect(submitted(manual)).toEqual({ ...old, limit: 130 })
+  })
+  it('fills the form with the last times and keeps only watts the rider typed', () => {
+    const last = submitted(applyHistory(chooseDuration(pulse(), 60), history))
+    const choice = { band: 2 as const, manual: {} }
+    const again = repeatSetup('pulse', zones, { ...last, choice })
+    expect(again).toMatchObject({ band: 2, limit: '110', draft: { main: '50', start: '75' } })
+    expect(applyHistory(again, history).draft.start).toBe('95')
+    const capped = repeatSetup('pulse', zones, {
+      ...last,
+      limit: 90,
+      choice: { ...choice, manual: { limit: true } },
+    })
+    expect(applyHistory(capped, history)).toEqual(capped)
+    expect(capped.limit).toBe('90')
+    expect(takeSuggestion(capped, history)).toMatchObject({
+      limit: '105',
+      manual: {},
+      forecast: history,
+    })
+    expect(repeatSetup('power', zones, { ...last, choice })).toEqual(createSetup('power', zones))
   })
   it('preserves legacy timing and lets the rider ride without an easy phase or end time', () => {
     const plan: Plan = {

@@ -1,6 +1,7 @@
 import { t } from '../../i18n'
 import { powerZone, type Reading, type RideFrame } from '../../ride'
 import { validBottleMoves } from '../../rider/timing'
+import { FIRST_TARGET_LIMIT_W } from '../../sensors'
 import {
   storedPulseZone,
   type PulseSession,
@@ -323,6 +324,7 @@ export class ArchiveValidator {
       'pulseZoneRejected',
       'workout',
       'workoutRejected',
+      'forecastW',
       'status',
       'revision',
       'state',
@@ -347,6 +349,7 @@ export class ArchiveValidator {
         e.startLight === 'dusk',
     )
     check(e.source === 'trainer' || e.source === 'demo')
+    check(e.forecastW === undefined || between(e.forecastW, 1, FIRST_TARGET_LIMIT_W))
     check(typeof e.route === 'string' && Object.hasOwn(circuits, e.route))
     check(Number.isFinite(e.startM) && e.startM >= 0 && e.startM < circuits[e.route].length)
     check(typeof e.calibrated === 'boolean' && Number.isSafeInteger(e.revision) && e.revision > 0)

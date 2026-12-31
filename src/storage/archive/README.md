@@ -12,6 +12,10 @@ ganze Archiv wegen eines unbekannten Feldes ab, sobald eine Fahrt darin `startLi
 zuerst aktualisieren. In der anderen Richtung gibt es keine Einschränkung: Fahrten und Archive ohne das
 Feld bleiben lesbar, das Licht ergibt sich dann aus der Startzeit. Andere Werte machen die Datei ungültig.
 
+`forecastW` enthält die Leistung, die Strom vor dem Start für ein Pulsziel erwartet hat. Nur Fahrten mit
+Freigabe und Prognose enthalten das Feld. Auch hier gilt: Ältere App-Versionen lehnen ein Archiv mit
+diesem Feld ab. Fahrten ohne das Feld bleiben lesbar.
+
 ## Trainingsplan
 
 `Session.workout` ist optional und enthält das Ergebnis von [`storeWorkout`](../../workout/README.md#speichern).

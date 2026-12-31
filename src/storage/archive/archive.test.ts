@@ -67,6 +67,16 @@ it('round trips the visual bottle timeline and rejects overlapping, invalid or o
   }
 })
 
+it('keeps the forecast of a pulse goal optional and rejects impossible watts', async () => {
+  const src = journal()
+  const { entry: recorded } = await training(src)
+  const { sensorSummary: _, ...entry } = recorded
+  expect(new ArchiveValidator().entry({ ...entry, forecastW: 115 }).forecastW).toBe(115)
+  expect(new ArchiveValidator().entry(entry)).not.toHaveProperty('forecastW')
+  for (const forecastW of [0, -5, 401, NaN, '115', null])
+    expect(() => new ArchiveValidator().entry({ ...entry, forecastW })).toThrow()
+})
+
 it('round trips the automatic light of the start, keeps it optional and rejects unknown values', async () => {
   const src = journal()
   const { entry } = await training(src)

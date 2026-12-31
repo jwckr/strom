@@ -1,5 +1,6 @@
 import type { RideFrame } from '../ride'
 import type { Activity, Entry, Journal } from '../storage/journal'
+import { FIRST_TARGET_LIMIT_W } from '../sensors'
 import { pacingBounds } from '../workout'
 import { validPulseTarget, type PulseTarget } from './pulse'
 
@@ -15,22 +16,54 @@ const blockSeconds = 60
 const steadyShare = 0.9
 const tolerance = (watts: number) => Math.max(8, watts * 0.15)
 
-/** How much of a section must lie in the zone, and how much may lie above it. */
-const minInside = 0.6
-const maxAbove = 0.2
+/** Readings this close to the zone decide. Others count only if there is nothing better. */
+const nearBpm = 10
+/** A step up is cautious, a step down generous. Technical values, not a claim about the rider. */
+const wattsPerMissingBpm = 1
+const wattsPerExcessBpm = 2
+/** Room above the forecast for a good day. Without it a limit would confirm itself for ever. */
+const headroomW = 10
+const cooldownShare = 0.5
+/** After a longer break the old level is no longer a promise. */
+const maxAgeMs = 90 * 86_400_000
 
-const maxLimitW = 200
-const startShare = 0.8
-const roundDown = (watts: number) => Math.floor(watts / 5) * 5
+/** Rounding down would lose a step after every ride, because a trainer rarely exceeds its target. */
+const nearest = (watts: number) => Math.round(watts / 5) * 5
+
+/** What the rider's own rides say about a pulse zone. A prefill for a plan, never a permission. */
+export type PulseForecast = {
+  /** Expected watts of the main part. It begins there as well. */
+  watts: number
+  limitW: number
+  cooldownW: number
+  /** Number of rides behind it, and the start of the newest one in Unix ms. */
+  rides: number
+  latest: number
+  /** The pulse stayed well below the zone so far. The watts will probably still be too low. */
+  rough: boolean
+}
+
+/** Stored next to a plan. Anything unexpected is dropped, the plan works without it. */
+export function validForecast(f?: PulseForecast): PulseForecast | undefined {
+  if (!f || typeof f !== 'object') return
+  const { watts, limitW, cooldownW, rides, latest, rough } = f
+  const inRange = [watts, limitW, cooldownW].every(
+    (w) => Number.isInteger(w) && w >= pacingBounds.minPulseWatts && w <= FIRST_TARGET_LIMIT_W,
+  )
+  if (!inRange || watts > limitW || !Number.isInteger(rides) || rides < 1 || !Number.isFinite(latest))
+    return
+  return { watts, limitW, cooldownW, rides, latest, rough: rough === true }
+}
 
 /** With an even count the lower of the two middle values, so always an observed one. */
 const lowerMedian = (values: readonly number[]) =>
   [...values].sort((a, b) => a - b)[(values.length - 1) >> 1]
 
 /** Written so that missing or damaged metadata fails too. */
-const usable = ({ status, source, state, sensorSummary }: Entry) =>
+const usable = ({ status, source, state, sensorSummary, startedAt }: Entry, now: number) =>
   status === 'saved' &&
   source === 'trainer' &&
+  now - startedAt <= maxAgeMs &&
   state?.frame?.seconds >= sectionSeconds &&
   (sensorSummary?.heartRateSeconds ?? Infinity) >= sectionSeconds
 
@@ -77,68 +110,78 @@ function steadySections({ entry, samples }: Activity) {
   return sections
 }
 
-/** The power of a section that mostly kept the pulse in the zone. Never above its mean. */
-function heldWatts(section: readonly RideFrame[], { min, max }: PulseTarget) {
-  const above = section.filter((s) => s.heartRateBpm! > max).length
-  const below = section.filter((s) => s.heartRateBpm! < min).length
-  const inside = section.length - above - below
-  if (inside < minInside * section.length) return []
-  const watts = section.map((s) => s.powerW)
-  const typical = Math.min(lowerMedian(watts), watts.reduce((sum, w) => sum + w, 0) / watts.length)
-  if (above <= maxAbove * section.length) return [typical]
+type Level = { bpm: number; watts: number }
 
-  // A near miss must never offer more than the sustained load. If the readings
-  // have settled back into the band, step down from it instead of reverting
-  // straight to the generic (potentially higher) limit. Do not extrapolate
-  // from a rising trace or one far outside the chosen interval.
-  if (inside < 0.7 * section.length || section.some((s) => s.heartRateBpm! > max + 5)) return []
-  const last = section.slice(-blockSeconds)
-  const settled = last.filter((s) => s.heartRateBpm! >= min && s.heartRateBpm! <= max)
-  if (settled.length < 0.75 * last.length) return []
-  return [Math.min(typical - 5, 100)]
+/** The settled pulse of a section, and the watts this would mean for the middle of the zone. */
+function levelOf(section: readonly RideFrame[], { min, max }: PulseTarget): Level {
+  const pulse = section.map((s) => s.heartRateBpm!)
+  // While the pulse is still rising, its later part is the more honest one.
+  const bpm = Math.max(lowerMedian(pulse), lowerMedian(pulse.slice(-Math.floor(pulse.length / 4))))
+  const watts = section.map((s) => s.powerW)
+  const ridden = Math.min(lowerMedian(watts), watts.reduce((sum, w) => sum + w, 0) / watts.length)
+  const missing = (min + max) / 2 - bpm
+  return { bpm, watts: ridden + missing * (missing > 0 ? wattsPerMissingBpm : wattsPerExcessBpm) }
 }
 
 /**
- * A cautious starting value and watt limit for a pulse zone, only from what the rider's own recent
- * trainer rides show for this very zone. Nothing is derived from other zones or personal data. It is
- * a prefill for a form and never replaces the rider's confirmation.
+ * The watts a pulse zone will probably take, only from the rider's own recent trainer rides. Rides
+ * just below or above the zone count too, moved towards its middle. Otherwise a limit that was too low
+ * once would never be questioned. Without any of them, the ride closest below the zone gives a rough
+ * value. Readings far above the zone are never used.
  *
- * `undefined` without enough steady readings. `rides` counts the rides behind the values. Rides are
- * read one at a time and damaged ones are skipped. Rejects with the reason of the signal once
- * aborted. A read that is already in progress finishes first.
+ * `undefined` without enough steady readings. Rides are read one at a time and damaged ones are
+ * skipped. Rejects with the reason of the signal once aborted. A read that is already in progress
+ * finishes first.
  */
 export async function pulseHistory(
   journal: Pick<Journal, 'list' | 'load'>,
   target: PulseTarget,
   signal?: AbortSignal,
-): Promise<{ startW: number; limitW: number; rides: number } | undefined> {
+  now = Date.now(),
+): Promise<PulseForecast | undefined> {
   signal?.throwIfAborted()
   const zone = validPulseTarget(target)
   if (!zone) return
   // The journal lists the newest ride first.
-  const recent = (await journal.list()).filter(usable).slice(0, maxLoads)
+  const recent = (await journal.list()).filter((entry) => usable(entry, now)).slice(0, maxLoads)
   signal?.throwIfAborted()
 
-  const typical: number[] = []
-  let lowest = maxLimitW
+  const near: number[] = []
+  let latest = 0
+  let below: (Level & { at: number }) | undefined
   for (const { id } of recent) {
-    let levels: number[] = []
+    let levels: Level[] = []
+    let at = 0
     try {
       const activity = await journal.load(id)
-      if (usable(activity.entry))
-        levels = steadySections(activity).flatMap((section) => heldWatts(section, zone))
+      if (usable(activity.entry, now)) {
+        at = activity.entry.startedAt
+        levels = steadySections(activity).map((section) => levelOf(section, zone))
+      }
     } catch {
       // One damaged ride must not hide the others.
     }
     signal?.throwIfAborted()
-    if (!levels.length) continue
-    typical.push(lowerMedian(levels))
-    lowest = Math.min(lowest, ...levels)
-    if (typical.length === maxRides) break
+    for (const level of levels)
+      if (level.bpm < zone.min - nearBpm && level.bpm > (below?.bpm ?? 0)) below = { ...level, at }
+    const close = levels.filter(({ bpm }) => bpm >= zone.min - nearBpm && bpm <= zone.max + nearBpm)
+    if (!close.length) continue
+    near.push(lowerMedian(close.map((level) => level.watts)))
+    latest = Math.max(latest, at)
+    if (near.length === maxRides) break
   }
-  if (!typical.length) return
+  const rough = !near.length
+  if (rough && !below) return
 
-  const limitW = roundDown(Math.min(maxLimitW, lowerMedian(typical)))
-  const startW = roundDown(startShare * lowest)
-  if (startW >= pacingBounds.minPulseWatts) return { startW, limitW, rides: typical.length }
+  const most = FIRST_TARGET_LIMIT_W - headroomW
+  const watts = Math.min(most, nearest(rough ? below!.watts : lowerMedian(near)))
+  if (watts < pacingBounds.minPulseWatts) return
+  return {
+    watts,
+    limitW: watts + headroomW,
+    cooldownW: Math.max(pacingBounds.minPulseWatts, nearest(watts * cooldownShare)),
+    rides: rough ? 1 : near.length,
+    latest: rough ? below!.at : latest,
+    rough,
+  }
 }

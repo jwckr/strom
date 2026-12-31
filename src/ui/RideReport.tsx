@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { activitySeries, average, sensorSummary } from '../training/analysis'
 import { completedAscents } from '../training/ascents'
+import { forecastResult } from '../training/forecastResult'
 import { rideTargets } from '../training/sectionTargets'
 import { bestEfforts } from '../trends'
 import type { Activity, Journal } from '../storage/journal'
@@ -135,6 +136,7 @@ export function RideReport(props: Props) {
   const ascents = useMemo(() => completedAscents(activity, samples), [activity, samples])
   const best = useMemo(() => bestEfforts(activity), [activity])
   const targets = useMemo(() => rideTargets(activity, samples), [activity, samples])
+  const outcome = targets.kind === 'sections' ? forecastResult(entry, targets.sections) : undefined
   const { targetParts, limits } = useMemo(() => {
     // A single target for the ride counts from its first measurement on, as it always did.
     const drawn = targets.kind === 'sections' || (targets.kind === 'ride' && targets.time)
@@ -349,6 +351,14 @@ export function RideReport(props: Props) {
             <b>
               {saved && !sample && <CheckCircle weight="fill" />} {state}
             </b>
+            {outcome && (
+              <span className="report-forecast">
+                {t('Hauptteil ', 'Main part ')}
+                <strong>{num(outcome.riddenW)} W</strong>
+                {t(', erwartet ≈ ', ', expected ≈ ')}
+                {num(outcome.expectedW)} W
+              </span>
+            )}
           </p>
           {error}
           <dl className="dash-metrics">

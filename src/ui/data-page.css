@@ -530,6 +530,13 @@
   font-weight: 620;
   color: var(--lime);
 }
+.report-forecast {
+  margin-left: 1.2em;
+  white-space: nowrap;
+}
+.report-forecast strong {
+  color: #fff;
+}
 .report .dash-metrics {
   display: flex;
   gap: calc(var(--u) * 34);
@@ -882,6 +889,13 @@
 }
 .report[data-narrow] .report-map {
   display: none;
+}
+/* One line for both. The page is a finished ride either way. */
+.report[data-narrow] .report-status:has(.report-forecast) b {
+  display: none;
+}
+.report[data-narrow] .report-forecast {
+  margin-left: 0.5em;
 }
 .report[data-narrow] .dash-metrics {
   justify-content: space-between;

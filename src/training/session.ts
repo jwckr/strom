@@ -31,11 +31,16 @@ import type { Motion } from '../world/renderer'
 import { normalize, PlannedStarts, readProfile, writeProfile, type Profile } from './profile'
 import { lightAt } from './daylight'
 import { validPulseBands } from './pulseBands'
+import { pulseHistory, type PulseForecast } from './pulseHistory'
 import {
   followZone,
   proposal,
+  expectedWatts,
+  readLastTraining,
   readProposal,
+  rememberLastTraining,
   rememberProposal,
+  repeatTraining,
   validLimit,
   type PlanChoice,
   type PlannedTraining,
@@ -149,6 +154,14 @@ export class Workout {
   get plannedChoice() {
     return this.planned?.choice
   }
+  get plannedForecast() {
+    return this.planned?.forecast
+  }
+  /** Fills the form even after the plan was removed. In the rider's current zones. */
+  get lastTraining() {
+    const last = readLastTraining()
+    return last && followZone(last.training, this.profile)
+  }
   readonly devices: Peripherals = { trainer: null, heart: null, cadence: null }
   readonly pairing = { trainer: false, heart: false, cadence: false }
   readonly errors: Partial<Record<Device, string>> = {}
@@ -197,7 +210,8 @@ export class Workout {
     this.wallOffset = Date.now() - this.origin
     this.localDefaults = readProfile()
     this.profile = profile ?? this.localDefaults
-    this.planned = readProposal()
+    const last = readLastTraining()
+    this.planned = readProposal() ?? (last?.next ? last.training : undefined)
     this.followPlannedZone()
     this.idleFrame = this.idle()
     this.resetDemo()
@@ -326,14 +340,18 @@ export class Workout {
       ? this.session.session.pulseZone?.target
       : validPulseTarget(this.profile.pulseTarget)
   }
-  plan(workout?: Plan, limit?: number, choice?: PlanChoice) {
+  plan(workout?: Plan, limit?: number, choice?: PlanChoice, forecast?: PulseForecast) {
     if (
       this.session ||
       (workout && planProblems(workout).length) ||
       (limit !== undefined && !validLimit(limit, workout))
     )
       return false
-    this.planned = workout && proposal(workout, limit, choice)
+    this.planned = workout && proposal(workout, limit, choice, forecast)
+    if (!workout) {
+      const last = readLastTraining()
+      if (last?.next) rememberLastTraining(last.training, false)
+    }
     // Only the planning form opts into surviving a reload before departure.
     rememberProposal(choice && this.planned)
     this.publish()
@@ -345,6 +363,24 @@ export class Workout {
     this.planned.limit = limit !== undefined && validLimit(limit, plan) ? limit : undefined
     this.planned.choice.manual.limit = true
     rememberProposal(this.planned)
+  }
+  /** Only for a training taken over from an earlier ride. Watts accepted for this ride never move, and
+   * neither do those on the start screen: abort before it opens. */
+  async refreshForecast(signal: AbortSignal) {
+    const planned = this.planned
+    const goal = planned?.plan.main.goal
+    if (this.session || !planned?.repeat || goal?.kind !== 'pulse') return
+    let forecast
+    try {
+      forecast = await pulseHistory(this.journal, goal, signal)
+    } catch {
+      return
+    }
+    if (signal.aborted || this.session || this.planned !== planned) return
+    const next = repeatTraining(planned, forecast)
+    if (next === planned) return
+    this.planned = next
+    this.publish()
   }
   private followPlannedZone() {
     if (!this.planned || this.session) return
@@ -726,7 +762,12 @@ export class Workout {
         ? validPulseTarget(this.profile.pulseTarget)
         : undefined
     // From here the recording is authoritative. A tab reload can only resume it paused.
-    if (source === 'trainer' && this.planned) rememberProposal()
+    const { planned } = this
+    if (source === 'trainer' && planned) {
+      rememberProposal()
+      planned.repeat = true
+      rememberLastTraining(planned)
+    }
     this.drink.reset(0, source === 'demo')
     const startM = this.startM
     this.session = {
@@ -742,6 +783,8 @@ export class Workout {
         targetMinutes,
         targetKm: this.profile.targetKm,
         pulseZone: target && { target, measuredSeconds: 0, inZoneSeconds: 0 },
+        ...(approval &&
+          planned?.forecast && { forecastW: expectedWatts(planned.forecast, approval.maxW) }),
       },
       finish: new FinishPosition(this.finishPlan, finishRoad(circuits[route], this.profile)),
       engine: new RideEngine(
