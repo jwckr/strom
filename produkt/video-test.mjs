@@ -89,6 +89,19 @@ try {
   await expect(page.locator('video[src]')).toHaveCount(2)
   await expect(page.locator('.scene video[src]')).toHaveCount(0)
 
+  // Both new cards fit side by side and are wide enough for their desktop streams.
+  await page.setViewportSize({ width: 1680, height: 900 })
+  await page
+    .locator('#grafenberg')
+    .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  for (const id of ['grafenberg', 'seentour']) {
+    const video = page.locator('#' + id + ' video')
+    await playing(video)
+    await expect(video).toHaveAttribute('src', 'medien/' + id + '.mp4')
+    expect(await video.evaluate((v) => [v.videoWidth, v.videoHeight])).toEqual([1920, 1080])
+  }
+  await expect(page.locator('video[src]')).toHaveCount(2)
+
   // A missing desktop file should fall back once, then actually play.
   await page.setViewportSize({ width: 1440, height: 900 })
   await scene.locator('video').evaluate((v) => {

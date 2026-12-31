@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Strom · Urban Cycling for Mac</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="The urban cycling app for your indoor trainer. Five 3D rides through Düsseldorf, Berlin and Paderborn, for Macs with Apple silicon.">
+<meta name="description" content="[[The urban cycling app for your indoor trainer. Seven 3D rides through Düsseldorf, Berlin and Paderborn, for Macs with Apple silicon.||Die Rad-App für deine Rolle. Sieben 3D-Runden durch Düsseldorf, Berlin und Paderborn für Macs mit Apple-Chip.]]">
 <meta name="theme-color" content="#0b100f">
 <meta property="og:title" content="Strom Urban Cycling App">
 <meta property="og:description" content="Ride through Düsseldorf, Berlin and Paderborn in 3D on your indoor trainer. For Macs with Apple silicon.">
@@ -78,6 +78,14 @@ a:focus-visible,.go:focus-visible{outline:3px solid #fff;outline-offset:5px}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .pair .route{padding-inline:max(3.4vw,18px)}
 .pair svg{max-width:26%}
+.pair .route:has(.credit)::after{background:linear-gradient(0deg,#0b100ffa,#0b100fa6 35%,transparent 72%)}
+@media(min-width:761px){.pair .route:has(.credit) p{max-width:20em}}
+@media(min-width:1121px){.pair .route:has(.credit) h3{max-width:10em}}
+@media(max-width:1120px){
+  .pair .route:has(.credit){min-height:510px;padding-bottom:24px}
+  .pair .route:has(.credit)::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(135deg,#0b100fb3,transparent 36%)}
+  .pair .route:has(.credit) svg{position:absolute;top:24px;left:max(3.4vw,18px);filter:drop-shadow(0 1px 5px #090a0aaa)}
+}
 @media(min-width:761px) and (max-width:1120px){
   .pair .route>div{flex-direction:column;align-items:start;gap:14px}
   .pair svg{height:92px}
@@ -156,7 +164,7 @@ footer p{max-width:60em}footer p+p{margin-top:12px}
 
 <section id="strecken">
   <div class="intro pad">
-    <h2>[[Three cities, five loops||Drei Städte, fünf Runden]]</h2>
+    <h2>[[Three cities, seven loops||Drei Städte, sieben Runden]]</h2>
     <p>[[The routes follow real paths. Roads, elevation and buildings come from open map and survey data, rebuilt for the game.||Die Strecken folgen echten Wegen. Straßen, Höhen und Gebäude stammen aus offenen Karten- und Vermessungsdaten und sind für das Spiel nachgebaut.]]</p>
   </div>
   <div class="routes"><!--RUNDEN--></div>

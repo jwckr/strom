@@ -22,6 +22,9 @@ export const szenen = {
   'fahrt-havel': szene('havel', 'day', 8726, 227),
   'fahrt-abend': szene('city', 'dusk', 8344, 291.2),
   'fahrt-paderborn': szene('haxterberg', 'sunset', 8643, 142),
+  // Auch die Aufwärmbilder liegen hinter dem Auslöser für Gegenverkehr bei 6400–6438 m.
+  grafenberg: szene('grafenberg', 'day', 6456, 146),
+  seentour: szene('seentour', 'day', 23675, 156),
   rheinrunde: szene('city', 'sunset', 1535, 140.3),
   rheinschleife: szene('long', 'sunset', 28226, 214.2),
   loericker: szene('north', 'day', 2836, 170),
@@ -136,6 +139,8 @@ try {
       havel: 'havelstadt/stadt.bin',
       long: 'nordstadt/stadt.bin',
       haxterberg: 'paderborn/stadt.bin',
+      grafenberg: 'grafenberg/ufer.bin',
+      seentour: 'paderborn/seentour.bin',
       city: 'facades/ufer.bin',
       north: 'terrain/north.bin',
     }
