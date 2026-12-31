@@ -10,6 +10,10 @@ STROM_ASSETS="$HOME/.cache/strom-assets" npx vitest run tools/encounters --maxWo
 
 Ohne `STROM_ASSETS` verwendet [groundFor](ground.ts) das echte Ersatzgelände. Mit gesetztem Pfad liest es `terrain/rhine.bin`, `terrain/north.bin` die vier Höhenstreifen `fernrelief/0.bin` bis `3.bin` sowie `havel-terrain/grunewald-v1.bin`. Fehlende Dateien brechen den Test ab. Die beiden Läufe prüfen so auch, ob die Geländefilter geplante Radbegegnungen entfernen.
 
+## Grafenberger Bergrunde
+
+Die 33 Begegnungen umfassen 38 Räder. Der Test fährt ihre Bahnen mit 5, 12 und 22 m/s ab und prüft auch den Versatz am Rundenwechsel. Er umfasst 72 Spaziergänger, 18 Läufer, zehn Sitzende und 24 Wartende aus [demselben Modell wie in der Fahrt](../../src/grafenberg/people.ts). Die [Wasservögel](../../src/zoopark/index.test.ts) und der [Segler](../../src/wolfsaap/index.test.ts) haben eigene Umlaufprüfungen.
+
 ## Berliner Havelrunde
 
 [Die Prüfung der Berliner Begegnungen](berlin.ts) führt die Bewegungsräume aller 127 Personen sowie des Hundes und seiner Leine über den gesamten Fahrkorridor. Auch der letzte Wegabschnitt zur Startlinie wird geprüft.

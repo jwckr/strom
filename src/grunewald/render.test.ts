@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { InstancedMesh, Texture } from 'three'
+import { InstancedMesh, Texture, Vector3, type MeshLambertMaterial } from 'three'
 import { expect, it } from 'vitest'
 import { sections as havelSections } from '../havel-course'
 import { treeGrowth } from '../trees/coverage'
 import { forest } from '../trees/transitions'
+import { TreeLayout } from '../trees/progression'
 import { circuits } from '../world/course'
 import { havelSites } from '../world/havelSites'
 import { Path, type XYZ } from '../world/path'
@@ -34,6 +35,41 @@ it('erzeugt intakte, indizierte und größenbeschränkte Bäume in drei Detailst
     counts.push(tris)
   }
   if (process.env.GRUNEWALD_ROUTE) console.log(counts)
+})
+
+it('collapses the oak rings onto their painted axes only for the solid wood transition', () => {
+  const trees: Tree[] = [
+    { x: 3942.9, z: -2475.1, y: 0, height: 30.1, diameter: 0.5, species: 'L' },
+    { x: 4690.5, z: -4224.1, y: 0, height: 30.4, diameter: 0.5, species: 'L' },
+  ]
+  for (const solid of [false, true]) {
+    const stage = render(trees, forms, new Texture(), solid)
+    const meshes = stage.root.children as InstancedMesh[]
+    for (const variant of [2, 3]) {
+      const mesh = meshes.find((m) => m.name === `Grunewald L${variant} middle`)!
+      const { position, endPosition } = mesh.geometry.attributes
+      const surface = mesh.material as MeshLambertMaterial
+      for (const pass of [surface, mesh.customDepthMaterial!])
+        expect(pass.defines?.SOLID_WOOD).toBe(solid ? 1 : undefined)
+      if (!solid) {
+        expect(endPosition).toBe(position)
+        continue
+      }
+      const form = forms[variant]
+      const layout = new TreeLayout()
+      geometry(form, variant, 'middle', layout).dispose()
+      const vertex = new Vector3()
+      for (const [limb, { start, sides, knots }] of layout.wood) {
+        let i = start
+        for (const k of knots) {
+          const axis = form.limbs[limb].path[k].clone().divideScalar(form.height)
+          for (let j = 0; j <= sides; j++)
+            expect(vertex.fromBufferAttribute(endPosition, i++).distanceTo(axis)).toBeLessThan(1e-6)
+        }
+      }
+    }
+    stage.dispose()
+  }
 })
 
 function inspect(trees: Tree[], path: Path, increment: number) {

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { circuits } from '../src/world/course'
 import { enter } from './start'
 
 // Optional measurement, independent of the functional checks in preview.e2e.
@@ -15,8 +16,8 @@ if (process.env.STROM_MENU_STATS === '1') {
     await enter(page)
     await expect(page.locator('.scene[data-current] [data-playing]')).toBeVisible()
     await page.waitForTimeout(1200)
-    for (const id of ['long', 'north', 'havel', 'long']) {
-      const button = page.locator('.route-shapes button').nth(id === 'long' ? 1 : id === 'north' ? 2 : 3)
+    for (const id of ['long', 'north', 'havel', 'long'] as const) {
+      const button = page.getByRole('button', { name: circuits[id].title, exact: true })
       await button.evaluate((element, id) => {
         const stats = {
           start: 0,

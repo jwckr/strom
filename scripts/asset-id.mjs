@@ -23,6 +23,7 @@ export function parseIndex(text) {
         (!allowed.test(name) &&
           !panorama.test(name) &&
           name !== 'paderborn/stadt.bin' &&
+          name !== 'grafenberg/ufer.bin' &&
           name !== 'paderborn/seentour.bin') ||
         keys.has(name)
       )
@@ -52,6 +53,7 @@ export async function installedAssets(project, directory = path.join(project, 'p
     // Optional previews can be installed even on a checkout with no ride data.
     if (
       digest &&
+      name !== 'grafenberg/ufer.bin' &&
       name !== 'paderborn/seentour.bin' &&
       !name.startsWith('scenes/') &&
       !name.startsWith('panorama/')

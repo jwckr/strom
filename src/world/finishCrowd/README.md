@@ -14,7 +14,7 @@ Drei bis acht Menschen stehen neben dem Ziel, blicken in Fahrtrichtung zur ankom
 
 Zwei Dreiergruppen und ein Paar stehen höchstens 11 m vor oder hinter der Linie. Passt eine Gruppe nicht, rückt sie weiter oder wechselt die Seite. Aus einer Dreiergruppe kann ein Paar werden. Zwischen zwei Standplätzen bleiben mindestens 90 cm, auch in der Kurveninnenseite. Die vordere Gruppe hat eine winkende Person dabei. Bei weniger als drei Personen bleibt das Ziel leer.
 
-[zones.ts](./zones.ts) nennt den freien Streifen für jeden Meter der sechs Runden. Er stammt aus einer Vermessung der kompletten Szenen und hält Abstand zu:
+[zones.ts](./zones.ts) nennt den freien Streifen für jeden Meter der Runden. Er stammt aus einer Vermessung der kompletten Szenen und hält Abstand zu:
 
 - Fahrbahn aller Runden und Richtungen, [Gegenrädern](../finishLine/README.md), Fahrkameras und freier Kamera
 - Bauten, Bäumen, Fußwegen, Kaikanten, Böschungen und Wasser
@@ -42,6 +42,8 @@ Grundlage der Ausschnitte sind die Daten der [OpenStreetMap-Mitwirkenden](https:
 | Große Schleife         | 23,2 %    | 22,7 %          | 54,0 %  |
 | Havelrunde             | 27,0 %    | 28,7 %          | 44,2 %  |
 | Haxterberg und Almetal | 67,9 %    | 19,3 %          | 12,8 %  |
+
+Auf der Grafenberger Bergrunde gibt es an 12.805 von 22.042 ganzen Streckenmetern Platz für alle acht Personen, an 4.543 für drei bis sieben und an 4.694 für keine. Am Staufenplatz bei Meter 3.720 stehen sechs Personen. Vier Standplätze der ersten Vermessung lagen hinter einer Hauswand. Der [Sichttest](../../../tools/clearance/live.test.ts) prüft dort die tatsächlichen Fassadendreiecke auf 1,35 m Körperhöhe.
 
 Die [Stichprobe](./crowd.test.ts) beginnt bei 3 m und prüft alle 37 m mit dem vollständigen Datenpaket. Die nächste Tabelle zeigt den Gewinn durch die Einzelplätze alle 17 m.
 
@@ -85,7 +87,9 @@ nice -n 18 npx vitest run src/world/finishCrowd --maxWorkers=1
 
 Geprüft werden Lebenszyklus, geteilte Kleidung und ihre Freigabe, Runden, Budget, Haltungen ohne Durchdringung und alle Standplätze. Mit `STROM_ASSETS` gilt das für das DGM1, sonst für das Ersatzgelände.
 
-Nach Änderungen an Strecke, Bauwerken, Pflanzen oder Figuren neu vermessen. `-t` wählt eine Strecke. Für die Neuberechnung der Paderborner Streifen mehrere Minuten einplanen.
+Nach Änderungen an Strecke, Bauwerken, Pflanzen oder Figuren neu vermessen. `-t` wählt eine Strecke. Für die Neuberechnung der Paderborner Streifen mehrere Minuten einplanen. Der Abgleich beider Grafenberger Varianten kann mehr als eine Viertelstunde dauern.
+
+Für die Grafenberger Bergrunde müssen die [Straßenfassaden](../../../tools/welcome/README.md#grafenberger-bergrunde) im verwendeten Datenordner liegen. Ein leeres Ausgabeverzeichnis wählen. Ohne die Fassaden überspringt die Vermessung diese Runde. Mit den Fassaden erfasst sie automatisch beide Varianten. Die Messreihen `grafenberg.*` und `grafenberg-offline.*` bleiben getrennt. Nur Plätze, die in beiden Varianten frei sind, kommen in die Tabelle.
 
 Für die Seentour muss `paderborn/seentour.bin` vorliegen. Die Vermessung erfasst dann automatisch beide Gebäudevarianten und schreibt getrennte Messreihen für `seentour` und `seentour-offline`. Nur Plätze, die in beiden Varianten frei sind, kommen in die Tabelle. Für jeden Lauf einen leeren Ausgabeordner verwenden. Ohne Stadtmodell überspringt die Vermessung diese Runde.
 
@@ -112,7 +116,7 @@ Der letzte Befehl prüft die Tabelle an anderen Stellen als der Generator und da
 ## Grenzen
 
 - Die Testfahrt auf der Löricker Runde mit Zeitziel, Dämmerung und simulierten Messwerten lief auf dem M1 mit durchschnittlich 58,2 Bildern pro Sekunde. Eine einzelne Testfahrt belegt keine Mindestbildrate.
-- Außerhalb der Seentour gilt die Tabelle für die Welt mit vollständigem Datenpaket. Im Ersatzgelände prüft das Modul nur Höhe und Neigung, einzelne Büsche können dort im Weg stehen.
+- Außerhalb von Grafenberg und Seentour gilt die Tabelle für die Welt mit vollständigem Datenpaket. Im Ersatzgelände prüft das Modul nur Höhe und Neigung, einzelne Büsche können dort im Weg stehen.
 - Einzelplätze liegen meist einen Meter auseinander. Ob die Reihen natürlich wirken, ist noch am Bildschirm zu prüfen.
 - Hunde, Picknicks und Fans sind mitgeprüft. Bewegte Fahrzeuge abseits der Fahrbahn zählen nur mit ihrer Lage beim Aufbau der Szene.
 - Auf Wiesen reicht das Gras bis zur halben Wade.

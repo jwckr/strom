@@ -56,7 +56,7 @@ Der Grafiktest prüft zusätzlich den Arbeitsspeicher unter Linux. Er startet er
 
 | Umgebungsvariable            | Bedeutung                                                                                                                      |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `COURSES`                    | Leerzeichengetrennte Liste aus `city north long havel haxterberg seentour`                                                     |
+| `COURSES`                    | Leerzeichengetrennte Liste aus `city north long grafenberg havel haxterberg seentour`                                          |
 | `FROM`, `UNTIL`              | In Metern ab Kursanfang. Ende 0 fährt bis kurz nach dem Rundenschluss.                                                         |
 | `STEP`                       | Sekundenschritt pro Frame bis 0,25. Bei 0 folgt die Physik dem Bildtakt mit einer Obergrenze von 0,5 s für einzelne Aussetzer. |
 | `WATTS`                      | Mittlere Leistung in Watt, standardmäßig 177 mit sinusförmiger Variation von ±13 W                                             |

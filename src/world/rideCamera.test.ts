@@ -1,9 +1,23 @@
 import { describe, it, expect } from 'vitest'
 import { circuits, havelViews } from './course'
-import { leftClearance, rideCamera } from './rideCamera'
+import { homeCamera, leftClearance, rideCamera } from './rideCamera'
 import type { XYZ } from './path'
 
 const difference = (a: XYZ, b: XYZ) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+
+it('keeps Grafenberg shot settings separate from the Seentour palace view', () => {
+  const { grafenberg, seentour } = circuits
+  const p = grafenberg.at(21796)
+  const shot = { angle: -0.15, height: 0.35, fov: 65, shift: -0.2 }
+  const tower = homeCamera(grafenberg, p, 21796, false, 0, true, shot)
+  expect(tower.eye.y - p.y).toBeCloseTo(shot.height)
+  expect(tower.fov).toBe(shot.fov)
+  const q = seentour.at(21445)
+  const palace = homeCamera(seentour, q, 21445, false, 0, true)
+  expect(palace.target.y - q.y).toBeCloseTo(1.49)
+  expect(palace.fov).toBeCloseTo(52)
+  expect(homeCamera(grafenberg, p, 21796, false, 0, true).fov).toBeCloseTo(42.8)
+})
 
 describe('camera clearance and continuity', () => {
   it('uses the riverfront width, leaving room for the wall and bridge fittings', () => {

@@ -149,6 +149,9 @@ export class Form {
   other = Joint.frame
 
   constructor(readonly detail: Detail) {}
+  get indexCount() {
+    return this.indices.length
+  }
   get close() {
     return this.detail === 2
   }

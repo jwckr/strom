@@ -14,6 +14,7 @@ it('trennt alle 13 Gänge auch an den steilen Stellen aller Runden', () => {
     [circuits.long, [17790, 23685]],
     [circuits.havel, [16340, 7839]],
     [circuits.haxterberg, [11222, 6444]],
+    [circuits.grafenberg, [5331, 17915]],
     [circuits.seentour, [179, 99]],
   ] as const) {
     for (const metre of metres) {

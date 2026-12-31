@@ -50,7 +50,7 @@ class Cache:
             partial.replace(target)
         return target.read_bytes()
 
-    def leaves(self, uri='tileset.json', origin=np.zeros(3)):
+    def leaves(self, uri='tileset.json', origin=np.zeros(3), *, bounds=REGION):
         if uri.endswith('.glb'):
             yield uri, origin
             return
@@ -61,7 +61,7 @@ class Cache:
         def walk(node, xyz):
             w, s, e, n = np.degrees(node['boundingVolume']['region'][:4])
             region = box((w-6.77)*69700, (51.23-n)*111250, (e-6.77)*69700, (51.23-s)*111250)
-            if not REGION.intersects(region):
+            if not bounds.intersects(region):
                 return
             if 'transform' in node:
                 matrix = np.array(node['transform']).reshape(4, 4).T
@@ -73,7 +73,7 @@ class Cache:
                     yield from walk(child, xyz)
             elif 'content' in node:
                 path = posixpath.normpath(posixpath.join(posixpath.dirname(uri), node['content']['uri']))
-                yield from self.leaves(path, xyz)
+                yield from self.leaves(path, xyz, bounds=bounds)
 
         yield from walk(tree['root'], origin)
 

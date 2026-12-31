@@ -63,6 +63,26 @@ const begin = /* glsl */ `
   // Bend whole joints, preserving branch collars across both mesh levels.
   float curve = joint.y * sin(joint.y*6.28 + seed*6.28);
   transformed.x += curve * (detail.z>1. ? .087 : .032);
+  #ifdef SOLID_WOOD
+    if (detail.y == 1. && part == 0. && fade.y > 0.) {
+      // The card interpolates the lean and bend of its top linearly down
+      // to the foot. Express its horizontal axis in the rotated mesh frame.
+      vec2 right = vec2(towards.y,-towards.x) / max(.01,metres);
+      mat2 basis = mat2(instanceMatrix[0].xz,instanceMatrix[2].xz);
+      vec2 local = (right * basis) / length(instanceMatrix[0].xz);
+      float drift = (seed-.5)*.78*.14 + .032*sin(6.28 + seed*6.28);
+      vec2 axis = local * reversal * (endPosition.x + endPosition.y * drift);
+      // Line up the shaft and low forks before revealing the painted trunk.
+      // Let higher limbs keep their place among the leaves. Once the card
+      // covers the shaft, taper the whole wood instead of cutting holes.
+      vec3 radius = joint - endPosition;
+      float shaft = (1.-smoothstep(.35,.5,endPosition.y))*(1.-smoothstep(.02,.07,length(endPosition.xz)));
+      float alignWood = smoothstep(0.,.5,fade.y)*shaft;
+      transformed.xz = mix(transformed.xz,axis+radius.xz,alignWood);
+      transformed -= radius * smoothstep(.5,1.,fade.y);
+      visibility = coarse * (1.-step(1.,fade.y));
+    }
+  #endif
   if (part > 1.5) {
     vec2 dir = towards / max(.01,metres);
     transformed.xz = vec2(dir.y,-dir.x) * (transformed.x * reversal);
@@ -96,19 +116,27 @@ const cutout = /* glsl */ `
     float ratio=abs(dx.x*dy.y-dy.x*dx.y) / max(dot(dx,dx)+dot(dy,dy),1.e-12);
     diffuseColor.a *= mix(.24,1.,smoothstep(.0,.17,ratio));
   }
+  float treeBlend = visibility;
+  #ifdef SOLID_WOOD
+    // Grow the painted wood from the foot to the forks. At half phase
+    // the whole shaft is present and the mesh can start to contract.
+    if (part > 1.5) {
+      float height = forestUv.y * ${size}. / ${profile(0)[3]}.;
+      if (height < .4) treeBlend = step(.4 + .25 * height,visibility);
+    }
+  #endif
   #if defined(ALPHA_TO_COVERAGE) && defined(FOREST_MSAA)
     // Let multisampling blend the two silhouettes at branch tips. Removing
     // entire fragments here creates bright one-pixel holes against the sky.
     diffuseColor.a = smoothstep(.105,.61,diffuseColor.a);
-    float treeBlend = visibility;
     ${leafBlend}
   #else
     if (diffuseColor.a < .34) discard;
-    if (visibility < .62) {
+    if (treeBlend < .62) {
       // Depth maps and single-sample targets need a binary decision.
       vec3 hash = fract(floor(forestUv.xyx * ${size}.) * .1031);
       hash += dot(hash,hash.yzx+33.33);
-      if (fract((hash.x+hash.y)*hash.z) >= visibility/.62) discard;
+      if (fract((hash.x+hash.y)*hash.z) >= treeBlend/.62) discard;
     }
   #endif
 `
@@ -124,6 +152,13 @@ const normal = /* glsl */ `
     vec2 slope = 2.*r.rg-r.aa;
     normal=normalize(.36*facing + slope.x*right + slope.y*up);
     diffuseColor.rgb *= (1. + 1.02*r.b - r.a) * vec3(.79,.88,.94);
+    #ifdef SOLID_WOOD
+      // The lower stem is brown ink. Match the oak bark's
+      // mean albedo and root shade instead of tinting it as a dark canopy.
+      float h = forestUv.y * ${size}. / ${profile(0)[3]}.;
+      vec3 bark = sampleTree.rgb * vec3(1.,1.25,1.65) * mix(.3,.91,smoothstep(0.,.05,h));
+      diffuseColor.rgb = mix(bark,diffuseColor.rgb,smoothstep(.32,.44,h));
+    #endif
   } else if (part > .5) {
     normal *= faceDirection;
   } else {
@@ -153,24 +188,30 @@ const diffuse = /* glsl */ `
   void forestDirect(const in IncidentLight light, const in vec3 p, const in vec3 n,
     const in vec3 viewDir, const in vec3 coat, const in LambertMaterial surface,
     inout ReflectedLight reflected) {
+    // Approximate canopy shade where the moving shadow map ends.
+    float falloff = part>1.5 ? 1. : smoothstep(24.,51.,distanceToTree);
+    float shelter = 1.-falloff*(1.-smoothstep(.06,.88,openness));
     if (part < .5) {
-      RE_Direct_Lambert(light,p,n,viewDir,coat,surface,reflected);
+      #ifdef SOLID_WOOD
+        IncidentLight shaded = light;
+        shaded.color *= mix(.09,1.,shelter);
+        RE_Direct_Lambert(shaded,p,n,viewDir,coat,surface,reflected);
+      #else
+        RE_Direct_Lambert(light,p,n,viewDir,coat,surface,reflected);
+      #endif
       return;
     }
     float nl=dot(n,light.direction);
     float back=max(0.,-dot(viewDir,light.direction));
     float transmission=back*back*(.12+.72*back*back)*smoothstep(.42,1.08,vColor.g);
     vec3 scatter=vec3(max(0.,.79*nl+.21)) + vec3(1.37,1.04,.52)*transmission;
-    // Approximate canopy shade where the moving shadow map ends.
-    float falloff = part>1.5 ? 1. : smoothstep(24.,51.,distanceToTree);
-    float shelter = 1.-falloff*(1.-smoothstep(.06,.88,openness));
     reflected.directDiffuse += BRDF_Lambert(surface.diffuseColor)*light.color*scatter*mix(.09,1.,shelter);
   }
   #undef RE_Direct
   #define RE_Direct forestDirect
 `
 
-export function materials(map: Texture) {
+export function materials(map: Texture, solidWood = false) {
   const surface = new MeshLambertMaterial({
     map,
     vertexColors: true,
@@ -188,6 +229,7 @@ export function materials(map: Texture) {
   const ranges = new Vector4()
   treeViews.set(surface, { viewer, horizon: null, ranges })
   for (const pass of [surface, depth]) {
+    if (solidWood) pass.defines = { ...pass.defines, SOLID_WOOD: 1 }
     pass.onBeforeCompile = (shader, renderer) => {
       shader.uniforms.viewer = { value: viewer }
       shader.uniforms.ranges = { value: ranges }

@@ -19,6 +19,10 @@ import type { Stage } from '../../src/world/renderer'
 import { havel } from '../../src/world/havel'
 import { seentour } from '../../src/world/seentour'
 import { paderborn } from '../../src/world/paderborn'
+import { oldTown } from '../../src/margareta/streets'
+import { grafenberg } from '../../src/world/grafenberg'
+import { fewest, gather } from '../../src/world/finishCrowd/sites'
+import { createField } from '../../src/grafenberg/field'
 import { urban } from '../../src/world/urban'
 import { grunewald } from './grunewald'
 import { finishSurvey, inspection, rider } from './inspection'
@@ -48,7 +52,7 @@ type Scan = ReturnType<typeof inspection>['scan']
 
 function headless(course: Circuit, fallback: boolean) {
   vi.spyOn(T.TextureLoader.prototype, 'load').mockImplementation(() => new T.Texture<HTMLImageElement>())
-  if (course.downtownRhine || course.region === 'paderborn') {
+  if (course.downtownRhine || course.region === 'paderborn' || course.id === 'grafenberg') {
     vi.spyOn(T.ImageLoader.prototype, 'loadAsync').mockResolvedValue({} as HTMLImageElement)
     const context = new Proxy(
       {},
@@ -334,6 +338,16 @@ async function finishInspection(
   expect(obstructedOrbits(course, room!), 'Free camera lateral room, edge starts in metres').toEqual([])
 }
 
+function scanForest(course: Circuit, stage: Stage, scan: Scan) {
+  for (const mesh of grunewald(course, stage)) {
+    try {
+      scan(mesh, { foliage: true })
+    } finally {
+      mesh.geometry.dispose()
+    }
+  }
+}
+
 async function checkHavel(fallback: boolean) {
   const course = circuits.havel
   headless(course, fallback)
@@ -393,13 +407,7 @@ async function checkHavel(fallback: boolean) {
     if (wall) scan(wall)
     const havens = stage('Havelwind')
     scan(havens.root, { include: (m) => !fleet.includes(m.name) })
-    for (const mesh of grunewald(course, stage('Grunewald'))) {
-      try {
-        scan(mesh, { foliage: true })
-      } finally {
-        mesh.geometry.dispose()
-      }
-    }
+    scanForest(course, stage('Grunewald'), scan)
     console.info(course.id, course.length.toFixed(2) + ' m,', course.points.length, 'edges,', totals)
     await finishInspection(course, fallback, checks)
   } finally {
@@ -487,13 +495,7 @@ async function checkPaderborn(fallback: boolean) {
     }
     for (const { mesh, label, foliage } of vegetation(course, open, hedges.mock.calls[0][0]))
       checks.scan(mesh, { label, foliage })
-    for (const mesh of grunewald(course, forest)) {
-      try {
-        checks.scan(mesh, { foliage: true })
-      } finally {
-        mesh.geometry.dispose()
-      }
-    }
+    scanForest(course, forest, checks.scan)
     expect(checks.totals['Flugplatz Paderborn-Haxterberg']).toBeGreaterThan(0)
     expect(checks.totals['Paderborn · Wahrzeichen']).toBeGreaterThan(0)
     expect(checks.totals['Paderborn · Straßen- und Bahnbrücken']).toBeGreaterThan(0)
@@ -505,11 +507,118 @@ async function checkPaderborn(fallback: boolean) {
   }
 }
 
+// The fallback block at Staufenplatz leaves more space than the measured wall.
+// Cast from the road to each spectator independently of the survey grid.
+function checkStaufenplatz(course: Circuit, fronts: T.Object3D) {
+  const finish = 3720
+  const audience = gather(course, finish, createField(course).ground)
+  expect(audience.length).toBeGreaterThanOrEqual(fewest)
+  const ray = new T.Raycaster()
+  fronts.updateMatrixWorld(true)
+  for (const person of audience) {
+    const road = course.at(finish + person.along, 3.8)
+    const eye = new T.Vector3(road.x, person.y + 1.35, road.z)
+    const sight = new T.Vector3(person.x - road.x, 0, person.z - road.z)
+    ray.far = sight.length()
+    ray.set(eye, sight.normalize())
+    expect(ray.intersectObject(fronts).length, `spectator ${person.member} at ${finish} m`).toBe(0)
+  }
+}
+
+async function checkGrafenberg(fallback: boolean) {
+  const course = circuits.grafenberg
+  headless(course, fallback)
+  const avenues = vi.spyOn(trees, 'createTrees')
+  const walls = oldTown.walls.map((wall) => vi.spyOn(wall, 'decorate'))
+  const all = await grafenberg(
+    course,
+    new T.LoadingManager(),
+    async () => {},
+    undefined,
+    undefined,
+    true,
+  )
+  try {
+    const checks = inspection(course, true)
+    const stage = (name: string) => {
+      const current = all.find((s) => s.root.name === 'Grafenberg · ' + name)
+      if (!current?.root.children.length) throw new Error('Missing live Grafenberg stage ' + name)
+      return current
+    }
+    const forest = stage('Laubwald')
+    const open = stage('Alleen und Gehölze')
+    expect(open).toBe(avenues.mock.results[0].value)
+
+    // The GPU places these four streams. understory.test.ts sweeps every footprint including wind.
+    const verge = stage('Waldgrund')
+    const wood = course.position(5560)
+    verge.update(wood.x, wood.z, 0)
+    expect(verge.root.children).toHaveLength(4)
+    for (const mesh of verge.root.children) {
+      if (!(mesh instanceof T.Mesh && mesh.geometry instanceof T.InstancedBufferGeometry))
+        throw new Error('Missing woodland floor stream ' + mesh.name)
+      expect(mesh.geometry.instanceCount, mesh.name).toBeGreaterThan(0)
+      expect(mesh.geometry.instanceCount).toBeLessThanOrEqual(mesh.geometry.attributes.origin.count)
+    }
+    // tram.test.ts sweeps the moving carriage. Its uninitialised pose is at the world origin.
+    const tram = stage('Straßenbahn')
+    const approach = course.ride(3400)
+    tram.update(approach.x, approach.z, 0, 3400)
+    expect(tram.root.visible).toBe(true)
+    expect(tram.root.children).toHaveLength(1)
+    const [car] = tram.root.children
+    expect(car).toBeInstanceOf(T.Mesh)
+    const start = car.position.clone()
+    tram.update(approach.x, approach.z, 10, 3400)
+    expect(car.position.distanceTo(start)).toBeGreaterThan(0)
+
+    for (const stage of all) {
+      // Moving bikes are swept against the player separately in tools/encounters.
+      if (stage === forest || stage === open || stage === verge || stage === tram) continue
+      if ('sidePass' in stage) continue
+      checks.scan(stage.root, { terrain: stage.root.name === 'Grafenberg · Gelände' })
+    }
+    for (const { mesh, label, foliage } of vegetation(course, open, avenues.mock.calls[0][0]))
+      checks.scan(mesh, { label, foliage })
+    scanForest(course, forest, checks.scan)
+    const atlas = all.find((s) => s.root.name === 'Grafenberg · Straßenfassaden')
+    expect(!!atlas).toBe(grafenbergFronts && !fallback)
+    if (atlas) {
+      if (!finishSurvey) checkStaufenplatz(course, atlas.root)
+      const relief = atlas.root.children.filter((mesh) => mesh.name === oldTown.name)
+      const tiles = new Set(oldTown.walls.map(({ tile }) => tile ?? 0))
+      expect(tiles.size).toBeGreaterThanOrEqual(4)
+      expect(relief).toHaveLength(tiles.size)
+      for (const mesh of relief) {
+        const bounds = (mesh as T.Mesh).geometry.boundingBox!
+        expect(bounds.getSize(new T.Vector3()).length()).toBeLessThan(1000)
+      }
+      expect(walls.map((w) => w.mock.calls.length)).toEqual(walls.map(() => 1))
+    }
+    expect(checks.totals['Segelfluggelände Wolfsaap']).toBeGreaterThan(0)
+    await finishInspection(course, fallback, checks)
+  } finally {
+    for (const stage of all) stage.dispose()
+  }
+}
+
 describe(circuits.haxterberg.title, () => {
   it('live road, terrain, town, airfield and valley', () => checkPaderborn(false), 120_000)
   it.skipIf(process.env.STROM_FALLBACK !== '1')(
     'live offline scene',
     () => checkPaderborn(true),
+    120_000,
+  )
+})
+
+// The standard asset pack predates this atlas. Keep checking the plain scene
+// there, but do not replace the two finish surveys with two identical inputs.
+const grafenbergFronts = existsSync(join(assets, 'grafenberg/ufer.bin'))
+describe.skipIf(finishSurvey && !grafenbergFronts)(circuits.grafenberg.title, () => {
+  it('live road, terrain, town, racetrack and gliding field', () => checkGrafenberg(false), 120_000)
+  it.skipIf(!finishSurvey && process.env.STROM_FALLBACK !== '1')(
+    'live offline scene',
+    () => checkGrafenberg(true),
     120_000,
   )
 })

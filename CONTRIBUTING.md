@@ -30,7 +30,7 @@ STROM_ASSETS=/path/to/unpacked/files npm run assets:sync
 npm run assets:check -- --current
 ```
 
-The ordinary check identifies the installed set. The strict check requires the development set. You can build and ride every loop without the additional data. Paderborn uses simpler buildings and a drawn route profile if the detailed model or previews are missing.
+The ordinary check identifies the installed set. The strict check requires the development set. You can build and ride every loop without the additional data. Both Paderborn loops and Grafenberg use simpler buildings without their city models. Missing previews fall back to illustrations of each route.
 
 ## Send a pull request
 

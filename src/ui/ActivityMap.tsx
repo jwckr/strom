@@ -19,7 +19,7 @@ const Terrain = memo(function Terrain({
   const { width, height, ground, transform, scale } = view
   const { x, z } = ground({ x: width / 2, y: height / 2 })
   const radius = Math.hypot(width, height + 320) / scale
-  const cartography = useCartography(course.region)
+  const cartography = useCartography(course.atlas)
   const paths = cartography(
     x - radius,
     z - radius,
@@ -27,10 +27,10 @@ const Terrain = memo(function Terrain({
     z + radius,
     scale > 0.08 ? 'near' : 'overview',
   )
-  const river = useMemo(() => (course.region !== 'duesseldorf' ? '' : atlasRiver()), [course.region])
+  const river = useMemo(() => (course.atlas === 'duesseldorf' ? atlasRiver() : ''), [course.atlas])
   const bridges = useMemo(
     () =>
-      (course.region !== 'duesseldorf'
+      (course.atlas !== 'duesseldorf'
         ? course.geography.bridges
         : [...circuits.city.geography.bridges, ...circuits.long.geography.bridges]
       )

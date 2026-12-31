@@ -752,8 +752,8 @@ export function Settings({
               OpenStreetMap contributors
             </a>{' '}
             {t(
-              '(ODbL). Paderborn basiert auf dem Geofabrik-Auszug für den Regierungsbezirk Detmold und den Höhenmodellen DGM1 und DOM1, den 3D-Gebäuden LoD2 und Luftbildern von Geobasis NRW. Gelände und Gebäude von Geobasis NRW und der Landeshauptstadt Düsseldorf (DL-DE Zero 2.0). Berliner Gelände, Sommerluftbilder und Gebäudemodelle von',
-              '(ODbL). Paderborn uses the Geofabrik extract for the Detmold region and the DGM1 and DOM1 height models, LoD2 buildings and aerial images from Geobasis NRW. Terrain and buildings by Geobasis NRW and the City of Düsseldorf (DL-DE Zero 2.0). Terrain, summer aerial images and building models of Berlin by',
+              '(ODbL). Paderborn basiert auf dem Geofabrik-Auszug für den Regierungsbezirk Detmold und den Höhenmodellen DGM1 und DOM1, den 3D-Gebäuden LoD2 und Luftbildern von Geobasis NRW. Gelände, Oberflächen, Luftbilder und Gebäude von Geobasis NRW und der Landeshauptstadt Düsseldorf (DL-DE Zero 2.0). Berliner Gelände, Sommerluftbilder und Gebäudemodelle von',
+              '(ODbL). Paderborn uses the Geofabrik extract for the Detmold region and the DGM1 and DOM1 height models, LoD2 buildings and aerial images from Geobasis NRW. Terrain, surface models, aerial imagery and buildings by Geobasis NRW and the City of Düsseldorf (DL-DE Zero 2.0). Terrain, summer aerial images and building models of Berlin by',
             )}{' '}
             <a href="https://gdi.berlin.de/" target="_blank" rel="noreferrer">
               Geoportal Berlin
@@ -766,8 +766,20 @@ export function Settings({
               Poly Haven
             </a>{' '}
             {t(
-              '(CC0). Für die virtuelle Fahrt bearbeitet. Lizenztexte und die aus OpenStreetMap abgeleiteten Daten liegen der Mac-App bei. Du findest sie über das Fahrrad in der Menüleiste. Der Quellcode von Strom steht unter der AGPL auf github.com/jwckr/strom.',
-              '(CC0). Edited for the virtual ride. Licence texts and the data derived from OpenStreetMap ship with the Mac app. Find them through the bicycle in the menu bar. The source code of Strom is available under the AGPL at github.com/jwckr/strom.',
+              '(CC0). Fahrzeugmaße der Grafenberger Straßenbahn nach',
+              '(CC0). Tram dimensions in Grafenberg from',
+            )}{' '}
+            <a
+              href="https://infoportal.mobil.nrw/technik/stadt-strassenbahn/niederflurstrassenbahnwagen-nf8.html"
+              target="_blank"
+              rel="noreferrer"
+            >
+              mobil.nrw
+            </a>
+            .{' '}
+            {t(
+              'Für die virtuelle Fahrt bearbeitet. Lizenztexte und die aus OpenStreetMap abgeleiteten Daten liegen der Mac-App bei. Du findest sie über das Fahrrad in der Menüleiste. Der Quellcode von Strom steht unter der AGPL auf github.com/jwckr/strom.',
+              'Edited for the virtual ride. Licence texts and the data derived from OpenStreetMap ship with the Mac app. Find them through the bicycle in the menu bar. The source code of Strom is available under the AGPL at github.com/jwckr/strom.',
             )}
           </p>
         </details>

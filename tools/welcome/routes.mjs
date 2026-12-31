@@ -16,18 +16,27 @@ export const previews = [
   shot('city', 'day', 48, 146, 169, 'man', 'rhein'), // Rheinpromenade
   shot('long', 'day', 1790, 126, 181, 'woman', 'rhein'), // An der Arena
   shot('north', 'day', 2830, 170, 187, 'man', 'leader'), // Über den Rhein
+  shot('grafenberg', 'day', 6446, 146, 194, 'woman', 'leader'), // Rennbahnstraße
   shot('havel', 'day', 8720, 227, 182, 'woman', 'rhein'), // Havelchaussee
   shot('haxterberg', 'day', 590, 156, 171, 'woman', 'leader'), // Markt und Gaukirche
   shot('seentour', 'day', 23675, 156, 171, 'woman', 'leader'), // Padersee
   shot('city', 'sunset', 1205, 208, 180, 'woman', 'leader'), // Hafenkran
   shot('long', 'sunset', 28252, 218, 189, 'man', 'rhein'), // Kaiserpfalz
   shot('north', 'sunset', 9480, 196, 179, 'woman', 'leader'), // Rheinwiesen
+  {
+    ...shot('grafenberg', 'sunset', 21796, 183, 143, 'man', 'rhein'), // ARAG-Tower
+    menuCamera: { angle: -0.15, height: 0.35, fov: 65, shift: -0.2 },
+  },
   shot('havel', 'sunset', 13426, 183, 181, 'man', 'rhein'), // Havelufer
   shot('haxterberg', 'sunset', 8700, 142, 184, 'man', 'rhein'), // Schloß Hamborn
   shot('seentour', 'sunset', 17026, 142, 184, 'man', 'rhein'), // Franz Dirksmeyer-Brücke
   shot('city', 'dusk', 8530, 298, 173, 'woman', 'rhein'), // Stadtbahn
   shot('long', 'dusk', 1880, 129, 185, 'man', 'leader'), // Flutlicht
   shot('north', 'dusk', 1440, 210, 184, 'man', 'leader'), // Medienhafen
+  {
+    ...shot('grafenberg', 'dusk', 9279, 152, 165, 'woman', 'rhein'), // Flachsmarkt
+    menuCamera: { angle: 0.18, height: 0.85, fov: 48, shift: -0.064 },
+  },
   shot('havel', 'dusk', 19315, 155, 162, 'woman', 'leader'), // Westend
   shot('haxterberg', 'dusk', 349, 199, 181, 'woman', 'leader'), // Michaelstraße
   shot('seentour', 'dusk', 21445, 199, 181, 'woman', 'leader'), // Schloss Neuhaus

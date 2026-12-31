@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import type { Ground } from '../../src/cycling-life/traffic'
+import { walkers } from '../../src/grafenberg/people'
 import { layout } from '../../src/north-walks/layout'
 import { tailor } from '../../src/promenade-people/model'
 import { createMotion, groupSpeeds, type Pedestrian } from '../../src/promenade-people/motion'
@@ -63,8 +64,11 @@ function reach(people: Pedestrian[]) {
 }
 
 export function people(course: Circuit, ground: Ground, test: Sweep) {
-  const quay = course.id === 'long' ? undefined : createQuay(course)
-  const visitors = quay?.people ?? layout(course.geography, ground).people
+  const quay = course.downtownRhine ? createQuay(course) : undefined
+  const visitors =
+    course.id === 'grafenberg'
+      ? walkers(ground)
+      : (quay?.people ?? layout(course.geography, ground).people)
   const counts = { walk: 0, run: 0, sit: 0, stand: 0, fans: 0, waiting: 0 }
   try {
     for (const [index, person] of visitors.entries()) {

@@ -43,6 +43,7 @@ test('switches to English in the settings and keeps it, with every page translat
   await button('Start workout').click()
   await expect(button('Plan route')).toBeVisible()
   await expect(button('Haxterberg und Almetal')).toBeVisible()
+  await expect(button('Grafenberger Bergrunde')).toBeVisible()
   await expect(button('Paderborner Seentour')).toBeVisible()
   await expectEnglish(page)
   for (const name of ['Route', 'Dashboard', 'Kit room']) {

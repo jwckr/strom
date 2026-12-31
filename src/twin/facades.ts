@@ -34,29 +34,56 @@ const rathaus: Edge[] = [
   [50.95, 470.79, 50.14, 473.72],
 ]
 
+export type Street = {
+  reveal?: number
+  compactNormals?: boolean
+  displayShader?: string
+  finish?: (meshes: TwinMesh[], material: MeshLambertMaterial, dusk: Uniform<boolean>) => void
+  name: string
+  walls: readonly { edge: Edge; tile?: number; decorate: (wall: Wall) => void }[]
+}
+
 export function facades(
   meshes: TwinMesh[],
   atlas: Texture,
   byteBudget: number,
   dusk = new Uniform(false),
   lights: Front[] = [],
+  street?: Street,
 ) {
   const tiles = new Map<number, Masonry>()
   const lit: Front[] = []
   for (const { geometry } of meshes) {
     const { min, max } = geometry.boundingBox!
-    if (max.z < 350 || min.z > 850 || max.x < -110) continue
+    if (street) {
+      if (
+        !street.walls.some(
+          ({ edge: [x, z] }) =>
+            x >= min.x - 0.1 && x <= max.x + 0.1 && z >= min.z - 0.1 && z <= max.z + 0.1,
+        )
+      )
+        continue
+    } else if (max.z < 350 || min.z > 850 || max.x < -110) continue
     const find = survey(geometry)
     const fronts = new Map<Edge, Masonry>()
-    function add(edge: Edge, decorate: (w: Wall) => void) {
-      const tile = Math.max(0, Math.floor((edge[1] - 360) / 120))
-      const batch = tiles.get(tile) ?? new Masonry()
+    function add(
+      edge: Edge,
+      decorate: (w: Wall) => void,
+      tile = Math.max(0, Math.floor((edge[1] - 360) / 120)),
+    ) {
+      const batch = tiles.get(tile) ?? new Masonry(street?.reveal)
       const wall = find(batch, edge)
       if (!wall) return
       decorate(wall)
-      if (wall.openings.length) lit.push({ edge, openings: wall.openings, relief: true })
+      // The procedural finish also needs to identify surveyed blind walls.
+      if (wall.openings.length || street?.finish)
+        lit.push({ edge, openings: wall.openings, relief: true })
       fronts.set(edge, batch)
       tiles.set(tile, batch)
+    }
+    if (street) {
+      for (const { edge, decorate, tile } of street.walls) add(edge, decorate, tile ?? 0)
+      continue
     }
     for (const edge of burgplatz) add(edge, academy)
     promenade(add)
@@ -64,16 +91,19 @@ export function facades(
     if (fronts.size) roofTiles(geometry, fronts)
   }
   if (!tiles.size) return []
-  const parts = Array.from(tiles, ([id, batch]) => ({ id, geometry: batch.finish() }))
+  const parts = Array.from(tiles, ([id, batch]) => ({
+    id,
+    geometry: batch.finish(street?.compactNormals),
+  }))
   if (reliefBytes(parts) > byteBudget) {
     for (const { geometry } of parts) geometry.dispose()
     return []
   }
   lights.push(...lit)
-  const material = facadeMaterial(atlas, dusk)
+  const material = facadeMaterial(atlas, dusk, street?.displayShader)
   return parts.map(({ id, geometry }) => {
     const mesh = new Mesh(geometry, material)
-    mesh.name = 'Rathausufer · ' + id
+    mesh.name = street?.name ?? 'Rathausufer · ' + id
     return mesh
   })
 }

@@ -27,6 +27,7 @@ import {
 import { isNewerWorkout } from '../storage/archive/format'
 import { circuits, limitFrom, wittlaer759 } from '../world/course'
 import { clamp } from '../world/path'
+import { rideTram } from '../grafenberg/tramMotion'
 import type { Motion } from '../world/renderer'
 import { normalize, PlannedStarts, readProfile, writeProfile, type Profile } from './profile'
 import { lightAt } from './daylight'
@@ -76,6 +77,7 @@ type Active = {
   zoneBefore?: PulseZone
   engine: RideEngine
   finish: FinishPosition
+  tram?: ReturnType<typeof rideTram>
   revision: number
   persisted: number
   /** Own writes that IndexedDB may have committed without confirming. */
@@ -514,8 +516,10 @@ export class Workout {
     return left >= 0 && left <= this.course.length + 1e-6 ? goal : undefined
   }
   get motion(): Motion {
+    const worldSeconds = this.worldSeconds
     return {
-      worldSeconds: this.worldSeconds,
+      worldSeconds,
+      tramStation: this.session?.tram?.at(worldSeconds).station,
       rideSeconds: this.frame.seconds,
       finish: this.finishPlace,
       distanceM: this.distance,
@@ -789,6 +793,7 @@ export class Workout {
           planned?.forecast && { forecastW: expectedWatts(planned.forecast, approval.maxW) }),
       },
       finish: new FinishPosition(this.finishPlan, finishRoad(circuits[route], this.profile)),
+      tram: rideTram(this.course, startM, this.worldSeconds),
       engine: new RideEngine(
         { ftp, weightKg, bikeKg },
         (d) => circuits[route].gradeAt(startM + d),
@@ -1016,6 +1021,11 @@ export class Workout {
     const km = 5 * Math.floor(after / 5000)
     const marked = km > 5 * Math.floor(before / 5000)
     const active = this.session!
+    active.tram?.observe(
+      this.distance,
+      (this.lastTick - this.origin) / 1000,
+      this.frame.seconds - previous.seconds,
+    )
     const newlyFixed = active.finish.consume(active.engine.samples)
     if (marked) this.kilometreMark = km
     // Recovery must keep both a mark just crossed and the same stationary time finish.
@@ -1299,6 +1309,7 @@ export class Workout {
       zoneBefore: zone ? undefined : (activity.entry as PulseSession).pulseZone,
       engine,
       finish,
+      tram: rideTram(this.course, session.startM + engine.frame.distanceM, this.worldSeconds),
       revision,
       persisted: activity.samples.length,
       unconfirmed: [],

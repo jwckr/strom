@@ -18,7 +18,7 @@ async function preview(page: Page, id: string, light = 'day') {
   await expect(film).toHaveCount(0)
   await expect(image).toHaveCSS('opacity', '1')
   if (
-    (id === 'haxterberg' || id === 'seentour') &&
+    (id === 'haxterberg' || id === 'grafenberg' || id === 'seentour') &&
     !available(name + '.jpg') &&
     !available(name + '.webp')
   )
@@ -36,7 +36,7 @@ test('plays only the chosen route and leaves the terrain and WebGL cold while br
     const path = new URL(req.url()).pathname
     if (path.startsWith('/scenes/') && !available(path.slice('/scenes/'.length))) loads.push(path)
     if (
-      /\/(terrain|havel-terrain|twin|facades|paderborn)\/|\/assets\/(paderborn|seentour)-(relief|umgebung)-/.test(
+      /\/(terrain|havel-terrain|twin|facades|paderborn|grafenberg)\/|\/assets\/(paderborn|grafenberg|seentour)-(relief|umgebung|fahrbahn|wald)-/.test(
         req.url(),
       )
     )
@@ -65,9 +65,10 @@ test('plays only the chosen route and leaves the terrain and WebGL cold while br
       ['city', 0],
       ['long', 1],
       ['north', 2],
-      ['havel', 3],
-      ['haxterberg', 4],
-      ['seentour', 5],
+      ['grafenberg', 3],
+      ['havel', 4],
+      ['haxterberg', 5],
+      ['seentour', 6],
     ] as const) {
       const selector = page.locator('.route-shapes button').nth(index)
       if ((await selector.getAttribute('aria-pressed')) !== 'true') await selector.click()

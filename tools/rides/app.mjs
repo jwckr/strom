@@ -22,7 +22,15 @@ const build = await realpath(resolve(env.STROM_DIST ?? 'dist'))
 const html = await readFile(join(build, 'index.html'))
 const version = createHash('sha256').update(html).digest('hex').slice(0, 12)
 const report = resolve(env.STROM_REPORT ?? join(homedir(), '.cache/strom-review/app-' + Date.now()))
-const goals = { city: 9150, north: 13230, long: 36905, havel: 22131, haxterberg: 24528, seentour: 25876 }
+const goals = {
+  city: 9150,
+  north: 13230,
+  long: 36905,
+  havel: 22131,
+  haxterberg: 24528,
+  grafenberg: 22042,
+  seentour: 25876,
+}
 const routes = env.COURSES?.trim().split(/\s+/) ?? Object.keys(goals)
 const watts = Number(env.WATTS ?? 177)
 const until = Number(env.UNTIL ?? 0)

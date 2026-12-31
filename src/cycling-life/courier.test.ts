@@ -13,6 +13,7 @@ const town: Record<RouteId, string[]> = {
   long: ['Messe Düsseldorf', 'Kaiserswerth'],
   seentour: ['Stolbergallee', 'Fürstenweg'],
   haxterberg: ['Liboristraße', 'Westfriedhof'],
+  grafenberg: ['Graf-Recke-Straße', 'Benderstraße'],
   havel: ['Heerstraße', 'Messe Süd', 'Eichkampstraße'],
 }
 const pose = (extra: Partial<Cyclist> = {}): Cyclist => ({
@@ -57,7 +58,9 @@ describe.each(Object.values(circuits))('couriers on $title', (course) => {
     expect(colours.size).toBe(2)
     expect(new Set(colours.values()).size).toBe(2)
     expect(all).toBe(
-      { city: 14, north: 19, long: 46, havel: 32, haxterberg: 33, seentour: 33 }[course.id],
+      { city: 14, north: 19, long: 46, havel: 32, haxterberg: 33, grafenberg: 33, seentour: 33 }[
+        course.id
+      ],
     )
   })
 })

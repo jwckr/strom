@@ -76,11 +76,34 @@ Für die aktuellen Filme mit `public/paderborn/seentour.bin` wie bei Haxterberg 
 node tools/welcome/previews.mjs seentour-day seentour-sunset seentour-dusk
 ```
 
+### Grafenberger Bergrunde
+
+Die drei [Streckenfilme](routes.mjs) zeigen die Rennbahnstraße ab 6.446 m, den ARAG-Tower ab 21.796 m und den Flachsmarkt ab 9.279 m. `menuCamera` ändert nur den Bildausschnitt der jeweiligen Aufnahme. Der gemeinsame Einstiegsfilm bleibt unverändert.
+
+Die neuen Aufnahmen zeigen den ARAG-Tower ohne nachgezeichnetes Firmenzeichen. Aus Davids [erstem Vorschaupaket](https://github.com/DavidIsermann/strom/releases/tag/grafenberg-previews-v1) lässt sich das [Fassadenmodell](../grafenberg/README.md) einzeln übernehmen. Die [alten Filmprüfsummen](grafenberg.sha256) dokumentieren nur den ersten Stand.
+
+```sh
+(
+  set -e
+  mkdir -p .cache public
+  curl -fL 'https://github.com/DavidIsermann/strom/releases/download/grafenberg-previews-v1/grafenberg-previews.tar.gz' -o .cache/grafenberg-previews.tar.gz
+  printf '%s\n' '701642a90b74010d30c77a8ca34729485ea576dc6086a0df4c557d1ded8f1eac  .cache/grafenberg-previews.tar.gz' | shasum -a 256 -c -
+  tar -xzf .cache/grafenberg-previews.tar.gz -C public grafenberg/ufer.bin
+  printf '%s\n' '19d4cc9f51b145911f0f163a935adca9392a1e20bfd98884e9bb2af9142a0e9d  public/grafenberg/ufer.bin' | shasum -a 256 -c -
+)
+```
+
+Für die aktuellen Filme mit `public/grafenberg/ufer.bin` wie bei Haxterberg aufnehmen, die WebP-Bilder erzeugen und die Schleifen prüfen. Die Sollwerte für alle neun Dateien und das Modell stehen in [scripts/assets.sha256](../../scripts/assets.sha256). Das veröffentlichte Datenpaket bleibt unverändert.
+
+```sh
+node tools/welcome/previews.mjs grafenberg-day grafenberg-sunset grafenberg-dusk
+```
+
 Nach der Installation die Web-App neu bauen. Für jede Lichtstimmung verwendet Strom die vorhandenen Dateien. Ohne Bild zeigt es eine gezeichnete Ansicht, ohne Film bleibt das Bild stehen.
 
 ### Prüfung
 
-Der [Filmtest](check.mjs) prüft ohne Auswahl den Einstiegsfilm, die 15 Streckenfilme des Datenpakets und vorhandene optionale Aufnahmen samt Startbildern. Mit `--all` sind alle 19 Filme erforderlich. Einzelne Aufnahmen lassen sich mit ihrem Namen prüfen. Fehlt ein Film oder sein Startbild, schlägt die Prüfung fehl.
+Der [Filmtest](check.mjs) prüft ohne Auswahl den Einstiegsfilm, die 15 Streckenfilme des Datenpakets und vorhandene optionale Aufnahmen samt Startbildern. Mit `--all` sind alle 22 Filme erforderlich. Einzelne Aufnahmen lassen sich mit ihrem Namen prüfen. Fehlt ein Film oder sein Startbild, schlägt die Prüfung fehl.
 
 ```sh
 node tools/welcome/check.mjs public/scenes

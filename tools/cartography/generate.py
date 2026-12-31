@@ -19,11 +19,13 @@ OUTPUT = Path(__file__).resolve().parents[2] / "src/cartography/map.json"
 BOUNDS = {
     "rhine": geo.box(-14000, -17500, 5000, 3500),
     "paderborn": geo.box(-7300, -6350, 5500, 10700),
+    "grafenberg": geo.box(-3500, -8800, 12000, 4900),
     "havel": geo.box(-7100, -5350, 5350, 9250),
 }
 PROJECTIONS = {
     "rhine": (6.77, 51.23, 69700, 111250),
     "paderborn": (8.751818, 51.723106, 69130, 111260),
+    "grafenberg": (6.77, 51.23, 69700, 111250),
     "havel": (13.25, 52.49, 67900, 111270),
 }
 AREA_KEYS = ("landuse", "natural", "leisure", "waterway")
@@ -151,7 +153,7 @@ def lines(raw, name, focus, overview):
 
 def riding_water(region):
     """Reuse the scene's OSM shorelines, including channels mapped as centre lines."""
-    source = {"paderborn": "paderborn/lakes.json"}.get(region)
+    source = {"paderborn": "paderborn/lakes.json", "grafenberg": "grafenberg/ponds.json"}.get(region)
     if not source:
         return None
     sheets = json.loads((OUTPUT.parent.parent / source).read_text())["water"]
@@ -243,6 +245,8 @@ def build(raw, region):
             raise ValueError("No Rhine area found. Supply the complete Düsseldorf extract.")
         focus = rhine.simplify(40).buffer(2500).union(geo.box(-4300, -3500, 2300, 3000))
         focus = focus.intersection(geo.box(-10800, -16000, 2500, 3200))
+        if region == "grafenberg":
+            focus = geo.box(-500, -6500, 9600, 1800)
         raw["water"].extend(g for g in raw["river"] if g.area <= 100000)
     geo.prepare(focus)
     raw["parks"].extend(g for g in raw["grass"] if g.area >= 10000)

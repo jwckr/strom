@@ -101,6 +101,16 @@ fünf Zeichenaufrufe für Hauptansicht plus einen Schattenpass, vor Frustum-Cull
 und ohne zusätzliche Spiegelungsansicht. Die Geometriepuffer aller Varianten
 belegen zusammen rund 3,23 MiB. Das ist keine FPS-Messung am M1.
 
+Nur auf Grafenberg schaltet `setDusk(true)` an allen fünf Radtypen eine
+weiße, nach vorn gerichtete Leuchtfläche ein. Sie sitzt am vorhandenen
+Scheinwerfer, bei Renn- und Gravelrädern am Lenker. Die Linse hat als
+einzige Fläche Farbwerte über 1 und leuchtet dadurch im lokalen Shader
+unabhängig vom Umgebungslicht. Sie folgt in allen Detailstufen dem Rahmen
+und der Ausblendung des Rads. Im Hauptbild kommen sechs Dreiecke pro Rad
+hinzu, bei den Sporträdern unter 51 m weitere 16 für das Gehäuse. Beim
+Schattenwurf, am Tag und im Abendlicht bleibt der ursprüngliche Indexbereich
+aktiv. Es gibt keinen zusätzlichen Zeichenaufruf und keinen Lichtkegel.
+
 ## Prüfung
 
 ```sh

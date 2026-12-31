@@ -815,6 +815,9 @@
 .data-page[data-narrow] .data-veil {
   background: linear-gradient(180deg, #0b100ff0 0, #0b100fc2 60%, #0b100f99 100%);
 }
+.dash[data-narrow] .route-shapes .route-line {
+  height: calc(var(--u) * 40);
+}
 .data-page[data-narrow] .data-tools {
   left: var(--gap);
   right: var(--gap);

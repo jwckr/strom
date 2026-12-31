@@ -10,10 +10,26 @@ import { createTraffic, type Cyclist, type Ground, type Style } from './traffic'
 // the mask local to the pass so other road users remain in the photograph.
 const clearance = { half: 0.94, height: 1.94, hidden: 0.59, clear: 1, stretch: 2.4 }
 
-function trafficModel(style: Style) {
+function trafficModel(style: Style, withLight: boolean) {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.72 })
   material.userData.roadLight = 'figure'
-  const model = createModel(style, material)
+  const model = createModel(style, material, withLight)
+  if (withLight) {
+    // Only the lens has HDR vertex colours. Keep its white independent of
+    // scene lighting, including on the alpha-hashed copy beyond 51 m.
+    for (const m of [material, model.distant]) {
+      m.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          if (diffuseColor.r > 1.5) {
+            totalEmissiveRadiance = diffuseColor.rgb;
+            diffuseColor.rgb = vec3(0.);
+          }`,
+        )
+      }
+    }
+  }
   // Two bicycles can pass independently. Share the shader, not its coverage.
   const coverage = { value: 1 }
   const depth = new MeshDepthMaterial()
@@ -38,12 +54,13 @@ export function createCyclingLife(course: Circuit, ground: Ground) {
   root.visible = false
   const sample = createTraffic(course, ground)
   let riders: readonly Cyclist[] = []
+  const withLight = course.id === 'grafenberg'
   const models = {
-    market: trafficModel('market'),
-    commuter: trafficModel('commuter'),
-    courier: trafficModel('courier'),
-    gravel: trafficModel('gravel'),
-    road: trafficModel('road'),
+    market: trafficModel('market', withLight),
+    commuter: trafficModel('commuter', withLight),
+    courier: trafficModel('courier', withLight),
+    gravel: trafficModel('gravel', withLight),
+    road: trafficModel('road', withLight),
   }
   const fleet = Object.values(models)
   const shadow = contactShadow()
@@ -60,6 +77,8 @@ export function createCyclingLife(course: Circuit, ground: Ground) {
     far.material = models.market.distant
     close.castShadow = true
     close.customDepthMaterial = models.commuter.mesh.customDepthMaterial
+    close.onBeforeShadow = models.commuter.mesh.onBeforeShadow
+    close.onAfterShadow = models.commuter.mesh.onAfterShadow
     for (const bike of [far, close]) {
       bike.visible = true
       bike.frustumCulled = false
@@ -138,6 +157,9 @@ export function createCyclingLife(course: Circuit, ground: Ground) {
   return {
     root,
     warmup,
+    setDusk(enabled: boolean) {
+      if (withLight) for (const model of fleet) model.setDusk(enabled)
+    },
     update,
     clearView,
     dispose,

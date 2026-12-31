@@ -1,4 +1,5 @@
 import { MeshLambertMaterial, type Texture, type Uniform } from 'three'
+import { showcase } from './relief'
 
 // Both curved corners are on the skyline from the steps, up to 335 m away.
 export const reliefDistance = 400
@@ -121,8 +122,9 @@ const surfaces = /* glsl */ `
   }
 `
 
-export function facadeMaterial(atlas: Texture, dusk: Uniform<boolean>) {
+export function facadeMaterial(atlas: Texture, dusk: Uniform<boolean>, displayShader = '') {
   const mat = new MeshLambertMaterial({ map: atlas, vertexColors: true })
+  if (displayShader) mat.defines = { STREET_DISPLAY: 1 }
   mat.alphaToCoverage = true
   mat.name = 'Rathausufer · Mauerwerk und Verglasung'
   mat.onBeforeCompile = (shader) => {
@@ -139,7 +141,7 @@ export function facadeMaterial(atlas: Texture, dusk: Uniform<boolean>) {
       varying +
       shader.fragmentShader
         .replace('#include <map_fragment>', '')
-        .replace('void main() {', surfaces + '\nvoid main() {')
+        .replace('void main() {', surfaces + displayShader + '\nvoid main() {')
         .replace(
           '#include <normal_fragment_maps>',
           /* glsl */ `
@@ -149,8 +151,23 @@ export function facadeMaterial(atlas: Texture, dusk: Uniform<boolean>) {
         diffuseColor.a = 1. - smoothstep(${reliefDistance - 60}.,${reliefDistance}.,length(vViewPosition));
         float kind = floor(vSurface.z + .0001);
         vec2 pixel = max(fwidth(vSurface.xy),vec2(.0001));
+        #ifdef STREET_DISPLAY
+        if (kind >= ${showcase}.) {
+          diffuseColor.rgb = displayPane(normal, vSurface.xy, pixel, kind, diffuseColor.rgb, totalEmissiveRadiance);
+        } else
+        #endif
         if (kind >= 5.) {
           diffuseColor.rgb = windowPane(normal,vSurface.xy,pixel,kind,fract(vSurface.z),totalEmissiveRadiance);
+        } else if (kind == -2.) {
+          // A dark mesh in front of the scaffolding. Fade the weave before
+          // individual threads alias. Folds remain visible from a distance.
+          vec2 cloth=vSurface.xy;
+          float weave=1.-smoothstep(.007,.028,max(pixel.x,pixel.y));
+          float fold=cloth.x+.048*sin(3.1*cloth.y+cloth.x);
+          float billow=.10*sin(fold*5.2)+.052*sin(fold*21.+cloth.y*.7);
+          vec2 thread=cos(cloth*153.);
+          float shade=1.+billow+.074*weave*(thread.x+thread.y);
+          diffuseColor.rgb*=shade;
         } else if (kind != 0.) {
           diffuseColor.rgb = masonry(diffuseColor.rgb,texture2D(map,vMapUv).rgb,vSurface.xy,pixel,kind);
         } else if (uDusk) {

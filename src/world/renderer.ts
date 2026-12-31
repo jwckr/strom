@@ -20,7 +20,7 @@ import type { FinishPlace, FinishPlan } from '../training/finishPosition'
 import type { FinishScene, InstallFinish } from './finishScene'
 import { assembly, type BuildStage } from './assembly'
 import { lamplight } from './lamplight'
-import { homeCamera, rideCamera, type CameraView } from './rideCamera'
+import { homeCamera, rideCamera, type CameraView, type MenuCamera } from './rideCamera'
 
 export interface Stage {
   readonly sidePass?: number
@@ -37,7 +37,7 @@ export interface Stage {
   /** Counts changes of their brightness that the mirror must follow at rest. */
   readonly reflectionRevision?: number
   setDusk?(enabled: boolean): void
-  update(x: number, z: number, timeSeconds: number, distanceM?: number): void
+  update(x: number, z: number, timeSeconds: number, distanceM?: number, motion?: Motion): void
   dispose(): void
 }
 
@@ -49,11 +49,14 @@ export interface WorldOptions {
   quality: Quality
   camera: CameraView
   scenicCamera?: boolean
+  /** Optional framing for a recorded menu shot. The vertical offset is a fraction of the frame. */
+  menuCamera?: MenuCamera
   rider: RiderStyle
 }
 export interface Motion {
   companion?: CompanionMotion | null
   worldSeconds?: number
+  tramStation?: number
   rideSeconds?: number
   finish?: FinishPlace | null
   distanceM: number
@@ -150,9 +153,9 @@ export async function createWorld(
   const scene = new THREE.Scene()
   const maps = initialMaps(renderer.extensions.has('WEBGL_compressed_texture_astc'))
   const sky = createSky(scene, renderer, initial.light, maps.manager)
-  // The Alme follows the slope of the valley. Only the two other regions use
-  // a level water plane and the harbour reflection pass.
-  const water = course.region === 'paderborn' ? undefined : createWater(sky.direction)
+  // The Alme and the ponds above the Rhine have their own surface elevations.
+  const water =
+    course.region === 'paderborn' || course.id === 'grafenberg' ? undefined : createWater(sky.direction)
   scene.userData.riverBanks = geography
   const stages: Stage[] = []
   let finish: FinishScene | undefined
@@ -185,6 +188,9 @@ export async function createWorld(
     } else if (course.id === 'haxterberg') {
       const { paderborn } = await import('./paderborn')
       stages.push(...(await paderborn(course, maps.manager, step, installFinish, signal)))
+    } else if (course.id === 'grafenberg') {
+      const { grafenberg } = await import('./grafenberg')
+      stages.push(...(await grafenberg(course, maps.manager, step, installFinish, signal)))
     } else if (course.id === 'havel') {
       const { havel } = await import('./havel')
       stages.push(...(await havel(course, signal, step, installFinish)))
@@ -196,7 +202,7 @@ export async function createWorld(
       stages.push(...(await urban(course, maps.manager, signal, step, installFinish)))
     }
     signal?.throwIfAborted()
-    if (course.region === 'duesseldorf') {
+    if (course.region === 'duesseldorf' && course.id !== 'grafenberg') {
       stages.push(createRiverLife(geography))
       stages.push(createBirds(course))
     }
@@ -386,7 +392,7 @@ export async function createWorld(
     )
     let passage = 0
     for (const part of stages) {
-      part.update(p.x, p.z, motion.worldSeconds ?? elapsed, s)
+      part.update(p.x, p.z, motion.worldSeconds ?? elapsed, s, motion)
       passage = Math.max(passage, part.sidePass ?? 0)
     }
     const reduced = reduceMotion || options.scenicCamera === false
@@ -405,7 +411,7 @@ export async function createWorld(
       target = offset(p, 0, fitting.focus, 0)
       fieldOfView = 40
     } else if (home) {
-      const shot = homeCamera(course, p, s, narrow, elapsed, reduceMotion)
+      const shot = homeCamera(course, p, s, narrow, elapsed, reduceMotion, options.menuCamera)
       eye = shot.eye
       target = shot.target
       fieldOfView = shot.fov
@@ -448,7 +454,7 @@ export async function createWorld(
         viewWidth,
         viewHeight,
         (narrow ? -viewWidth * 0.06 : -viewWidth * 0.207) * (1 - menuBlend) + shift * menuBlend,
-        narrow ? viewHeight * 0.155 : viewHeight * 0.071,
+        narrow ? viewHeight * 0.155 : viewHeight * (options.menuCamera?.shift ?? 0.071),
         viewWidth,
         viewHeight,
       )

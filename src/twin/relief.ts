@@ -71,23 +71,26 @@ export function survey(geometry: BufferGeometry) {
   }
 }
 
-export const brick = 1,
+export const netting = -2,
+  brick = 1,
   ashlar = 2,
   slate = 3,
   render = 4
 export const shop = 5,
   sash = 6,
   transom = 7,
-  attic = 8
+  attic = 8,
+  showcase = 9 // First street-specific display. Higher kinds select different interiors.
 
 export class Masonry {
+  constructor(readonly reveal = 0.224) {}
   positions: number[] = []
   colors: number[] = []
   surface: number[] = []
   uv: number[] = []
   indices: number[] = []
 
-  finish() {
+  finish(compactNormals = false) {
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.positions), 3))
     g.setAttribute('color', new BufferAttribute(new Uint8Array(this.colors), 3, true))
@@ -95,6 +98,17 @@ export class Masonry {
     g.setAttribute('uv', new BufferAttribute(new Uint16Array(this.uv), 2, true))
     g.setIndex(this.indices)
     g.computeVertexNormals()
+    if (compactNormals) {
+      const n = g.getAttribute('normal')
+      g.setAttribute(
+        'normal',
+        new BufferAttribute(
+          Int8Array.from(n.array, (v) => Math.round(v * 127)),
+          3,
+          true,
+        ),
+      )
+    }
     g.computeBoundingBox()
     return g
   }
@@ -226,7 +240,7 @@ export class Wall {
       r = x + width / 2,
       t = y + height
     const back = 0.136 + depth,
-      front = 0.36 + depth
+      front = back + this.batch.reveal
     const room = 0.95 * (0.5 + 0.5 * Math.sin(13.71 * (x + this.x) + 21.15 * y + this.z))
     const { level, tone } = roomLight(
       this.x + this.dx * x,
@@ -234,7 +248,7 @@ export class Wall {
       x,
       y,
       room,
-      type === shop,
+      type === shop || type >= showcase,
       type === attic,
     )
     if (level && depth >= 0) this.openings.push({ x, y, width, height: height - 0.35 * rise, level })
@@ -243,11 +257,13 @@ export class Wall {
       [r, y, back],
       [r, t, back],
       [l, t, back],
-      0xe1dfd5,
+      type >= showcase ? trim : 0xe1dfd5,
       type + room,
       1,
       level,
-      tone,
+      // Keep the light level for the distant photograph. Close displays use
+      // the second normalised channel for aspect ratio instead of bulb tone.
+      type >= showcase ? width / (width + height) : tone,
     )
     const spring = t - rise
     this.quad([l, y, front], [l, y, back], [l, spring, back], [l, spring, front], trim, 0, 0.4, level)
@@ -303,6 +319,14 @@ export class Wall {
       [l - 0.12, cap, depth],
       trim,
     )
-    this.ledge(l - 0.18, r + 0.18, y - 0.14, y, 0.015 + depth, front + 0.14, trim)
+    this.ledge(
+      l - 0.18,
+      r + 0.18,
+      y - 0.14,
+      y,
+      0.015 + depth,
+      front + Math.min(0.14, this.batch.reveal * 0.65),
+      trim,
+    )
   }
 }

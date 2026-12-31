@@ -84,6 +84,7 @@ const passers: Record<Circuit['id'], readonly Band[]> = {
   ],
   // The narrow lane between the houses behind the market. Falling in line before it is smoother.
   haxterberg: [[640, 700, 1.3]],
+  grafenberg: [],
   seentour: [],
   havel: [],
 }

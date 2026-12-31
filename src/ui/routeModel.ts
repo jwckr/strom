@@ -51,7 +51,7 @@ export function mapGeometry(circuit: Circuit) {
     maxZ = Math.max(...zs)
   return {
     river:
-      circuit.region !== 'duesseldorf' ? '' : shape([...eastBank, ...[...westBank].reverse()], 2) + 'Z',
+      circuit.atlas !== 'duesseldorf' ? '' : shape([...eastBank, ...[...westBank].reverse()], 2) + 'Z',
     bridges: bridges.map((b) => shape(b.points)).join(''),
     line: shape(p) + 'Z',
     cx: (minX + maxX) / 2,
@@ -83,6 +83,7 @@ export function atlasView(
     long: 0.54,
     havel: 0.36,
     haxterberg: 0.88,
+    grafenberg: 0.93,
     seentour: -0.52,
   }[course.id]
   const angle = north ? 0 : -Math.max(0, Math.min(1.11, diagonal) - bearing)

@@ -14,7 +14,7 @@ import {
   type Fit,
   type Point,
 } from './form'
-import { bicycle } from './bicycle'
+import { bicycle, headlight } from './bicycle'
 import { ankleY, ankleZ, armFit, rider } from './rider'
 import type { Cyclist, Style } from './traffic'
 
@@ -74,13 +74,22 @@ function pedal(bones: Bone[], f: Fit, phase: number) {
   }
 }
 
-export function createModel(style: Style, material: MeshStandardMaterial) {
+export function createModel(style: Style, material: MeshStandardMaterial, withLight = false) {
   const f = fit(style)
   const levels = ([0, 1, 2] as const).map((detail) => {
     const g = new Form(detail)
     bicycle(g, f)
     rider(g, f)
-    return g.build(f)
+    const day = g.indexCount
+    if (withLight) headlight(g, f)
+    const { geometry, dress } = g.build(f)
+    return {
+      geometry,
+      dress,
+      light(on: boolean) {
+        geometry.setDrawRange(0, on ? geometry.index!.count : day)
+      },
+    }
   })
   const distant = material.clone()
   distant.alphaHash = true
@@ -93,10 +102,23 @@ export function createModel(style: Style, material: MeshStandardMaterial) {
   mesh.boundingSphere = new Sphere(new Vector3(0, 0.92, 0), 1.32)
   const bones = skeleton(mesh, f)
 
+  let active = levels[0]
+  let dusk = false
+  function setDusk(enabled: boolean) {
+    dusk = enabled
+    for (const level of levels) level.light(enabled)
+  }
+  if (withLight) {
+    setDusk(false)
+    mesh.onBeforeShadow = () => active.light(false)
+    mesh.onAfterShadow = () => active.light(dusk)
+  }
+
   function pose(a: Cyclist, distance: number, time: number) {
     const level = distance < 18 ? 2 : distance < 51 ? 1 : 0
-    levels[level].dress(Math.floor(a.seed / 10) % f.kits.length)
-    mesh.geometry = levels[level].geometry
+    active = levels[level]
+    active.dress(Math.floor(a.seed / 10) % f.kits.length)
+    mesh.geometry = active.geometry
     mesh.material = level ? material : distant
     distant.opacity = clamp((126 - distance) / 22, 0, 1)
     mesh.castShadow = distance < 32
@@ -125,6 +147,7 @@ export function createModel(style: Style, material: MeshStandardMaterial) {
     mesh,
     distant,
     pose,
+    setDusk,
     dispose() {
       for (const level of levels) level.geometry.dispose()
       mesh.skeleton.dispose()

@@ -136,14 +136,14 @@
   left: calc(var(--u) * 52);
   top: calc(var(--u) * 100);
   display: flex;
-  gap: calc(var(--u) * 10);
+  gap: calc(var(--u) * 4);
   animation: page-in 0.4s 0.35s both;
 }
 .route-shapes button {
   display: grid;
   justify-items: center;
   gap: calc(var(--u) * 4);
-  padding: calc(var(--u) * 6) calc(var(--u) * 12) calc(var(--u) * 9);
+  padding: calc(var(--u) * 6) calc(var(--u) * 5) calc(var(--u) * 9);
   font-size: max(12px, calc(var(--u) * 15));
   font-weight: 560;
   white-space: nowrap;
@@ -181,14 +181,14 @@
     display: none;
   }
 }
-/* Six route names need room beside the next ride, the map hint and
+/* The route names need room beside the next ride, the map hint and
  * the dashboard filters. Keep the same labelled shape buttons as on phones. */
-@media (max-width: 939px) {
+@media (max-width: 1059px) {
   .home .route-shapes span {
     display: none;
   }
 }
-@media (max-width: 1219px) {
+@media (max-width: 1279px) {
   :is(.route-page, .dash) .route-shapes span {
     display: none;
   }
@@ -251,7 +251,7 @@
 }
 [data-narrow] .route-shapes button {
   padding: 6px 2px;
-  min-width: 44px;
+  min-width: min(44px, 100% / 7);
 }
 [data-narrow] .route-shapes span {
   display: none;

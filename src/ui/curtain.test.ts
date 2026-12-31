@@ -107,7 +107,7 @@ it('keeps the riding scene underneath a selection of the preceding course', () =
   const { curtain, frame, boxes } = setup()
   curtain.peek(true, false)
   const before = boxes.city.style.transform
-  curtain.go('havel')
+  curtain.go('seentour')
   for (const now of [1000, 1008, 1040, 1090, 1390, 1650]) {
     frame(now)
     expect(boxes.city.style.transform).toBe(before)

@@ -34,7 +34,7 @@ test('previews Berlin without loading its 3D world, rides the Willi and replays 
   await expect(plan.getByRole('img', { name: 'Streckenkarte · Havelrunde' })).toBeVisible()
   await expect(plan.getByText('© OpenStreetMap contributors')).toBeVisible()
   await expect(plan.getByRole('radiogroup', { name: 'Strecke wählen' }).getByRole('radio')).toHaveCount(
-    6,
+    7,
   )
   await click('Alle Orte')
   await stop(/^Fähre Lindwerder /).click()

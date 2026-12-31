@@ -120,7 +120,7 @@ export function progressiveTrees(
       // One shared shader. On the other two levels alias buffers already
       // bound to this geometry, without storing another copy of the mesh.
       for (const m of [middle, far]) {
-        m.setAttribute('endPosition', m.attributes.position)
+        if (!m.hasAttribute('endPosition')) m.setAttribute('endPosition', m.attributes.position)
         m.setAttribute('endNormal', m.attributes.normal)
         m.setAttribute('endColor', m.attributes.color)
         m.setAttribute('endSurface', m.attributes.detail)

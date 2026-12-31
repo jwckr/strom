@@ -114,7 +114,7 @@ async function site(course: Circuit, name: string, reasons: Record<string, numbe
         )
     }
     green = (x, z) => clear(x, z, 0.1)
-  } else if (course.region === 'paderborn') {
+  } else if (course.region === 'paderborn' || course.id === 'grafenberg') {
     // All uncovered ground is walkable. The survey includes the paving, side roads
     // and vegetation as meshes, so the deck and solid checks below exclude them.
     green = () => true
@@ -497,7 +497,11 @@ describe.each(Object.values(circuits))('$title', (course) => {
       // The people themselves, at the places where the groups end up.
       if (!write) {
         const ground = await terrain(course, 'DGM1')
-        for (let s = 11; s < course.length; s += 13)
+        const finishes: number[] = []
+        for (let s = 11; s < course.length; s += 13) finishes.push(s)
+        // The offline survey alone placed four spectators behind the textured wall.
+        if (course.id === 'grafenberg') finishes.push(3720)
+        for (const s of finishes)
           for (const p of gather(course, s, ground)) {
             standing++
             if (!spot(s + p.along, p.right)) blocked.push(`person ${p.member} at ${s} m`)

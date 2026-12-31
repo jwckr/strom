@@ -1,5 +1,6 @@
 import { createLakeRoad } from '../../paderborn/lakeRoad'
 import { createValleyRoad } from '../../paderborn/road'
+import { createHillRoad } from '../../grafenberg/road'
 import { type Mesh, Raycaster, Texture, TextureLoader, Vector3 } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDikeRoad } from '../../deichweg'
@@ -40,11 +41,13 @@ function pavement(course: Circuit) {
       ? createLakeRoad(course)
       : course.id === 'haxterberg'
         ? createValleyRoad(course)
-        : course.id === 'havel'
-          ? createHavelweg(course, () => -3)
-          : course.id === 'long'
-            ? createDikeRoad(northern, () => -3)
-            : createRoad(course, () => -3)
+        : course.id === 'grafenberg'
+          ? createHillRoad(course)
+          : course.id === 'havel'
+            ? createHavelweg(course, () => -3)
+            : course.id === 'long'
+              ? createDikeRoad(northern, () => -3)
+              : createRoad(course, () => -3)
   const triangles = new Map<string, number[][]>()
   const key = (x: number, z: number) => Math.floor(x / 8) + ',' + Math.floor(z / 8)
   road.root.traverse((node) => {

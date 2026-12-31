@@ -31,7 +31,12 @@ test('plan around a ride time, edit the start, then accept the exact wish', asyn
   await expect(dialog.getByRole('radio', { name: 'Rheinrunde' })).toBeChecked()
   await expect(dialog.getByRole('status')).toContainText('18 km')
   await expect(dialog.getByRole('status')).toContainText('knapp 2 Runden')
+  // At the default pace 110 minutes are closer to two Grafenberg laps,
+  // while one more minute puts two Havel laps ahead.
   await minutes.fill('110')
+  await expect(dialog.getByRole('radio', { name: 'Grafenberger Bergrunde' })).toBeChecked()
+  await expect(dialog.getByRole('status')).toContainText('44 km')
+  await minutes.fill('111')
   await expect(dialog.getByRole('radio', { name: 'Havelrunde' })).toBeChecked()
   await button(page, 'Startpunkt wählen').click()
   await dialog.getByRole('radio', { name: /Fähre Lindwerder/ }).click()
@@ -224,7 +229,7 @@ test('clicking the suggested course pins it until Vorschlag is selected', async 
   await planner.getByRole('textbox', { name: 'Minuten' }).fill('110')
   await expect(city).toBeChecked()
   await button(page, 'Vorschlag').click()
-  await expect(planner.getByRole('radio', { name: 'Havelrunde' })).toBeChecked()
+  await expect(planner.getByRole('radio', { name: 'Grafenberger Bergrunde' })).toBeChecked()
 })
 
 test('accepting an existing pair of targets preserves both settings', async ({ page }) => {

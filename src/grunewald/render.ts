@@ -26,7 +26,7 @@ const guard = step * shrubScale
 const reach = horizon + step
 const cell = (v: number) => Math.floor(v / 96)
 
-function specimen(tree: Tree, models: Model[]) {
+export function specimen(tree: Tree, models: Model[]) {
   const { x, z, species, height, diameter } = tree
   const rand = random(Math.imul(4 * x, 73856093) ^ Math.imul(4 * z, 19349663))
   const bush = species === 'S'
@@ -72,10 +72,10 @@ function specimen(tree: Tree, models: Model[]) {
 type Plant = ReturnType<typeof specimen>
 type Batch = { mesh: InstancedMesh; level: Level; slots: Plant[]; first: number; end: number }
 
-export function render(trees: Tree[], models: Model[], map: Texture) {
+export function render(trees: Tree[], models: Model[], map: Texture, solidWood = false) {
   const root = new Group()
   root.name = 'Grunewald'
-  const { surface, depth, viewer, ranges } = materials(map)
+  const { surface, depth, viewer, ranges } = materials(map, solidWood)
   const bands = treeTransitions(ranges, guard, forest.near, forest.middle)
   const cells = new Map<number, Plant[]>()
   const totals = models.map(() => 0)
@@ -87,7 +87,24 @@ export function render(trees: Tree[], models: Model[], map: Texture) {
     else cells.set(key, [plant])
     totals[plant.variant]++
   }
-  const shape = progressiveTrees((i, level, layout) => geometry(models[i], i, level, layout))
+  const shape = progressiveTrees((i, level, layout) => {
+    const mesh = geometry(models[i], i, level, layout)
+    if (solidWood && level === 'middle' && layout) {
+      // The card is painted from these very joints. Collapse each ring onto
+      // its axis, not onto a point on one side of the bark.
+      const axis = mesh.attributes.position.clone()
+      for (const [limb, { start, sides, knots }] of layout.wood) {
+        let j = start
+        for (const k of knots) {
+          const p = models[i].limbs[limb].path[k]
+          const h = models[i].height
+          for (let n = 0; n <= sides; n++) axis.setXYZ(j++, p.x / h, p.y / h, p.z / h)
+        }
+      }
+      mesh.setAttribute('endPosition', axis)
+    }
+    return mesh
+  })
   const batches: Batch[] = []
   function batch(variant: number, level: Level, capacity: number): Batch {
     const geo = shape(variant, level)

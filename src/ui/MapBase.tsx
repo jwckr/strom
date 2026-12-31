@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react'
 import { useCartography } from './mapData'
-import type { Region } from '../world/course'
+import type { Circuit } from '../world/course'
 
 /** Tile boundaries are independent of rider motion so drawing a new fix only pans the existing map. */
 export default memo(function MapBase({
@@ -9,16 +9,16 @@ export default memo(function MapBase({
   span,
   scale,
   overview,
-  region,
+  atlas,
 }: {
-  region: Region
+  atlas: Circuit['atlas']
   x: number
   z: number
   span: number
   scale: number
   overview: boolean
 }) {
-  const cartography = useCartography(region)
+  const cartography = useCartography(atlas)
   const data = useMemo(
     () => cartography(x - span, z - span, x + span, z + span, overview ? 'overview' : 'near'),
     [cartography, x, z, span, overview],

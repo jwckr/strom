@@ -1,6 +1,6 @@
 # Lampenfeld
 
-Prüft, ob das Laternenlicht am Boden während der Fahrt an seinem Ort bleibt. Der Test lädt die Lampen aller Kurse mit den Funktionen der App. Er braucht weder Browser noch Grafikchip.
+Prüft, ob das Laternenlicht am Boden während der Fahrt an seinem Ort bleibt. Der Test liest die Lampen der Rheinstrecken, der Havelrunde und beider Paderborner Runden über die Ladewege der App. Für die Grafenberger Bergrunde ruft er den [Laternenbau](../../src/grafenberg/road.ts) direkt auf. Die Lichtpunkte hängen dort nur von der Fahrlinie und den vermessenen Abständen ab. Er braucht weder Browser noch Grafikchip.
 
 ```sh
 STROM_ASSETS="$HOME/.cache/strom-assets" npx vitest run tools/lampenfeld/ride.test.ts --maxWorkers=1 --reporter=verbose

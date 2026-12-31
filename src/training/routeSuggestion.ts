@@ -162,8 +162,8 @@ function plan(course: Circuit, metres: number, timed: boolean, startM?: number) 
     weights.wholeLaps * Math.max(0, 1 - missing / metres) +
     weights.newRoads * Math.min(1, length / metres) +
     weights.climbing * Math.min(1, ride.ascentM / (metres / 1000) / hilly)
-  // An exact distance can fit two Lörick laps while PB 1 is already outside the
-  // window. For up to five laps, let the score decide among courses that fit.
+  // At 66.38 km five Lörick laps still fit, three Grafenberg laps no longer do.
+  // For a distance goal, rank complete rides within the window together first.
   const fits = !timed && whole && nearest <= lapWish.allLaps
   return { ...ride, fullLaps, restM, shortM, score, fits }
 }

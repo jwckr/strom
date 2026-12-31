@@ -23,6 +23,7 @@ export async function shoot({
   athlete,
   kit,
   from,
+  menuCamera,
   clock,
   watts,
   frames,
@@ -33,6 +34,7 @@ export async function shoot({
   const profile = {
     ...defaults,
     route,
+    menuCamera,
     light,
     camera: 'chase',
     quality: 'high',

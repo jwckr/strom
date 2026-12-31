@@ -1,3 +1,4 @@
+import { mapSound } from '../ambience/places'
 import { demoGearing } from '../freeride/demo'
 import { playCue } from '../ambience/cue'
 import { createMix, volumes } from '../ambience/mix'
@@ -61,7 +62,9 @@ export function rideSound(ride: Workout): () => void {
       worker?.terminate()
       worker = undefined
       try {
-        mix = createMix(ctx, ride.course, data ?? textures(), field)
+        const tram = ride.session?.tram
+        const locate = mapSound(ride.course, tram && ((_, seconds) => tram.at(seconds)))
+        mix = createMix(ctx, ride.course, data ?? textures(), field, locate)
         change()
       } catch {
         failed = true

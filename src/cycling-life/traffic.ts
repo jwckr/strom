@@ -82,6 +82,42 @@ function schedule(course: Circuit): Meeting[] {
       [23280, 'commuter', 5],
       [24050, 'market', 4.2],
     ]
+  if (course.id === 'grafenberg')
+    return [
+      [0, 'commuter', 5.2],
+      [810, 'market', 4.3],
+      [1990, 'courier', 5.3], // Graf-Recke-Straße
+      [2830, 'pair', 7.3],
+      [3520, 'market', 4.6],
+      [4040, 'commuter', 5.1],
+      [4670, 'road', 7.4],
+      [5260, 'pair', 8.6],
+      [5860, 'road', 8],
+      [6400, 'gravel', 6.8],
+      [7060, 'road', 6.4],
+      [7620, 'commuter', 5.3],
+      [8160, 'market', 4.4],
+      [8880, 'courier', 5.1], // Benderstraße
+      [10220, 'commuter', 5.3],
+      [10790, 'road', 8.1],
+      [11400, 'pair', 8.5],
+      [11960, 'road', 7.7],
+      [12520, 'road', 7.5],
+      [13130, 'commuter', 5.4],
+      [13740, 'gravel', 6.7],
+      [14280, 'road', 7.6],
+      [14860, 'commuter', 5.4],
+      [15400, 'gravel', 6.6],
+      [16060, 'pair', 7.6],
+      [16620, 'gravel', 6.3],
+      [17200, 'road', 6.2],
+      [18030, 'gravel', 5.2],
+      [18980, 'gravel', 6.4],
+      [19490, 'commuter', 5.8],
+      [19990, 'road', 7.4],
+      [20700, 'pair', 7.1],
+      [21450, 'market', 4.5],
+    ]
   if (course.id === 'havel')
     return [
       [0, 'commuter', 5.3],
@@ -262,6 +298,8 @@ function lane(course: Circuit, station: number, stagger: number) {
   // The first meeting straddles the bend at Maspernplatz. Keep an
   // extra six centimetres clear while the two riders lean into it.
   if (course.id === 'haxterberg') left = station < 150 ? 1.51 : 1.45
+  // Keep handlebars apart on the bend into Brehmstraße by the start arch.
+  if (course.id === 'grafenberg') left = 1.46
   if (course.id === 'seentour') left = 1.52
   return { line: p, sign: -1, point: offset(p, -left - stagger) }
 }

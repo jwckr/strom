@@ -29,6 +29,14 @@ die Fahrrinnen aus [riverlife](../riverlife/navigation.ts). Schifffahrt, Fähre 
 räumlicher Ton nutzen dieselbe fortlaufende Szenenzeit (`Workout.worldSeconds`).
 Pausen oder längere Aufenthalte im Menü zählen dabei nie als Trainingszeit.
 
+Auf der Grafenberger Allee verwenden die [Bahn und ihr Ton](../grafenberg/tramMotion.ts)
+denselben Auslöser bei 3.400 m. Die vier Drehgestelle liefern Abstand, Seitenlage
+und relative Geschwindigkeit für das synthetische Rollgeräusch bis 150 m.
+Die Fahrt hält die Abfahrtszeit auch bei stummem Ton und verborgenem Tab fest.
+Bild und Ton lesen sie nach einer Pause oder einem Neuaufbau der Szene wieder aus.
+Nach einem Einstieg hinter dem
+Auslöser bleibt die geschätzte Bewegung bis zur nächsten Anfahrt stumm.
+
 An der Oberkasseler Brücke in Düsseldorf zieht die Bahn mit leisem
 Rollgeräusch über die beiden Uferwege. Grafik und Ton verwenden [dieselbe
 Zugfolge und dieselben Wagenlängen](../bridges/tramMotion.ts). Drei

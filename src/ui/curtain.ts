@@ -1,18 +1,11 @@
 import { postcard } from './postcard'
-import type { RouteId } from '../world/course'
+import { circuits, type RouteId } from '../world/course'
 import type { Profile } from '../training/profile'
 import { curtainRest, ease, lean, mix, partly, reached, startLanes, stillMotion, track } from './lanes'
 import type { Drawn, LanePainter, Size } from './lanes'
 import { scenes, stills } from './routeMedia'
 
-export const routeOrder: readonly RouteId[] = [
-  'city',
-  'long',
-  'north',
-  'havel',
-  'haxterberg',
-  'seentour',
-]
+export const routeOrder: readonly RouteId[] = Object.values(circuits).map((course) => course.id)
 export const neighbour = (id: RouteId, by: 1 | -1) =>
   routeOrder[(routeOrder.indexOf(id) + by + routeOrder.length) % routeOrder.length]
 

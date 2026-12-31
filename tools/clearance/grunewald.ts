@@ -7,6 +7,7 @@ import {
   MeshBasicMaterial,
   Vector3,
 } from 'three'
+import { forest } from '../../src/trees/transitions'
 import type { Circuit } from '../../src/world/course'
 import type { Stage } from '../../src/world/renderer'
 
@@ -15,6 +16,8 @@ import type { Stage } from '../../src/world/renderer'
  * forest audit also measures every low tip under the maximum estimated gust.
  * Emit bounded batches so a full lap doesn't retain gigabytes of foliage. */
 export function* grunewald(course: Circuit, stage: Stage) {
+  // The Grafenberg stands are set further back. Sample the full near range there.
+  const reach = course.id === 'grafenberg' ? forest.near.radius : 18
   const batches = stage.root.children.filter(
     (node): node is InstancedMesh => node instanceof InstancedMesh && !node.name.endsWith(' far'),
   )
@@ -28,7 +31,7 @@ export function* grunewald(course: Circuit, stage: Stage) {
     geometry.setAttribute('position', new Float32BufferAttribute(triangles, 3))
     triangles = []
     const mesh = new Mesh(geometry, material)
-    mesh.name = 'Grunewald · Stämme und bodennahe Äste'
+    mesh.name = stage.root.name + ' · Stämme und bodennahe Äste'
     return mesh
   }
   try {
@@ -43,7 +46,7 @@ export function* grunewald(course: Circuit, stage: Stage) {
           const e = world.elements
           const x = e[12],
             z = e[14]
-          if ((x - p.x) ** 2 + (z - p.z) ** 2 > 18 ** 2) continue
+          if ((x - p.x) ** 2 + (z - p.z) ** 2 > reach ** 2) continue
           const key = mesh.name + ':' + x + ':' + z
           if (seen.has(key)) continue
           seen.add(key)

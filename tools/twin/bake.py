@@ -119,7 +119,7 @@ def balance(image):
     return image.filter(ImageFilter.UnsharpMask(radius=1.5, percent=60, threshold=4))
 
 
-def plinths(patch, mapped):
+def plinths(patch, mapped, base=2.):
     # Continue low wall edges below terrain, with their own bottom texels.
     # This leaves real-world openings, eaves and ridges at their original height.
     if patch.surface.xyz[:, 1].min() > patch.floor + 2:
@@ -135,7 +135,7 @@ def plinths(patch, mapped):
             if np.linalg.norm((a-b)[[0, 2]]) < .15:
                 continue
             c, d = a.copy(), b.copy()
-            c[1] = d[1] = 2.
+            c[1] = d[1] = base
             yield np.column_stack(([b, a, c, b, c, d], coords[[j, i, i, j, i, j]]))
 
 
@@ -229,6 +229,10 @@ def build(cache, src, path, promenade=False):
             items.extend(patches(surface, chunk, floor))
         count += 1
     print(f'{count} buildings replace {len(anchors)} City anchors', flush=True)
+    bake(path, anchors, items, promenade)
+
+
+def bake(path, anchors, items, promenade=False, *, skirt=None):
     if not anchors:
         raise ValueError('No matches')
     atlas = Image.new('RGB', (SIZE, SIZE), (99, 93, 87))
@@ -243,7 +247,8 @@ def build(cache, src, path, promenade=False):
         atlas.paste(image, (x, y))
         mapped = (uv + [x+PAD, y+PAD])/SIZE
         mesh[patch.chunk].append(np.column_stack([patch.surface.xyz, mapped]))
-        mesh[patch.chunk].extend(plinths(patch, mapped))
+        base = patch.floor - skirt if skirt is not None else 2.
+        mesh[patch.chunk].extend(plinths(patch, mapped, base))
     write(path, anchors, mesh, atlas)
 
 

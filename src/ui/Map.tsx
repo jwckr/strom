@@ -72,6 +72,18 @@ const paderbornLabels: typeof labels = [
   ['Riemekeviertel', -1050, 420],
   ['Südstadt', -120, 1940],
 ]
+const hillLabels: typeof labels = [
+  ['Zoopark', 2420, -1310],
+  ['Grafenberg', 3950, -1350],
+  ['Wildpark', 5040, -1900],
+  ['Gerresheim', 6440, -720],
+  ['Knittkuhl', 7010, -4320],
+  ['Wolfsaap', 5820, -3790],
+  ['Aaper Wald', 4480, -3630],
+  ['Rath', 3320, -3840],
+  ['Mörsenbroich', 2980, -2590],
+  ['Düsseltal', 2790, -970],
+]
 const northLabels: typeof labels = [
   ['Uerdingen', -8520, -14058],
   ['Mündelheim', -5650, -14011],
@@ -89,6 +101,16 @@ const northLabels: typeof labels = [
   ['Gellep', -6860, -10927],
   ['Ilverich', -5200, -6350],
 ]
+const routeLabels = {
+  city: labels,
+  long: northLabels,
+  north: labels,
+  grafenberg: hillLabels,
+  havel: berlinLabels,
+  haxterberg: paderbornLabels,
+  seentour: lakeLabels,
+} satisfies Record<Circuit['id'], typeof labels>
+
 function visibleLabels(
   items: typeof labels,
   cx: number,
@@ -139,24 +161,7 @@ export const CourseMap = memo(function CourseMap({
   const bearing =
     pin &&
     partnerBearing(pin, { x: (p.x - cx) / scale, y: (p.z - cy) / scale }, width / scale, height / scale)
-  const names = visibleLabels(
-    circuit.region === 'paderborn'
-      ? circuit.id === 'seentour'
-        ? lakeLabels
-        : paderbornLabels
-      : circuit.region === 'berlin'
-        ? berlinLabels
-        : circuit.id === 'long'
-          ? northLabels
-          : labels,
-    cx,
-    cy,
-    width,
-    height,
-    scale,
-    p,
-    goal,
-  )
+  const names = visibleLabels(routeLabels[circuit.id], cx, cy, width, height, scale, p, goal)
   const tileX = overview ? cx : Math.round(cx / 640) * 640
   const tileZ = overview ? cy : Math.round(cy / 640) * 640
   function select(e: MouseEvent<SVGSVGElement>) {
@@ -179,7 +184,7 @@ export const CourseMap = memo(function CourseMap({
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         <Suspense fallback={null}>
           <MapBase
-            region={circuit.region}
+            atlas={circuit.atlas}
             x={tileX}
             z={tileZ}
             span={overview ? width * 0.53 : width * 0.74}

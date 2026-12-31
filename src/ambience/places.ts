@@ -1,5 +1,7 @@
+import { surfaceAt as hillSurface } from '../grafenberg-course'
 import { overpasses as lakeBridges } from '../paderborn/lake-crossings.json' with { type: 'json' }
-import { surfaceAt } from '../paderborn-course/seentour'
+import { surfaceAt as lakeSurface } from '../paderborn-course/seentour'
+import { bogies, citybound, cruise as tramCruise, tramClock } from '../grafenberg/tramMotion'
 import { overpasses } from '../paderborn-course'
 import { car, carAt, track, tramAt, tramSpeed } from '../bridges/tramMotion'
 import { createService, cruise } from '../havelverkehr/line218'
@@ -72,6 +74,40 @@ function tramSound(axis: Path) {
     }
     if (!power) return
     return { level: Math.sqrt(power / 6), side: stereo / power, rate: pitch / power }
+  }
+}
+
+// Four bogies on the citybound track. Both sides of the street are at
+// street level, so no terrain grid or bridge deck is needed for the sound.
+function streetTram(
+  track: Path,
+  trip: ReturnType<ReturnType<typeof tramClock>>,
+  p: Section,
+  mps: number,
+) {
+  if (!trip.observed || !trip.speed) return
+  let power = 0,
+    stereo = 0,
+    pitch = 0
+  for (const x of bogies) {
+    const source = track.at(trip.station + x)
+    const dx = source.x - p.x,
+      dz = source.z - p.z
+    const range = Math.hypot(dx, dz, 4)
+    if (range >= 150) continue
+    const level = fade((150 - range) / 95) / (1 + (range / 30) ** 2)
+    const listener = (mps * (p.dx * dx + p.dz * dz)) / range
+    const train = (trip.speed * (source.dx * dx + source.dz * dz)) / range
+    power += level * level
+    stereo += level * level * pan(p, source, 8)
+    pitch += (level * level * (343 + listener)) / (343 + train)
+  }
+  if (!power) return
+  const speed = trip.speed / tramCruise
+  return {
+    level: speed * Math.sqrt(power / 6),
+    side: stereo / power,
+    rate: ((0.6 + 0.4 * speed) * pitch) / power,
   }
 }
 
@@ -215,11 +251,45 @@ function havelSound(course: Circuit, banks: Path[]) {
   }
 }
 
-export function mapSound(course: Circuit) {
+export function mapSound(course: Circuit, departure?: ReturnType<typeof tramClock>) {
   const { eastBank, westBank, basins, bridges } = course.geography
+  const ponds = basins.map((b) => new Path(b))
+  if (course.id === 'grafenberg') {
+    const track = new Path(citybound(), false)
+    const clock = departure ?? tramClock(course.length)
+    // The Düssel, Pillebach and park ponds have their own shores. On the ridge
+    // use woodland ambience, with tyre noise matched to the actual road mesh.
+    return (distance: number, mps: number, seconds: number) => {
+      const d = wrap(distance, course.length)
+      const zone = (a: number, b: number, edge = 85) => fade(1 + Math.min(d - a, b - d) / edge)
+      const p = course.at(d)
+      const bank = nearest(ponds, p)
+      const nature = Math.max(zone(1280, 1800), zone(5080, 7800), zone(15180, 20300))
+      const bridge = course.viaduct(d)
+      const surface = hillSurface(d)
+      return {
+        water: fade(1 - bank.gap / 42) * 0.35,
+        bank: pan(p, bank.point, 7),
+        cafe: 0.46 * zone(9200, 9490),
+        dike: nature,
+        traffic: 0.25 * (1 - nature) + 0.15 * zone(10710, 13400),
+        paving: surface === 'paving' ? 0.65 : surface === 'gravel' ? 0.28 : 0,
+        port: 0,
+        yardSide: 0,
+        roadSide: -0.5,
+        bridge,
+        under: 0,
+        deck: bridge ? 1 : 0,
+        joint: null,
+        ship: { level: 0, rate: 1, side: 0 },
+        tram: streetTram(track, clock(distance, seconds), p, mps),
+        coach: undefined,
+      }
+    }
+  }
   const banks = [
     ...[eastBank, westBank].filter((b) => b.length > 1).map((b) => new Path(b, false)),
-    ...basins.map((b) => new Path(b)),
+    ...ponds,
   ]
   if (course.region === 'paderborn') {
     const lakes = course.id === 'seentour'
@@ -245,7 +315,7 @@ export function mapSound(course: Circuit) {
         dike: fields,
         traffic: Math.max(0.23 * (1 - fields), 0.58 * under),
         paving: lakes
-          ? surfaceAt(d) === 'paving'
+          ? lakeSurface(d) === 'paving'
             ? 0.7
             : 0
           : Math.max(zone(195, 780), zone(8550, 8840), zone(23150, 23400)) * 0.7,

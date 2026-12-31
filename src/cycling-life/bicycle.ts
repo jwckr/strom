@@ -162,9 +162,30 @@ function drivetrain(g: Form, f: Fit) {
   g.joint = Joint.frame
 }
 
+function barCentre(f: Fit): Point {
+  const [, h, z] = f.grip
+  return [0, h - (f.sport ? 0.035 : 0.018), f.market ? -0.447 : f.sport ? z + 0.112 : z]
+}
+
+// The city bikes already have a lens above the mudguard. On sports
+// bikes the lamp sits at the centre of the bars. Forward in the bind pose is -Z.
+export function headlight(g: Form, f: Fit) {
+  g.joint = Joint.frame
+  const centre = barCentre(f)
+  const y = f.sport ? centre[1] : 0.78
+  const z = f.sport ? centre[2] - 0.05 : -f.reach - 0.082
+  if (f.sport && !g.far) g.bar(centre, [0, y, z], 0.024, black, 0.033, 8)
+  const lens: Point[] = []
+  for (let i = 0; i < 8; i++) {
+    const a = (i * tau) / 8
+    lens.push([0.033 * Math.sin(a), y + 0.033 * Math.cos(a), z])
+  }
+  g.panel(lens, 0xffffff, 3)
+}
+
 function cockpit(g: Form, f: Fit, top: Point) {
   const [width, h, z] = f.grip
-  const centre: Point = [0, h - (f.sport ? 0.035 : 0.018), f.market ? -0.447 : f.sport ? z + 0.112 : z]
+  const centre = barCentre(f)
   g.line([top, [0, centre[1] - 0.035, top[2] + 0.025], centre], 0.018, rim)
   for (const s of sides) {
     const x = width * s

@@ -21,6 +21,7 @@ function sideways(loop: Circuit, at: number, speed: number) {
 it.each([
   { id: 'haxterberg', startM: 0, open: 60, bend: undefined },
   { id: 'haxterberg', startM: 6300, open: 60, bend: undefined },
+  { id: 'grafenberg', startM: 15900, open: 60, bend: { at: 18502, min: 35, max: 40 } },
   { id: 'seentour', startM: 20700, open: 40, bend: { at: 21864, min: 28, max: 33 } },
 ] as const)(
   'brakes before tight bends on $id, starting at $startM m',

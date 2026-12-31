@@ -18,7 +18,7 @@ const horizon = rhine.fade.end
 const nearLimit = rhine.near.count
 const middleLimit = rhine.middle.count
 
-function placement(plant: Plant) {
+export function placement(plant: Plant) {
   const rand = random(
     Math.imul(Math.round(100 * plant.x), 73856093) ^ Math.imul(Math.round(100 * plant.z), 19349663),
   )

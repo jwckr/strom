@@ -2,6 +2,14 @@
 
 Die Prüfung baut alle geschlossenen Kurse mit den Szenen der App auf. Sie braucht weder einen Browser noch einen Server. Die Bezeichner in den Prüfberichten folgen der [Streckenliste](../../src/world/course.ts).
 
+Für die [Grafenberger Bergrunde](../../src/world/grafenberg.ts) heißt die Messreihe mit Gebäudemodell `grafenberg` und ohne `grafenberg-offline`. Nur Standorte, die in beiden Welten frei sind, kommen für Zielmasten und Publikum infrage.
+
+Für die [Grafenberger Bergrunde](../../src/grafenberg/README.md) ist das Gelände in beiden Szenen identisch. `grafenberg/ufer.bin` ergänzt die Straßenfassaden. Ist die Datei vorhanden, muss jede Wand aus [oldTown](../../src/margareta/streets.ts) genau einmal zum Atlas passen und jede Standortgruppe ein eigenes Relief liefern. `STROM_FALLBACK=1` prüft zusätzlich den Ausfall der Datei.
+
+Die Alleen und Sträucher werden wie am Rhein geprüft. Für den Laubwald liest [grunewald](grunewald.ts) wie in Berlin alle 6 m die beiden nahen Detailstufen aus, in Grafenberg bis zur vollen Nahreichweite von 32 m. Beide Prüfungen liefern auch die Dreiecke für die Zielvermessung. Der Live-Test aktiviert die vier Instanzpuffer am Waldboden und prüft die Abfahrt der Straßenbahn. Die [Pflanzen einschließlich Wind](../../src/grafenberg/understory.test.ts) und der [gesamte Fahrweg der Bahn](../../src/grafenberg/tram.test.ts) werden separat geprüft. Ihre dynamischen Modelle gehen nicht als statische Hindernisse in die Zielvermessung ein.
+
+Bei Meter 3.720 am Staufenplatz prüft ein Strahl von der Fahrbahn zu jedem Zuschauer, ob eine Fassade die Sicht versperrt. Die getrennte [Vermessung der Standplätze](../../src/world/finishCrowd/README.md) und [Zielmasten](../../src/world/finishLine/README.md) bearbeitet diesen Kurs nur mit installiertem Fassadenmodell.
+
 Für die [Paderborner Seentour](../../src/world/seentour.ts) heißt die Messreihe mit Gebäudemodell `seentour` und ohne `seentour-offline`. Nur Standorte, die in beiden Welten frei sind, kommen für Zielmasten und Publikum infrage.
 
 ## Unter macOS und Linux ausführen
@@ -19,7 +27,7 @@ Für das vollständige Paket in `public` zuerst die freien Plätze am Ziel verme
   export STROM_FINISH_OUT="$run/masten" STROM_CROWD_OUT="$run/publikum"
   nice -n 18 node scripts/assets.mjs check --current
   nice -n 18 node_modules/.bin/vitest run --maxWorkers=1 src/world/finishLine/survey.test.ts src/world/finishCrowd/survey.test.ts
-  for id in city north long havel haxterberg seentour seentour-offline; do
+  for id in city north long havel haxterberg grafenberg grafenberg-offline seentour seentour-offline; do
     test -s "$STROM_FINISH_OUT/$id.solid" && test -s "$STROM_CROWD_OUT/$id.solid" || exit 1
   done
   nice -n 18 node_modules/.bin/vitest run --maxWorkers=1 src/world/finishLine/mounts.test.ts src/world/finishCrowd/zones.test.ts

@@ -16,6 +16,7 @@ export async function renderStudio(entry, { plugins = [], minify = true } = {}) 
   const built = await build({
     configFile: false,
     define: {
+      'import.meta.env.STROM_GRAFENBERG_FRONTS': existsSync(join(assets, 'grafenberg/ufer.bin')),
       'import.meta.env.STROM_SIMPLE_SEENTOUR': !existsSync(join(assets, 'paderborn/seentour.bin')),
     },
     plugins,

@@ -62,10 +62,12 @@ describe('public and development data', () => {
     expect(world.missingScenes).toEqual(previews.missingScenes)
   })
 
-  it('identifies standalone seentour files without requiring shared scenery', async () => {
-    const photo = 'seentour-day.webp'
-    const film = 'seentour-day.mp4'
-    const model = 'paderborn/seentour.bin'
+  it.each([
+    ['seentour', 'paderborn/seentour.bin'],
+    ['grafenberg', 'grafenberg/ufer.bin'],
+  ])('identifies standalone %s files without requiring shared scenery', async (route, model) => {
+    const photo = route + '-day.webp'
+    const film = route + '-day.mp4'
     await writeFile(
       join(project, 'scripts/assets.sha256'),
       [line('scenes/' + photo, 'photo'), line('scenes/' + film, 'film'), line(model, 'model')].join(
@@ -78,7 +80,7 @@ describe('public and development data', () => {
     const partial = await installedAssets(project)
     expect(partial.id).not.toEqual(empty.id)
     expect(partial.missingScenes).toEqual([film])
-    await mkdir(join(installed, 'paderborn'), { recursive: true })
+    await mkdir(join(installed, model.split('/')[0]), { recursive: true })
     await writeFile(join(installed, model), 'model')
     const buildings = await installedAssets(project)
     expect(buildings.id).not.toEqual(partial.id)

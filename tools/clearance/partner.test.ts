@@ -115,9 +115,12 @@ it('Haxterberg detects a runner entering only the second lane in the Almetal ben
 })
 
 describe.each(Object.values(circuits))('partner beside the player on $title', (course) => {
-  it.runIf(course.region === 'paderborn')('keeps the second rider inside the bridge rails', () => {
-    for (let d = 0; d < course.length; d += 1) expect(edge(course, d)).toBeLessThan(3.3 - 0.6)
-  })
+  it.runIf(course.region === 'paderborn' || course.id === 'grafenberg')(
+    'keeps the second rider inside the bridge rails',
+    () => {
+      for (let d = 0; d < course.length; d += 1) expect(edge(course, d)).toBeLessThan(3.3 - 0.6)
+    },
+  )
 
   // The lake loop has cyclists but no pedestrian or vehicle stages.
   if (course.id === 'seentour') return
@@ -159,8 +162,8 @@ describe.each(Object.values(circuits))('partner beside the player on $title', (c
     expect(least, `${where}`).toBeGreaterThan(-1e-3)
   }, 60_000)
 
-  // Paderborn has parked cars only. live.test.ts covers them with the other fixed objects.
-  it.skipIf(course.region === 'paderborn')(
+  // Paderborn and Grafenberg have parked cars only. live.test.ts covers them with the other fixed objects.
+  it.skipIf(course.region === 'paderborn' || course.id === 'grafenberg')(
     'stays clear of cars, trams, trains, the ferry and ships',
     async () => {
       const ground = await groundFor(course)

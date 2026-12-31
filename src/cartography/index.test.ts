@@ -1,3 +1,4 @@
+import { cartography as grafenberg } from './grafenberg'
 import { cartography as paderborn } from './paderborn'
 import { statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -118,6 +119,16 @@ describe('Düsseldorf – Uerdingen cartography', () => {
     expect(length(cartography(-500, 0, 500, 0, 'near'))).toBe(0)
     expect(length(near(NaN, 0))).toBe(0)
     expect(length(near(20000, 0))).toBe(0)
+  })
+})
+
+describe('Grafenberg cartography', () => {
+  it.each(['near', 'overview'] as const)('keeps Zooteich, Düssel and Aaper Wald at %s scale', (zoom) => {
+    const { water, woods } = grafenberg(-3500, -8800, 12000, 4900, zoom)
+    expect(filled(water, 2411, -1312)).toBe(true) // Zooteich
+    expect(filled(water, 3335, -1227)).toBe(true) // Nördliche Düssel
+    expect(filled(woods, 4480, -3630)).toBe(true) // Aaper Wald
+    expect(filled(water, 2131, -2217)).toBe(false) // Tower
   })
 })
 

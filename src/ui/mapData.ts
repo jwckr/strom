@@ -1,36 +1,38 @@
 import { useEffect, useReducer } from 'react'
 import { localMap } from '../cartography/layers'
-import type { Region } from '../world/course'
+import type { Circuit } from '../world/course'
 
+type Atlas = Circuit['atlas']
 type Layer = ReturnType<typeof localMap>
 const empty = localMap({ shared: [], near: [], overview: [] })
-const maps: Partial<Record<Region, Promise<void>>> = {}
-const ready: Partial<Record<Region, Layer>> = {}
+const maps: Partial<Record<Atlas, Promise<void>>> = {}
+const ready: Partial<Record<Atlas, Layer>> = {}
 
 const layers = {
   berlin: () => import('../cartography/berlin'),
   duesseldorf: () => import('../cartography'),
   paderborn: () => import('../cartography/paderborn'),
-} satisfies Record<Region, () => Promise<{ cartography: Layer }>>
+  grafenberg: () => import('../cartography/grafenberg'),
+} satisfies Record<Atlas, () => Promise<{ cartography: Layer }>>
 
-// The local coordinate systems overlap around (0,0). Never draw a cached base from the
-// other city. Route, bridges and marker remain interactive during a slow or failed import.
-export function useCartography(region: Region) {
+// Düsseldorf has separate west and east atlases in the same coordinate system.
+// Never show stale tiles when switching between routes. Route, bridges and marker remain interactive during a slow or failed import.
+export function useCartography(atlas: Atlas) {
   const [, refresh] = useReducer((n: number) => n + 1, 0)
-  const data = ready[region]
+  const data = ready[atlas]
   useEffect(() => {
     if (data) return
     let alive = true
     const load = () => {
-      const job = (maps[region] ??= layers[region]()
+      const job = (maps[atlas] ??= layers[atlas]()
         .then((module) => {
-          ready[region] = module.cartography
+          ready[atlas] = module.cartography
         })
         .catch(() => {
-          delete maps[region]
+          delete maps[atlas]
         }))
       void job.then(() => {
-        if (alive && ready[region]) refresh()
+        if (alive && ready[atlas]) refresh()
       })
     }
     load()
@@ -39,7 +41,7 @@ export function useCartography(region: Region) {
       alive = false
       window.removeEventListener('online', load)
     }
-  }, [region, data])
+  }, [atlas, data])
   return data ?? empty
 }
 

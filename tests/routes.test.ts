@@ -32,6 +32,12 @@ describe.each(Object.values(circuits))('$title', (course) => {
       expect(stops.map((s) => s.name)).toEqual(
         expect.arrayContaining(['Maspernplatz', 'Flugplatz Haxterberg', 'Borchen', 'Wewer']),
       )
+    } else if (course.id === 'grafenberg') {
+      expect(course.region).toBe('duesseldorf')
+      expect(course.atlas).toBe('grafenberg')
+      expect(stops.map((s) => s.name)).toEqual(
+        expect.arrayContaining(['ARAG-Tower', 'Fahneburgstraße', 'Wolfsaap', 'Gerresheim', 'Zoopark']),
+      )
     } else if (course.region === 'berlin') {
       expect(stops.map((s) => s.name)).toEqual(
         expect.arrayContaining([

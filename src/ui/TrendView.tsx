@@ -150,6 +150,7 @@ const lights = {
   long: ['day', 'dusk', 'sunset'],
   north: ['sunset', 'day', 'dusk'],
   haxterberg: ['day', 'sunset', 'dusk'],
+  grafenberg: ['day', 'sunset', 'dusk'],
   seentour: ['day', 'sunset', 'dusk'],
   havel: ['sunset', 'day', 'dusk'],
 } as const

@@ -16,8 +16,12 @@ export async function createGrunewald(
   return growTrees(trees, signal)
 }
 
-export async function growTrees(trees: Tree[], signal?: AbortSignal): Promise<Stage> {
+export async function growTrees(
+  trees: Tree[],
+  signal?: AbortSignal,
+  options?: { solidWood: boolean },
+): Promise<Stage> {
   const models = species.map((_, i) => model(i))
   const texture = await atlas(models, signal)
-  return render(trees, models, texture)
+  return render(trees, models, texture, options?.solidWood)
 }

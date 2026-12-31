@@ -306,7 +306,9 @@ describe.each(courses)('partner on $title', (course) => {
     const share = shown / right.length
     console.info(course.id, 'abreast on', (100 * share).toFixed(1) + ' %')
     expect(share).toBeGreaterThan(
-      { city: 0.6, north: 0.6, long: 0.5, havel: 0.6, haxterberg: 0.7, seentour: 0.7 }[course.id],
+      { city: 0.6, north: 0.6, long: 0.5, havel: 0.6, haxterberg: 0.7, grafenberg: 0.99, seentour: 0.7 }[
+        course.id
+      ],
     )
   })
 
@@ -461,6 +463,13 @@ describe.each(courses)('partner on $title', (course) => {
     expect(least, where).toBeGreaterThan(0.12)
     expect(hidden / abreast).toBeLessThan(0.12)
   }, 60_000)
+})
+
+it('fades an overlapping partner only at the narrowest of the three Grafenberg passages', () => {
+  const course = circuits.grafenberg
+  // The middle passage has only 2.16 m to the right, including room for the rider to lean.
+  for (const at of [6789, 18390]) expect(partnerLane(course, at, at).opacity).toBe(1)
+  expect(partnerLane(course, 11060, 11060).opacity).toBe(0)
 })
 
 it('shows a partner beside the player from behind, from the left and from the bars, but not in between', () => {

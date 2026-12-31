@@ -22,6 +22,7 @@ parallel sendender Rolle.
 | city       | VANRYSEL-HT ohne Kadenz und Puls            | 27,455 km in 3.219,665 s | 18,307 km in 2.135 s |
 | north      | FTMS mit Kadenz und Puls                    | 39,683 km in 4.591 s     | 26,453 km in 3.068 s |
 | long       | VANRYSEL-HT ohne Kadenz, separater HRS-Gurt | 110,717 km in 12.677 s   | 73,812 km in 8.447 s |
+| grafenberg | VANRYSEL-HT ohne Kadenz, separater HRS-Gurt | 66,133 km in 7.983 s     | 44,092 km in 5.263 s |
 | havel      | VANRYSEL-HT ohne Kadenz, separater HRS-Gurt | 66,400 km in 7.916,706 s | 44,270 km in 5.290 s |
 | haxterberg | VANRYSEL-HT ohne Kadenz, separater HRS-Gurt | 73,590 km in 9.316,911 s | 49,063 km in 6.197 s |
 | seentour   | VANRYSEL-HT ohne Kadenz, separater HRS-Gurt | 77,632 km in 8.865 s     | 51,758 km in 5.917 s |

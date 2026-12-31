@@ -69,9 +69,15 @@ function occupancy(course: Circuit, name: string) {
       const reserve = bridge ? -0.25 : 0.15
       mark(i, left - reserve, right + reserve)
       if (bridge) {
-        const edge = { city: 2.8, north: 2.8, long: 2.4, havel: 3.6, haxterberg: 3.6, seentour: 3.6 }[
-          course.id
-        ]
+        const edge = {
+          city: 2.8,
+          north: 2.8,
+          long: 2.4,
+          havel: 3.6,
+          haxterberg: 3.6,
+          grafenberg: 3.6,
+          seentour: 3.6,
+        }[course.id]
         mark(i, -8, -edge)
         mark(i, edge, 8)
       } else {

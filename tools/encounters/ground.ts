@@ -2,6 +2,7 @@ import { water } from '../../src/paderborn/lakes.json'
 import { createField as createLakeField } from '../../src/paderborn/lakeField'
 import lakes from '../../src/paderborn/lake-relief.json'
 import { createField } from '../../src/paderborn/field'
+import { createField as createHillField } from '../../src/grafenberg/field'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -21,6 +22,7 @@ import { relief } from '../../src/world/fallback/relief'
 export async function groundFor(course: Circuit, assets = process.env.STROM_ASSETS) {
   if (course.id === 'seentour') return createLakeField(course, lakes, water).ground
   if (course.id === 'haxterberg') return createField(course).ground
+  if (course.id === 'grafenberg') return createHillField(course).ground
   if (course.id === 'havel') {
     const line = {
       points: course.points,

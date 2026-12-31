@@ -11,7 +11,7 @@ import {
 } from 'three'
 import { releaseAfterUpload } from '../terrain/upload'
 import { elevations } from './elevations'
-import { facades, reliefBytes } from './facades'
+import { facades, reliefBytes, type Street } from './facades'
 import { lightmap, lightPhotographs } from './lightmap'
 import { reliefDistance } from './material'
 
@@ -29,9 +29,9 @@ const atlasBytes = (4 * (4 ** 13 - 1)) / 3
 const key = (x: number, z: number) => x * 65536 + z
 
 /** One local file keeps geometry, atlas and replacement list in sync. */
-export async function loadTwin(base = '/twin/', signal?: AbortSignal): Promise<Twin> {
+export async function loadTwin(base = '/twin/', signal?: AbortSignal, street?: Street): Promise<Twin> {
   const response = await fetch(base.replace(/\/?$/, '/ufer.bin'), { mode: 'same-origin', signal })
-  if (!response.ok) throw new Error(`Missing Rhine building cache (HTTP ${response.status})`)
+  if (!response.ok) throw new Error(`Missing Düsseldorf building cache (HTTP ${response.status})`)
   const { image, geometry, sizes, remaining, anchors } = unpack(await response.arrayBuffer())
   const bitmap = await createImageBitmap(image)
   try {
@@ -39,7 +39,7 @@ export async function loadTwin(base = '/twin/', signal?: AbortSignal): Promise<T
     if (bitmap.width !== 4096 || bitmap.height !== 4096) {
       throw new Error('Invalid TWN1 atlas or geometry budget')
     }
-    return buildTwin(bitmap, geometry, sizes, remaining, anchors)
+    return buildTwin(bitmap, geometry, sizes, remaining, anchors, street)
   } catch (error) {
     bitmap.close()
     throw error
@@ -81,6 +81,7 @@ function buildTwin(
   sizes: number[],
   remaining: number,
   anchors: Set<number>,
+  street?: Street,
 ): Twin {
   const atlas = new Texture(bitmap)
   releaseAfterUpload(atlas)
@@ -109,10 +110,11 @@ function buildTwin(
   }
 
   const dusk = new Uniform(false)
-  const fronts = elevations()
-  const relief = facades(meshes, atlas, remaining, dusk, fronts)
-  const windows = lightmap(meshes, fronts, remaining - reliefBytes(relief))
+  const fronts = street ? [] : elevations()
+  const relief = facades(meshes, atlas, remaining, dusk, fronts, street)
+  const windows = fronts.length ? lightmap(meshes, fronts, remaining - reliefBytes(relief)) : undefined
   if (windows) lightPhotographs(material, windows, dusk)
+  street?.finish?.(meshes, material, dusk)
   for (const mesh of relief) root.add(mesh)
   const batches = [...meshes, ...relief]
 

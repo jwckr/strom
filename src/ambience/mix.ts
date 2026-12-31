@@ -317,8 +317,8 @@ export function createMix(
   course: Circuit,
   sounds: Textures,
   field?: AudioBuffer,
+  locate = mapSound(course),
 ) {
-  const locate = mapSound(course)
   const noise = buffer(ctx, sounds.noise)
   const bike = bicycle(ctx, sounds, noise, field)
   const world = surroundings(ctx, sounds, noise, field)
